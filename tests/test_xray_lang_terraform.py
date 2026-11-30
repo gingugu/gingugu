@@ -57,7 +57,7 @@ CALL = 'module "vpc" {\n  source = "./modules/vpc"\n  cidr   = var.region\n}\n'
 
 def test_claims_tf_files_and_is_registered():
     assert ADAPTER.name == "terraform"
-    assert ADAPTER.extensions == (".tf",)
+    assert ADAPTER.extensions == (".tf", ".tftest.hcl")
     assert ADAPTER.manifests == ()
     assert lang.for_path("infra/main.tf") is ADAPTER
     assert lang.is_test("infra/main.tf") is False

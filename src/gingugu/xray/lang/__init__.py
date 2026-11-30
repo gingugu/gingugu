@@ -73,6 +73,8 @@ def is_test(path: str) -> bool:
 
     if path.endswith(".go"):
         return path.endswith("_test.go")
+    if path.endswith(".tftest.hcl"):
+        return True
     if path.endswith(".tf"):
         return False
     if path.endswith(typescript.ADAPTER.extensions):

@@ -9,6 +9,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **X-ray follows Terraform into the Lambda code it deploys.** A function's `.tf`
+  file now leans on the Python file its `handler` names, found through an
+  `archive_file`'s `source_dir`/`source_file`, the Lambda module's `source_path`,
+  or a package zip named for its source directory (`event_router.zip` -> the one
+  file ending `event_router/handler.py`). Blast on shared code now reaches the
+  Terraform that ships it; a Terraform change still reaches no Python. These
+  edges are marked uncertain: a convention, not an import
+  (`xray/lang/terraform_lambda.py`).
+- **Terraform tests are tests.** `*.tftest.hcl` files in a module's directory or
+  its `tests/` directory are test nodes of that module, so blast on a `.tf` file
+  lists them.
+- **A git module source is a pinned link.** `source = "git::...?ref=v1"` (and the
+  `git@` and `github.com/` forms) in `.tf`/`.hcl` files is a `pin` link on that
+  repo with its ref, flagged `unpinned` without one (`xray/links/mentions_tf.py`).
+- **An empty coupling list says why.** `code_xray history` names the most commits
+  any two files shared and how many commits were too large to count, instead of
+  an empty list. The coupling thresholds are unchanged.
+
+### Fixed
+
+- **The env map reads names a wrapper module or a `locals` map sets.** An HCL
+  block now opens on any key whose name holds `env` (`environment_variables`,
+  `lambda_common_env`), through `merge(`, so those names stop reading "never set
+  here". The env cache rebuilds once.
+- **Board recipients match without regard to case.** A post to `BeepBoop` reaches
+  `beepboop`: it is stored under the spelling the board already knows, posts
+  stranded by case before now arrive, and a post to a name nobody has used gets a
+  "check the name" note in its delivery receipt (`board_names.py`).
+
+The X-ray extractor version is 10, so every graph cache rebuilds once.
+
 ---
 
 ## [0.56.1] - 2026-11-30

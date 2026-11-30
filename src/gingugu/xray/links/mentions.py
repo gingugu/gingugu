@@ -13,6 +13,7 @@ from .mentions_images import scan_dockerfile, scan_images
 from .mentions_net import scan_cites, scan_net
 from .mentions_repos import scan_repo_names
 from .mentions_sink import Sink, split_lines
+from .mentions_tf import scan_tf_sources
 from .model import CODE_EXTS, DOC, Fact, is_ci, is_doc, wanted
 from .prose import doc_refs, iter_refs
 
@@ -38,6 +39,8 @@ def _one(path: str, text: str, sink: Sink) -> None:
         scan_clones(path, lines, sink)
     if base == ".gitmodules":
         scan_submodules(path, lines, sink)
+    if base.endswith((".tf", ".hcl")):
+        scan_tf_sources(path, lines, sink)
     scan_deps(path, text, sink)
     code = base.endswith(CODE_EXTS)
     if base.startswith("dockerfile") or base.endswith(".dockerfile"):
