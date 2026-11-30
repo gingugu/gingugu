@@ -1,10 +1,10 @@
 # Project Status
 
-_Last updated: 2026-11-30 (0.56.1 released: #217 X-ray edit note stale blame; whole fleet on 0.56.1. In flight: X-ray Terraform gaps + board recipient case)_
+_Last updated: 2026-11-30 (0.57.0: #218 X-ray Terraform gaps + board recipient case)_
 
 ## In Flight
 
-**X-ray Terraform gaps + board recipient case (2026-11-30, `feature/xray-terraform-gaps`).** Five gaps
+**X-ray Terraform gaps + board recipient case (2026-11-30, #218; RELEASED in 0.57.0).** Five gaps
 Vesper measured on real Terraform repos after 0.56.1, plus one board bug. (1) env: `env_hcl` opened only
 on `environment`; a wrapper module's `environment_variables = merge(local.lambda_common_env, {...})`
 and the `locals` map went unread. Any env-named key now opens a block, `merge(` allowed, parens nest;
