@@ -16,6 +16,7 @@ version, so it changes exactly when the answer could, and bumping
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import logging
 from dataclasses import dataclass, field
@@ -39,7 +40,7 @@ __all__ = ["EXTRACTOR_VERSION", "Edge", "Extraction", "FileInfo", "XrayError", "
 # 7: routes from DRF routers, class views, flask-restx, Next.js route files, Go group closures.
 # 8: Lambda handler entries (X7d); the Terraform adapter.
 # 9: Python source roots inferred beyond the repo root and src/ (api/, backend/).
-EXTRACTOR_VERSION: int = 9
+EXTRACTOR_VERSION: int = 10
 MAX_FILE_BYTES: int = 2_000_000  # real source is far smaller; read at call time
 MAX_TOTAL_BYTES: int = 256_000_000  # vite's sources are ~10MB; read at call time
 
@@ -128,6 +129,37 @@ def _raws(adapter, mine: dict[str, bytes], cached: dict[str, object]):
     return raws, kept
 
 
+_SUFFIX = "**/"
+
+
+def _resolve_suffixes(edges: list[Edge], seen: set[str]) -> list[Edge]:
+    """An edge to ``**/<tail>`` (a convention one language cannot check, such as
+    a Lambda zip named for its source directory) lands on the one file whose path
+    is ``<tail>`` or ends ``/<tail>``. None or several: left as is, so it is
+    counted as dangling and never shipped. Candidates are found by base name, so
+    the cost is one pass over the files, not files x targets."""
+    tails = {e.dst[len(_SUFFIX) :] for e in edges if e.dst.startswith(_SUFFIX)}
+    if not tails:
+        return edges
+    by_base: dict[str, list[str]] = {}
+    for p in seen:
+        by_base.setdefault(p.rpartition("/")[2], []).append(p)
+    found: dict[str, str] = {}
+    for tail in tails:
+        hits = [
+            p
+            for p in by_base.get(tail.rpartition("/")[2], ())
+            if p == tail or p.endswith("/" + tail)
+        ]
+        if len(hits) == 1:
+            found[tail] = hits[0]
+    out = []
+    for e in edges:
+        hit = found.get(e.dst[len(_SUFFIX) :]) if e.dst.startswith(_SUFFIX) else None
+        out.append(dataclasses.replace(e, dst=hit) if hit else e)
+    return out
+
+
 def extract(path: str | Path, parse_cache: str | Path | None = None) -> Extraction:
     """Build the import graph for the git repo containing ``path``.
 
@@ -183,7 +215,7 @@ def extract(path: str | Path, parse_cache: str | Path | None = None) -> Extracti
     # The brain refuses a payload whole over one dangling or repeated edge, so an
     # adapter's mistake is contained here: such an edge is counted, not shipped.
     edges: dict[tuple[str, str], Edge] = {}
-    for e in out.edges:
+    for e in _resolve_suffixes(out.edges, seen):
         if e.src not in seen or e.dst not in seen or e.src == e.dst:
             out.unresolved += e.src != e.dst
             continue

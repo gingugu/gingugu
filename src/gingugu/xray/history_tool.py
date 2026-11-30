@@ -27,6 +27,28 @@ def _window(h: history.History) -> dict:
     return {"commits": h.commits, "bulk": h.bulk, "limit": history.WINDOW}
 
 
+def why(h: history.History, pairs: list) -> str | None:
+    """Why no pair couples, when none does: the closest pair and the bulk left out."""
+    if pairs or not h.commits:
+        return None
+    if h.best < history.MIN_SHARED:
+        text = (
+            f"the most any two files changed together was {_n(h.best, 'commit')} "
+            f"({history.MIN_SHARED} needed)"
+        )
+    else:
+        text = (
+            f"pairs shared {history.MIN_SHARED}+ commits but fell short of "
+            f"{hotspots.MIN_REVS}+ commits each or a {_pct(hotspots.MIN_DEGREE)} degree"
+        )
+    if h.bulk:
+        text += (
+            f"; {h.bulk} of {h.commits} commits touched over {history.MAX_CHANGESET} "
+            "files and count toward churn only"
+        )
+    return text
+
+
 def _pct(degree: float) -> str:
     return f"{round(degree * 100)}%"
 
@@ -79,6 +101,8 @@ def render(data: dict, name: str) -> str:
             f"degree {_pct(r['degree'])}{' (no import)' if r['hidden'] else ''}"
             for r in data["coupling"]
         ]
+    elif data.get("coupling_why"):
+        lines.append(f"No files change together: {data['coupling_why']}.")
     return _fit(lines)
 
 
@@ -136,6 +160,7 @@ def answer(
             "others_total": len(extra),
             "coupling": [{**r, "degree": round(r["degree"], 3)} for r in pairs[:n]],
             "coupling_total": len(pairs),
+            "coupling_why": None if rel else why(h, pairs),
             "hidden_total": sum(1 for r in pairs if r["hidden"]),
         }
     return {"ok": True, **data, "text": render(data, repo.name), "caveat": caveat}

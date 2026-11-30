@@ -49,6 +49,7 @@ class History:
     churn: dict[str, int]  # path -> commits that touched it
     authors: dict[str, int]  # path -> distinct authors
     pairs: dict[tuple[str, str], int]  # (a, b) with a < b -> shared commits, >= MIN_SHARED
+    best: int = 0  # the most commits any pair shared, kept or not: why coupling is empty
 
 
 EMPTY = History(None, 0, 0, {}, {}, {})
@@ -124,6 +125,7 @@ def summarize(commits: list[Commit], head: str | None = None) -> History:
         churn,
         {f: len(who) for f, who in people.items()},
         {p: n for p, n in shared.items() if n >= MIN_SHARED},
+        max(shared.values(), default=0),
     )
 
 
@@ -135,6 +137,7 @@ def to_json(h: History) -> dict:
         "churn": h.churn,
         "authors": h.authors,
         "pairs": [[a, b, n] for (a, b), n in h.pairs.items()],
+        "best": h.best,
     }
 
 
@@ -162,10 +165,11 @@ def from_json(data: object) -> History | None:
             if not (isinstance(a, str) and isinstance(b, str) and type(n) is int):
                 return None
             pairs[(a, b)] = n
-        commits, bulk = data["commits"], data["bulk"]
-        if type(commits) is not int or type(bulk) is not int:
+        commits, bulk, best = data["commits"], data["bulk"], data["best"]
+        if not all(type(n) is int for n in (commits, bulk, best)):
             return None
-        return History(head, commits, bulk, _counts(data["churn"]), _counts(data["authors"]), pairs)
+        churn, authors = _counts(data["churn"]), _counts(data["authors"])
+        return History(head, commits, bulk, churn, authors, pairs, best)
     except (KeyError, TypeError, ValueError):
         return None
 

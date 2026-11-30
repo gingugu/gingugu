@@ -22,6 +22,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from . import grants
+from .board_names import known_persona, same  # noqa: F401 - known_persona is API
 from .models import utcnow_iso
 
 BROADCAST = "*"
@@ -133,11 +134,12 @@ def _route(
     """
     if recipient == BROADCAST:
         return None
-    if parent["author"] == recipient and not _mine(parent, me, who):
+    if same(parent["author"], recipient) and not _mine(parent, me, who):
         return parent["author_agent"]
     rows = conn.execute(
         "SELECT author, author_origin, author_agent FROM board_posts "
-        "WHERE author = ? AND (id = ? OR parent_id = ?) ORDER BY created_at DESC, rowid DESC",
+        "WHERE author = ? COLLATE NOCASE AND (id = ? OR parent_id = ?) "
+        "ORDER BY created_at DESC, rowid DESC",
         (recipient, root_id, root_id),
     ).fetchall()
     for row in rows:
@@ -176,6 +178,7 @@ def post(
     recipient = recipient or BROADCAST
     if not is_persona(recipient):
         raise BoardError(f"recipient {recipient!r} is not a persona name or '*'")
+    recipient = known_persona(conn, recipient) or recipient  # the spelling on record
     route = _route(conn, parent, parent_id, recipient, author, who) if parent else None
     grants.require_write_id(namespace_id, "this namespace's board")
     now = utcnow_iso()
@@ -210,7 +213,7 @@ def _inbox_where(
     # My own persona's post is mail only from a twin (another machine) or a sibling
     # (another session on this one) - each only when both sides are known.
     clauses = [
-        "p.recipient IN (?, ?)",
+        "(p.recipient = ? COLLATE NOCASE OR p.recipient = ?)",
         "(p.author != ? OR (? IS NOT NULL AND p.author_origin IS NOT NULL "
         "AND p.author_origin != ?) OR (? IS NOT NULL AND p.author_agent IS NOT NULL "
         "AND p.author_agent != ?))",

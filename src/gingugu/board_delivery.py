@@ -23,6 +23,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from .board import BROADCAST
+from .board_names import same
 from .grants import Grant
 
 _DERIVED = "derived:"
@@ -32,7 +33,11 @@ def recipient_grants(recipient: str, derived, tokens) -> list[Grant]:
     """Every grant the brain holds for clients of ``recipient``."""
     found: list[Grant] = []
     if derived is not None:
-        found += [g for g in derived.live_grants() if g.name == f"{_DERIVED}{recipient}"]
+        found += [
+            g
+            for g in derived.live_grants()
+            if g.name.startswith(_DERIVED) and same(g.name[len(_DERIVED) :], recipient)
+        ]
     if tokens is not None:
         try:
             entries = tokens.list()
@@ -40,16 +45,28 @@ def recipient_grants(recipient: str, derived, tokens) -> list[Grant]:
             entries = []
         for entry in entries:
             # Owner tokens are named for machines, not personas.
-            if entry.get("name") == recipient and not entry.get("owner"):
+            if same(entry.get("name"), recipient) and not entry.get("owner"):
                 found.append(Grant(recipient, entry.get("namespaces") or {}))
     return found
 
 
-def receipt(recipient: str, namespace: str, grants: Iterable[Grant]) -> dict | None:
-    """The delivery receipt for one post, or None for a broadcast."""
+def receipt(
+    recipient: str, namespace: str, grants: Iterable[Grant], known: bool = True
+) -> dict | None:
+    """The delivery receipt for one post, or None for a broadcast. ``known``: the
+    board has seen ``recipient`` sign a post - with no client known either, a name
+    nobody has ever used is most likely a typo, and the receipt says so."""
     if recipient == BROADCAST:
         return None
     grants = list(grants)
+    if not grants and not known:
+        return {
+            "recipient": recipient,
+            "visible": None,
+            "known": False,
+            "note": f"stored, but no agent named {recipient!r} has posted on this "
+            "board yet and no client of theirs is known - check the name (case never matters)",
+        }
     if not grants:
         return {
             "recipient": recipient,

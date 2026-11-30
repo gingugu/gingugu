@@ -9,8 +9,14 @@ from __future__ import annotations
 
 import re
 
-# No two whitespace runs may touch: `\s*=?\s*` is quadratic on a line of spaces.
-_OPEN = re.compile(r'^[ \t]*(?:"environment"[ \t]*:[ \t]*|environment[ \t]*(?:=[ \t]*)?)[\[{]')
+# A block opens on a key whose name holds "env" (`environment`, a module's
+# `environment_variables`, a `lambda_common_env` local), `merge(` allowed first.
+# No two whitespace runs may touch: `\s*=?\s*` is quadratic on a line of spaces;
+# the name runs are bounded, so an "envenv..." line cannot backtrack for long.
+_KEY = r"[A-Za-z0-9_]{0,64}(?i:env)[A-Za-z0-9_]{0,64}"
+_OPEN = re.compile(
+    rf'^[ \t]*(?:"{_KEY}"[ \t]*[:=][ \t]*|{_KEY}[ \t]*(?:=[ \t]*)?)(?:merge[ \t]*)?[\[{{(]'
+)
 _WORD = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
 
 
@@ -66,9 +72,9 @@ def _scan(line: str, start: int, depth: int, valid) -> tuple[int, list[tuple[int
         c = line[i]
         if c == "#" or (c == "/" and line[i + 1 : i + 2] == "/"):
             break
-        if c in "{[":
+        if c in "{[(":  # parens too: `merge(` across lines keeps its maps inside
             depth += 1
-        elif c in "}]":
+        elif c in "}])":
             depth -= 1
             if depth <= 0:
                 return 0, found

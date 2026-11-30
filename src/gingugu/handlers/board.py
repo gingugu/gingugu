@@ -187,7 +187,10 @@ def register(mcp, ctx: ServerContext) -> None:
                 grants_seen = board_delivery.recipient_grants(
                     made["recipient"], ctx.derived, ctx.tokens
                 )
-                delivery = board_delivery.receipt(made["recipient"], made["namespace"], grants_seen)
+                known = board.known_persona(ctx.conn, made["recipient"]) is not None
+                delivery = board_delivery.receipt(
+                    made["recipient"], made["namespace"], grants_seen, known=known
+                )
                 if delivery is not None:
                     out["delivery"] = delivery
             return out

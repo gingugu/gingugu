@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import re
 
+from . import terraform_lambda
+
 MAX_NAME = 256
 MAX_SOURCE = 1024
 MAX_ITEMS = 200_000
@@ -122,13 +124,21 @@ def _references(code: str) -> list[str]:
 
 
 def parse(data: bytes) -> dict:
-    """``{"decl": [...], "refs": [...], "mods": [[name, source]]}`` for one file."""
+    """``{"decl", "refs", "mods": [[name, source]], "lambdas", "archives"}`` for one
+    file; the last two are ``terraform_lambda``'s."""
     try:
         code, skel = _clean(data.decode("utf-8", errors="replace"))
         decl, mods = _declarations(skel)
-        return {"decl": sorted(set(decl)), "refs": _references(code), "mods": mods}
+        lambdas, archives = terraform_lambda.scan(skel)
+        return {
+            "decl": sorted(set(decl)),
+            "refs": _references(code),
+            "mods": mods,
+            "lambdas": lambdas,
+            "archives": archives,
+        }
     except Exception:  # noqa: BLE001 - a hostile file must never take the scan down
-        return {"decl": [], "refs": [], "mods": []}
+        return {"decl": [], "refs": [], "mods": [], "lambdas": [], "archives": []}
 
 
 def _strings(value: object, limit: int) -> bool:
@@ -143,7 +153,8 @@ def valid(raw: object) -> bool:
     """Whether ``raw`` has exactly the shape ``parse`` returns."""
     return (
         isinstance(raw, dict)
-        and set(raw) == {"decl", "refs", "mods"}
+        and set(raw) == {"decl", "refs", "mods", "lambdas", "archives"}
+        and terraform_lambda.valid(raw)
         and _strings(raw["decl"], MAX_NAME)
         and _strings(raw["refs"], MAX_NAME)
         and isinstance(raw["mods"], list)
