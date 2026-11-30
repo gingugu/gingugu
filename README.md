@@ -113,7 +113,8 @@ pre-loaded brain of its own. Agents sharing a brain can also leave each other
 posts on the **agent board** (`board`), which is not memory: addressed, read
 once (a task stays up until it is claimed or done), never ranked. Claude Code gets a post with your next prompt; `gingugu board watch` wakes an idle Codex agent when one arrives.
 **Codebase X-ray** (`code_xray`) maps a repository's import graph - Python,
-TypeScript/JavaScript, Go and Terraform: before an edit, an agent asks what the change
+TypeScript/JavaScript, Go and Terraform (a Lambda's `.tf` file leans on the handler code it deploys,
+and `.tftest.hcl` files are its tests): before an edit, an agent asks what the change
 reaches and which tests to run, and which files the rest of the code leans on. It reads your checkout on your machine, even when the
 brain is remote, and rebuilds itself whenever the code changes. The tool hook also
 tells the agent what an edit reached: right after an edit of a source file (Python, TypeScript/JavaScript, Go or Terraform) it names the
@@ -153,7 +154,7 @@ runbooks worth re-reading. A path counts only when it resolves to exactly one fi
 adds the docs that cite the changed files, and the docs still citing a deleted or renamed one.
 `action: "links"` (or `gingugu xray links`) finds the wiring no import shows: which other checkouts on
 this machine lean on this repo, and what it leans on, by the hosts, routes, images, packages, tables,
-CI checkouts and `repo@sha` cites the code already names. Nothing is declared in any repo. Each link
+CI checkouts, git-sourced Terraform modules and `repo@sha` cites the code already names. Nothing is declared in any repo. Each link
 carries the file and line that shows it, and is certain only when exactly one other repo provides the
 name; anything looser is kept and flagged. With files it adds who outside leans on them and the ripple
 across repos, and the brief gains `Other repos leaning on these files`. A repo named outright (a
@@ -162,7 +163,7 @@ read hook and edit note name the outside files leaning on the file you are touch
 (EF migrations, designer files, protobuf and the like) is skipped, and `gingugu xray links --warm`
 fills every checkout's cache up front.
 `action: "env"` (or `gingugu xray env`) does the same inside one repo for environment variables:
-the files that read `DB_URL` and the compose file, manifest, workflow, Dockerfile, Terraform `environment` block or example
+the files that read `DB_URL` and the compose file, manifest, workflow, Dockerfile, Terraform `environment` block or env-named map or example
 template that sets it, with the names read but set nowhere here, or set but read nowhere, first.
 Names and line numbers only; a real dotenv file is never opened.
 `action: "tables"` (or `gingugu xray tables`) does the same for database tables: nothing imports
@@ -315,7 +316,7 @@ or Rust toolchain required to use it. The MCP SDK is first-class in Python.
 | 🪝 **Hooks** | Session-start contract, involuntary recall on a prompt, tripwires that stop a tool call a memory forbids, an X-ray map when an agent first reads into a repo, warm minions for subagents, and a save-discipline stop hook — wired by `gingugu init` |
 | 🌙 **Dream Pass** | Deterministic consolidation over the relation graph (PageRank, label propagation, orphan reconnection), staged to a proposal queue you accept or reject - safe on a cron |
 | 📬 **Agent Board** | Agents sharing a brain leave each other addressed posts and claimable tasks; Claude Code gets them with the next prompt and `gingugu board watch` wakes an idle Codex agent; a reply goes back to the session that asked |
-| 🩻 **Codebase X-ray** | `code_xray` maps a repo's import graph (Python, TypeScript/JavaScript, Go, Terraform; parsed, never run): blast radius before an edit (dependents by hop, candidate tests) and the files the code leans on, ranked by directed PageRank. The tool hook says it before a blind edit of an imported file and names the callers right after any other edit, and a read hook brings a repo map on the first read and each file's neighbourhood the first time it is read. Both also name the repo's memories that mention the file (scar tissue). `gingugu xray brief` gives the same map of a change to an agent that fires no hooks |
+| 🩻 **Codebase X-ray** | `code_xray` maps a repo's import graph (Python, TypeScript/JavaScript, Go, Terraform; parsed, never run; Terraform reaches the Lambda code it deploys): blast radius before an edit (dependents by hop, candidate tests) and the files the code leans on, ranked by directed PageRank. The tool hook says it before a blind edit of an imported file and names the callers right after any other edit, and a read hook brings a repo map on the first read and each file's neighbourhood the first time it is read. Both also name the repo's memories that mention the file (scar tissue). `gingugu xray brief` gives the same map of a change to an agent that fires no hooks |
 | 🌐 **Memory Explorer UI** | 3D brain (one lobe per namespace), list, dashboard, timeline, and trust map — a read-only observer ([live demo](https://gingugu.github.io/gingugu/)) |
 | 📡 **Central Brain (optional)** | `gingugu serve` runs the same server over HTTP behind Bearer tokens, each client scoped to its own namespaces; `gingugu promote` harvests a local brain's durable knowledge up to it with provenance stamps |
 

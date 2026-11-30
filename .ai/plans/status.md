@@ -1,10 +1,25 @@
 # Project Status
 
-_Last updated: 2026-11-26 (0.56.0 released: #214 Windows CI shards, #215 Python source roots, #216 reviewed-as-history mark + shared ref shape, plus #212 and #213; whole fleet but this Mac on 0.56.0)_
+_Last updated: 2026-11-30 (0.56.1 released: #217 X-ray edit note stale blame; whole fleet on 0.56.1. In flight: X-ray Terraform gaps + board recipient case)_
 
 ## In Flight
 
-**X-ray edit note: no blame for drift (2026-11-27, `fix/surface-stale-blame`; UNRELEASED).** Editing a
+**X-ray Terraform gaps + board recipient case (2026-11-30, `feature/xray-terraform-gaps`).** Five gaps
+Vesper measured on real Terraform repos after 0.56.1, plus one board bug. (1) env: `env_hcl` opened only
+on `environment`; a wrapper module's `environment_variables = merge(local.lambda_common_env, {...})`
+and the `locals` map went unread. Any env-named key now opens a block, `merge(` allowed, parens nest;
+env cache version 1. (2) `terraform_lambda.py`: Lambda `.tf` -> handler `.py` (module, not certain) via
+archive_file, `source_path`, or a zip stem as a `**/<stem>/<module>.py` target that
+`extract._resolve_suffixes` lands on the unique path ending so (none or several: dropped). One way only.
+(3) `links/mentions_tf.py`: git module sources are `REPO_DEP` (pin, ref). (4) `History.best` +
+`history_tool.why`: an empty coupling explains itself; code-maat thresholds kept. (5) `.tftest.hcl` test
+nodes lean on `terraform:<module>`; a `run` block's `module` source is not followed (relativity
+undocumented). Board: `board_names.py`, inbox `COLLATE NOCASE`, canonical spelling at post time,
+`known=False` receipt note. `EXTRACTOR_VERSION` 10. Tests: `test_xray_lang_terraform_lambda.py`,
+`test_xray_env_hcl_modules.py`, `test_xray_links_tf_modules.py`, `test_xray_history_why.py`,
+`test_board_recipient_case.py`.
+
+**X-ray edit note: no blame for drift (2026-11-27, #217; RELEASED in 0.56.1).** Editing a
 test file reported "+343 more newly reachable sinks". `surface_hook.before` reads the symbol cache with
 its fingerprint unchecked, and `_new_reach` diffed every entry-to-sink pair of it against the rebuild, so
 any change since the cache was written (pull, branch switch, another session) was named as this edit's.
@@ -48,7 +63,7 @@ probe on every runner: on-disk `migrate` as the cost of the `board_watch` / `cre
 open. Tests: `tests/test_sharding.py`.
 
 
-**Derive `replaces`: one live token per proxy (2026-11-25, `fix/derive-replaces`; UNRELEASED).** A crew
+**Derive `replaces`: one live token per proxy (2026-11-25, #212; RELEASED in 0.56.0).** A crew
 mate could not connect to the crew brain: the Pi journal showed `429` on `POST /token/derive` from their scoped token. The
 proxy re-derives at half its TTL and the old token stayed live until it expired, so each session held 2 of their 8
 (`SCOPED_LIVE_MAX`); four sessions filled the cap and the fifth was refused. The derive body now takes
@@ -61,7 +76,7 @@ concurrent ones derive once. Tests: `tests/test_derive_replaces.py` (store, rout
 a refreshing proxy holds 1, both review cases); the ownership-check mutant fails 4. Next: release, upgrade the Pi first (it must honour `replaces`), then each
 mate's machine (it must send it).
 
-**X-ray on IaC repos (2026-11-25, `fix/xray-iac`; NOT released).** Field feedback from runs on
+**X-ray on IaC repos (2026-11-25, #213; RELEASED in 0.56.0).** Field feedback from runs on
 Terraform/YAML/Lambda repos, five board tasks:
 (1) sibling discovery (`docs_map._candidates`, `repo_id.find`) descends one level into group folders,
 so `~/GIT/<group>/<repo>` is found by `links`, `docs` and board `xray:` lines; (2) `surface` gains a
