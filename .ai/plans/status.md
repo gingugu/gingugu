@@ -1,10 +1,10 @@
 # Project Status
 
-_Last updated: 2026-12-02 (fix/derive-release: proxies hand their token back on close)_
+_Last updated: 2026-12-02 (0.58.0: #219 proxies hand their session token back on close)_
 
 ## In Flight
 
-**Proxies release their session token on close (2026-12-02, fix/derive-release; UNRELEASED).**
+**Proxies release their session token on close (2026-12-02, #219; RELEASED in 0.58.0).**
 Vesper's "crew server down" was HTTP 429 on `/token/derive`: about 9 live proxies against
 `SCOPED_LIVE_MAX` 8, with a closed session's token held to its TTL (1h). `POST /token/release`
 (`serve_derive.release_endpoint`) lets a derived token end itself (owner/scoped 403).

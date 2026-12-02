@@ -561,7 +561,8 @@ gap between the count and the rows.
 
 ## Release State
 
-- Current version: **0.57.0** (PyPI, 2026-11-30). Minor: X-ray follows Terraform into the Lambda code it deploys, `.tftest.hcl` files are tests, git module sources are pin links, env reads env-named HCL maps through `merge(`, an empty coupling says why; board recipients match without case (#218, extractor version 10). No migration.
+- Current version: **0.58.0** (PyPI, 2026-12-02). Minor: `POST /token/release` - a derived token ends itself; the proxy hands its session token back on stdin EOF or SIGTERM (then chains to the hook-grant withdrawal handler), and `board watch` when it ends, so a closed session no longer holds a crew mate's live-token slot (#219). No migration.
+- 0.57.0 (PyPI, 2026-11-30). Minor: X-ray follows Terraform into the Lambda code it deploys, `.tftest.hcl` files are tests, git module sources are pin links, env reads env-named HCL maps through `merge(`, an empty coupling says why; board recipients match without case (#218, extractor version 10). No migration.
 - 0.56.1 (PyPI, 2026-11-30). Patch: the X-ray edit note names only the reach the edit made - its "before" side is the fresh graph with only the edited file's rows from the cache, so drift elsewhere cancels (#217). No migration.
 - 0.56.0 (PyPI, 2026-11-26). Minor: `memory_update(review="history")`, a content-bound reviewed-as-history mark for review hints (#216, with one shared PR/MR ref shape); X-ray infers Python source roots like `api/` (#215, extractor version 9); X-ray reads Terraform, Lambda entries, group-folder siblings (#213); a renewing proxy hands back its old derived token (#212); Windows CI in two shards (#214). No migration.
 - 0.55.2 (PyPI, 2026-11-24). Patch: review hints ignore `[[wiki-links]]`, need a same-line `#`/`!` on a PR number, keep `unmerged-branch` quiet for a settled PR, and treat a match across a quote mark as quoted (#210). No migration.
