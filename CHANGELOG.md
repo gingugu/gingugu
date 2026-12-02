@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [0.58.0] - 2026-12-02
+
 ### Fixed
 
 - **A closed session no longer holds a slot on the brain.** A proxy that ended
