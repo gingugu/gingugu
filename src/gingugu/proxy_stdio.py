@@ -9,7 +9,10 @@ slot on the brain until its TTL ran out.
 After a signal the process still has to die by it: the SDK's stdin reader is
 a thread blocked on a pipe the client never closed, and anyio cannot cancel a
 thread, so ``stdio_server`` would never exit. With the token handed back, the
-default disposition is restored and the signal re-raised.
+signal goes to whatever handler was installed before ``serve`` took it -
+``client_grants.release_on_signal``, which withdraws this server's hook grant
+and then dies of the signal - or, with none, the default disposition is
+restored and the signal re-raised.
 """
 
 from __future__ import annotations
@@ -37,8 +40,11 @@ async def _cancel_on_signal(scope: anyio.CancelScope, caught: list[int]) -> None
             return
 
 
-def _die_by(signum: int) -> None:
-    """End the process the way ``signum`` would have, had nothing caught it."""
+def _die_by(signum: int, before) -> None:
+    """End the process the way ``signum`` would have, had ``serve`` not caught it:
+    through ``before`` (the handler installed earlier), else by the default."""
+    if callable(before):
+        before(signum, None)  # client_grants' handler: withdraws, then re-raises
     signal.signal(signum, signal.SIG_DFL)
     os.kill(os.getpid(), signum)
 
@@ -63,6 +69,7 @@ async def serve(
     from .proxy import run
 
     run_scope, caught = anyio.CancelScope(), []
+    before = {sig: signal.getsignal(sig) for sig in _SIGNALS}  # anyio replaces them
     try:
         async with anyio.create_task_group() as tg:
             if _SIGNALS:
@@ -76,7 +83,7 @@ async def serve(
                             url, token, read, write, grant=grant, home=home, vault_db=vault_db
                         )
                     if caught:
-                        _die_by(caught[0])
+                        _die_by(caught[0], before[caught[0]])
             tg.cancel_scope.cancel()  # the client left: stop listening for signals
     except BaseExceptionGroup as group:
         fatal = fatal_in(group)

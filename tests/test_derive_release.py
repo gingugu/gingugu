@@ -159,9 +159,18 @@ class _Sink:
         pass
 
 
+# The handler server.main installs first (client_grants.release_on_signal):
+# withdraw, then die of the signal. The proxy must still run it after releasing.
 _PROXY = """
-import sys, anyio
+import os, pathlib, signal, sys, anyio
 from gingugu import proxy
+
+def withdraw(signum, _frame):
+    pathlib.Path(sys.argv[3]).write_text("withdrawn")
+    signal.signal(signum, signal.SIG_DFL)
+    os.kill(os.getpid(), signum)
+
+signal.signal(signal.SIGTERM, withdraw)
 anyio.run(lambda: proxy.serve(sys.argv[1], sys.argv[2], grant=None, home="crew"))
 """
 
@@ -169,9 +178,10 @@ anyio.run(lambda: proxy.serve(sys.argv[1], sys.argv[2], grant=None, home="crew")
 @pytest.mark.skipif(sys.platform == "win32", reason="SIGTERM is a POSIX signal")
 async def test_a_proxy_releases_its_token_on_sigterm(tmp_path, monkeypatch):
     brain = make_brain(tmp_path, monkeypatch, credentials=False)
+    marker = tmp_path / "grant-withdrawn"
     async with serving(brain.app()) as served:
         child = subprocess.Popen(  # noqa: S603 - our own interpreter and script
-            [sys.executable, "-c", _PROXY, served.url, brain.machine],
+            [sys.executable, "-c", _PROXY, served.url, brain.machine, str(marker)],
             stdin=subprocess.PIPE,  # held open: only the signal may end it
             stdout=subprocess.DEVNULL,
             env={**os.environ},
@@ -187,6 +197,8 @@ async def test_a_proxy_releases_its_token_on_sigterm(tmp_path, monkeypatch):
                 assert time.monotonic() < deadline + 10, "proxy ignored SIGTERM"
                 await anyio.sleep(0.1)
             assert brain.derived.live() == 0
+            assert marker.read_text() == "withdrawn"  # the earlier handler still ran
+            assert child.returncode == -signal.SIGTERM
         finally:
             if child.poll() is None:
                 child.kill()
