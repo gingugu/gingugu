@@ -65,3 +65,17 @@ async def derive(
         return str(data["token"]), int(data["expires_in"])
     except (ValueError, KeyError, TypeError):
         raise DeriveTransient("malformed derive reply") from None
+
+
+RELEASE_TIMEOUT = 2.0  # shutdown never waits longer than this on the brain
+
+
+async def release(url: str, token: str) -> None:
+    """Hand ``token`` back so the brain stops counting it. Best effort, never raises:
+    an old brain (404), an unreachable one, or one that already forgot it all
+    leave nothing to do - the token dies on its TTL anyway."""
+    try:
+        async with httpx2.AsyncClient(timeout=RELEASE_TIMEOUT, verify=verify_for(url)) as client:
+            await client.post(f"{url}/token/release", headers={"Authorization": f"Bearer {token}"})
+    except Exception:  # noqa: BLE001, S110 - shutting down: nothing to tell, nobody to tell
+        pass

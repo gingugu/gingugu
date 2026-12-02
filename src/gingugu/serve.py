@@ -196,10 +196,11 @@ def build_app(
 
     With ``ctx`` it also serves the remote-mode hook routes (``serve_hooks``).
     """
-    from .serve_derive import DERIVE_PATH, derive_endpoint
+    from .serve_derive import DERIVE_PATH, RELEASE_PATH, derive_endpoint, release_endpoint
 
     app = mcp_app(mcp)
     app.add_route(DERIVE_PATH, derive_endpoint(derived), methods=["POST"])
+    app.add_route(RELEASE_PATH, release_endpoint(derived), methods=["POST"])
     if ctx is not None:
         ctx.derived, ctx.tokens = derived, tokens
         from .serve_hooks import hook_routes

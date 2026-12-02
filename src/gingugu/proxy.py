@@ -245,6 +245,7 @@ async def run(
     """
     derive_args = {"grant": grant, "home": home, "ttl": ttl, "name": name or derive_name(home)}
     vault = await open_vault(vault_db)
+    session: _Session | None = None
     try:
         async with anyio.create_task_group() as tg:
             link = VaultLink(vault, client_write) if vault is not None else None
@@ -259,42 +260,11 @@ async def run(
             raise
         raise fatal from None
     finally:
+        if session is not None:  # a closed session must not hold a slot on the brain
+            await session.tokens.release()
         if vault is not None:
             vault.close()
 
 
-async def serve(
-    url: str,
-    token: str,
-    *,
-    grant: str | None,
-    home: str | None,
-    vault_db: Path | None = None,
-    stdin=None,
-    stdout=None,
-) -> None:
-    """``run`` over the process's stdio (or the given text files, for tests).
-
-    Returns when the client closes stdin; raises a bare ProxyLost, never one
-    wrapped in the transport's task group, so the caller's exit 1 sees it.
-    """
-    from mcp.server.stdio import stdio_server
-
-    try:
-        async with stdio_server(stdin, stdout) as (read, write):
-            # The SDK's stdout writer runs until this stream closes; left open,
-            # the process outlives its client.
-            async with write:
-                await run(url, token, read, write, grant=grant, home=home, vault_db=vault_db)
-    except BaseExceptionGroup as group:
-        fatal = fatal_in(group)
-        if fatal is None:
-            raise
-        raise fatal from None
-
-
-def serve_stdio(
-    url: str, token: str, *, grant: str | None, home: str | None, vault_db: Path | None = None
-) -> int:
-    anyio.run(lambda: serve(url, token, grant=grant, home=home, vault_db=vault_db))
-    return 0
+# The stdio entry points live in proxy_stdio; kept importable from here.
+from .proxy_stdio import serve, serve_stdio  # noqa: E402, F401

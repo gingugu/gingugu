@@ -20,7 +20,7 @@ import anyio
 import httpx2
 
 from . import agent_session
-from .proxy_derive import derive
+from .proxy_derive import RELEASE_TIMEOUT, derive, release
 from .remote_tls import verify_for
 
 
@@ -60,13 +60,26 @@ class SessionTokens:
             return await self._derive()
 
     async def _derive(self) -> tuple[str, int]:
-        token, expires_in = await derive(
-            self.url, self.owner_token, replaces=self.token, **self.derive_args
-        )
+        # Shielded: a cancel landing after the brain minted the token but before
+        # it is recorded here would leave it live for its TTL, never released.
+        # derive's own 10s timeout bounds the wait.
+        with anyio.CancelScope(shield=True):
+            token, expires_in = await derive(
+                self.url, self.owner_token, replaces=self.token, **self.derive_args
+            )
         now = anyio.current_time()
         self.token, self.expiry, self.ttl = token, now + expires_in, expires_in
         self.derived_at, self.accepted, self.reauth = now, False, False
         return token, expires_in
+
+    async def release(self) -> None:
+        """Hand the token back as this client ends, so it holds no slot on the brain.
+        Shielded and bounded: it runs while the caller is being cancelled."""
+        token, self.token = self.token, None
+        if token is None:
+            return
+        with anyio.CancelScope(shield=True), anyio.move_on_after(RELEASE_TIMEOUT + 1):
+            await release(self.url, token)
 
     def may_renew(self) -> bool:
         return self.accepted or anyio.current_time() - self.derived_at >= _RENEW_GAP

@@ -20,6 +20,12 @@ the scoped token whatever the body says (the name is the board's author),
 carries no machine origin, and at most ``SCOPED_LIVE_MAX`` are live at once.
 A derived token cannot outlive its TTL by deriving a fresh one, so it can
 never call this.
+
+``POST /token/release`` (no body) is the one call a derived token makes
+here: it ends the token that authenticates it, 204. A proxy sends it as it
+shuts down, so a closed session stops counting against the caps. Holding a
+token already lets you use it, so ending it grants nothing new. An owner or
+scoped token is 403: those are revoked with ``gingugu token``, never here.
 """
 
 from __future__ import annotations
@@ -29,16 +35,17 @@ import logging
 import re
 
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 
 from .derived_tokens import DEFAULT_TTL, DerivedTokens
 from .grants import FULL, WILDCARD, Grant, origin_name
-from .serve import OWNER, SCOPED
+from .serve import DERIVED, OWNER, SCOPED
 from .serve_tokens import _hash, parse_grant_spec
 
 logger = logging.getLogger(__name__)
 
 DERIVE_PATH = "/token/derive"
+RELEASE_PATH = "/token/release"
 SCOPED_LIVE_MAX = 8  # a proxy holds one; reconnects and hooks need a few more
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 _NO_STORE = {"Cache-Control": "no-store"}
@@ -157,3 +164,15 @@ def derive_endpoint(derived: DerivedTokens):
         return JSONResponse({"token": token, "expires_in": ttl}, headers=_NO_STORE)
 
     return derive
+
+
+def release_endpoint(derived: DerivedTokens):
+    """``POST /token/release``: a derived token ends itself."""
+
+    async def release(request: Request) -> Response:
+        if getattr(request.state, "token_kind", None) != DERIVED:
+            return JSONResponse({"error": "only a derived token may be released"}, status_code=403)
+        derived.release(request.headers.get("authorization", "").partition(" ")[2])
+        return Response(status_code=204)
+
+    return release

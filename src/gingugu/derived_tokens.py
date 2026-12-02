@@ -4,8 +4,9 @@ In remote mode a machine's owner token never travels on an MCP request. The
 proxy trades it at ``POST /token/derive`` for one of these, carrying that
 client's grant and home namespace. Only a SHA-256 of each token is kept, they
 expire on their TTL, and a server restart drops them all - the proxy simply
-derives again. Nothing here touches disk, so there is nothing to revoke; a
-renewal hands back the token it replaces, so a proxy holds one, not two.
+derives again. Nothing here touches disk. A renewal hands back the token it
+replaces, so a proxy holds one, not two, and a proxy that ends releases its
+own, so a closed session holds none.
 """
 
 from __future__ import annotations
@@ -97,6 +98,13 @@ class DerivedTokens:
         if entry is None or entry[2] is None or not hmac.compare_digest(entry[2], by):
             return None
         return key
+
+    def release(self, token: str) -> bool:
+        """Drop ``token`` now rather than at its TTL; True when it was live."""
+        if not token:
+            return False
+        with self._lock:
+            return self._entries.pop(_hash(token), None) is not None
 
     def resolve(self, token: str) -> Grant | None:
         """The grant ``token`` carries, or None when unknown or expired."""

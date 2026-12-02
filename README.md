@@ -486,7 +486,8 @@ connections. On a loopback bind the server also rejects any `Host` header
 other than localhost (DNS-rebinding protection); on a LAN bind the Bearer token
 is the gate.
 
-Beside `/mcp` and `/healthz`, the server exposes `POST /token/derive`, the
+Beside `/mcp` and `/healthz`, the server exposes `POST /token/derive` and
+`POST /token/release`, the
 `POST /hook/*` routes used by remote-mode hooks (owner-only, except that a crew
 mate's scoped token may read `/hook/inbox` for its own persona), and the owner-only
 `GET /ui/api/*` routes that let `gingugu ui` on another machine show this brain
@@ -643,6 +644,8 @@ at most an hour, SHA-256 only, at most 256 live, gone when the server restarts. 
 mate's scoped token may derive too, but only its own grant or narrower, at most 8 live
 (128 across all crew mates, so owners keep headroom), with no origin; revoking,
 rotating or narrowing it ends what it derived at once. A derived token cannot derive.
+When the proxy ends (the client closes it, or sends SIGTERM) it hands its session
+token back at `POST /token/release`, so a closed session stops counting against those caps.
 The session token carries the client's `MEMORY_GRANT` (full if unset) and its
 `MEMORY_NAMESPACE` as its **home**, so a call that names no namespace lands in
 the client's own namespace rather than the server's. The proxy refreshes the

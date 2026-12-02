@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A closed session no longer holds a slot on the brain.** A proxy that ended
+  left its session token live until its TTL ran out, up to an hour, so a crew mate
+  who opened and closed sessions through the day hit the 8-token cap and new
+  sessions got HTTP 429. The proxy now hands its token back when the client closes
+  it or sends SIGTERM, and `gingugu board watch` does the same when it ends. The
+  hand-back is best effort and capped at 2 seconds, so shutdown never waits on the
+  brain, and an older brain without the route is simply ignored. A proxy killed
+  outright (SIGKILL) cannot do this, and its token still expires on its own.
+
+### Added
+
+- **`POST /token/release`** on `gingugu serve`: a derived session token ends
+  itself (204). Owner and scoped tokens get 403; those are still revoked with
+  `gingugu token`.
+
 ---
 
 ## [0.57.0] - 2026-11-30

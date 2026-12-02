@@ -70,32 +70,36 @@ async def watch_remote(
     )
     uris = [board.inbox_uri(me), board.inbox_uri(board.BROADCAST)]
     delay = _BACKOFF_START
-    while True:
-        try:
-            await tokens.current()
-            async with brain_client(url, tokens) as http:
-                transport = streamable_http_client(f"{url}/mcp", http_client=http)
-                async with Client(transport) as client:
-                    async with client.listen(resource_subscriptions=uris) as sub:
-                        if await _fetch(client, emitter, err) and once:
-                            return
-                        if on_ready is not None:
-                            on_ready()
-                        delay = _BACKOFF_START
-                        events = sub.__aiter__()
-                        while True:
-                            with anyio.move_on_after(REFRESH_S):
-                                try:
-                                    await events.__anext__()
-                                except StopAsyncIteration:
-                                    break
+    try:
+        while True:
+            try:
+                await tokens.current()
+                async with brain_client(url, tokens) as http:
+                    transport = streamable_http_client(f"{url}/mcp", http_client=http)
+                    async with Client(transport) as client:
+                        async with client.listen(resource_subscriptions=uris) as sub:
                             if await _fetch(client, emitter, err) and once:
                                 return
-        except ProxyLost:
-            raise
-        except Exception as exc:  # a drop, a restart, a network blip: reconnect and refetch
-            print(
-                f"gingugu board watch: {type(exc).__name__}: reconnecting in {delay:g}s", file=err
-            )
-        await anyio.sleep(delay)
-        delay = min(delay * 2, _BACKOFF_CAP)
+                            if on_ready is not None:
+                                on_ready()
+                            delay = _BACKOFF_START
+                            events = sub.__aiter__()
+                            while True:
+                                with anyio.move_on_after(REFRESH_S):
+                                    try:
+                                        await events.__anext__()
+                                    except StopAsyncIteration:
+                                        break
+                                if await _fetch(client, emitter, err) and once:
+                                    return
+            except ProxyLost:
+                raise
+            except Exception as exc:  # a drop, a restart, a network blip: reconnect and refetch
+                print(
+                    f"gingugu board watch: {type(exc).__name__}: reconnecting in {delay:g}s",
+                    file=err,
+                )
+            await anyio.sleep(delay)
+            delay = min(delay * 2, _BACKOFF_CAP)
+    finally:
+        await tokens.release()  # an ended watch must not hold a slot on the brain
