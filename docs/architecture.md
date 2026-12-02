@@ -55,7 +55,7 @@ graph LR
 
     subgraph MCP Server Process
         B[Server Layer<br/>stdio · streamable HTTP]
-        V[POST /token/derive<br/>derived tokens]
+        V[POST /token/derive · release<br/>derived tokens]
         U[POST /hook/*<br/>recall · tripwires · trip · warmup · inbox · scars]
         UI[GET /ui/api/*<br/>Explorer reads, owner token only]
         C[Tool Handlers]
@@ -1782,7 +1782,8 @@ adapter is a command. `gingugu board watch [--persona NAME] [--once] [--all]
 persona's inbox (`id`, `parent_id`, `from`, `origin`, `to`, `kind`, `namespace`, `body`, `text`, `xray`;
 `parent_id` is null for a new thread), posts already waiting first. The persona is `--persona` or `MEMORY_PERSONA`
 (exit 2 without). With a remote brain it derives a session token named for the
-persona (the proxy's `SessionTokens` + `brain_client`), holds
+persona (the proxy's `SessionTokens` + `brain_client`; handed back when the
+watch ends), holds
 `subscriptions/listen` on `gingugu://board/inbox/<persona>` and `.../inbox/*`,
 and refetches the inbox through the `board` tool on each update; a dropped
 stream reconnects with a 1s to 30s backoff, and a refused machine token is
@@ -2471,6 +2472,9 @@ scoped token (a crew mate's, marked `crew` in the token file) only its own grant
 narrower, and the server re-checks that parent on every request, so revoking,
 rotating or narrowing it ends what it derived. A renewing proxy names the token
 it is done with (`replaces`) and the server drops it, so each proxy holds one.
+A proxy that ends (stdin EOF or SIGTERM) and an ended `board watch` hand their
+token back at `POST /token/release`, which a derived token calls on itself, so a
+closed session holds none.
 **Scoped tokens** give
 one client a slice of the brain:
 
@@ -2578,16 +2582,17 @@ src/gingugu/
 │
 │   # ── Entry points ──────────────────────────────────────────────
 ├── server.py               # MCP server; stdio / serve / token / remote / promote / crew / init / harness / ui / dream / board watch / embed / xray / hook dispatch, plus the remote-proxy branch of bare `gingugu`
-├── serve.py                # gingugu serve: streamable HTTP + Bearer auth + /healthz + POST /token/derive + TLS; build_app
+├── serve.py                # gingugu serve: streamable HTTP + Bearer auth + /healthz + POST /token/derive and /token/release + TLS; build_app
 ├── serve_tls.py            # serve's TLS: auto (https off loopback) / on / off, generated self-signed leaf or your own
 ├── serve_tokens.py         # Serve tokens: hashed store, scoped + per-machine owner tokens
-├── serve_derive.py         # POST /token/derive: owner or scoped token -> short-lived derived token (scoped: no wider)
+├── serve_derive.py         # POST /token/derive: owner or scoped token -> short-lived derived token (scoped: no wider); POST /token/release: a derived token ends itself
 ├── serve_hooks.py          # POST /hook/recall|tripwires|trip|warmup|inbox|scars: the brain's side of remote-mode hooks
 ├── derived_tokens.py       # Derived tokens: in-memory, hashed, TTL-bound; never on disk
-├── proxy.py                # Remote mode: stdio <-> streamable-HTTP relay, reconnect, refresh
+├── proxy.py                # Remote mode: stdio <-> streamable-HTTP relay, reconnect, refresh, release on exit
+├── proxy_stdio.py          # proxy.serve / serve_stdio: run over real stdio; SIGTERM releases the token, then re-raises
 ├── proxy_auth.py           # Proxy's /mcp auth: per-request token, renew + retry once on 401
 ├── proxy_preflight.py      # Remote mode's startup gate: refuse before relaying a byte
-├── proxy_derive.py         # Proxy's POST /token/derive call (renewals send replaces: one live token per proxy)
+├── proxy_derive.py         # Proxy's POST /token/derive call (renewals send replaces: one live token per proxy) and best-effort POST /token/release
 ├── proxy_session.py        # Proxy building blocks: messages, one live link
 ├── proxy_vault.py          # Remote mode: the machine's credential vault, screened (reveal refused) and exposed as a server
 ├── proxy_vault_link.py     # Remote mode: runs that vault behind an in-memory MCP session so it can ask the user

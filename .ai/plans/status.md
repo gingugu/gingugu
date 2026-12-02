@@ -1,8 +1,23 @@
 # Project Status
 
-_Last updated: 2026-11-30 (0.57.0: #218 X-ray Terraform gaps + board recipient case)_
+_Last updated: 2026-12-02 (fix/derive-release: proxies hand their token back on close)_
 
 ## In Flight
+
+**Proxies release their session token on close (2026-12-02, fix/derive-release; UNRELEASED).**
+Vesper's "crew server down" was HTTP 429 on `/token/derive`: about 9 live proxies against
+`SCOPED_LIVE_MAX` 8, with a closed session's token held to its TTL (1h). `POST /token/release`
+(`serve_derive.release_endpoint`) lets a derived token end itself (owner/scoped 403).
+`SessionTokens.release` calls it from `proxy.run`'s `finally` and `board_watch_remote`'s, shielded,
+2s, errors swallowed; the derive is shielded too, so a shutdown cannot strand a minted token.
+`proxy_stdio.py` (split from proxy.py, which was at 300) catches SIGTERM, cancels only `run`, then
+re-raises with `SIG_DFL`: the SDK's stdin reader is a thread blocked on the open pipe and anyio
+cannot cancel it, so a cancel alone hung forever. The signal then goes to the handler installed
+before (`client_grants.release_on_signal`, so the hook grant is still withdrawn), else `SIG_DFL`.
+SIGHUP is left alone (nohup). Tests: `tests/test_derive_release.py`, including a real-subprocess
+SIGTERM test that also requires the earlier handler to run. `SCOPED_LIVE_MAX` stays 8: Vesper had
+one live process, so the slots were held by dead proxies' tokens. Not covered: a proxy killed with
+SIGKILL still holds its token to the TTL; a shorter TTL is the follow-up if that recurs.
 
 **X-ray Terraform gaps + board recipient case (2026-11-30, #218; RELEASED in 0.57.0).** Five gaps
 Vesper measured on real Terraform repos after 0.56.1, plus one board bug. (1) env: `env_hcl` opened only

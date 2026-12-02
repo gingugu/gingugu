@@ -28,7 +28,8 @@ AI client (Claude Code / Cursor / Windsurf / …)
    It is the crash boundary: no exception escapes to the client. Two transports
    share this path: **stdio** (default) and **streamable HTTP** via `serve.py`
    (`gingugu serve`), which wraps the same server in a Starlette app with
-   Bearer-token auth middleware, a `/healthz` probe, `POST /token/derive` and,
+   Bearer-token auth middleware, a `/healthz` probe, `POST /token/derive`,
+   `POST /token/release` and,
    given the server's context, the `POST /hook/*` routes (owner-only, except
    `/hook/inbox`, which a scoped token may read for its own persona) and the
    owner-only `GET /ui/api/*` Explorer read routes (`serve_ui.py`); the
@@ -465,7 +466,8 @@ open the local DB: `proxy.py` relays MCP JSON-RPC between its stdio and
 
 ```
 client ⇄ stdio ⇄ proxy ──POST /token/derive (owner or crew scoped token, once + refresh)──▶ serve
-                    └─────Bearer <derived token>  /mcp (streamable HTTP)────▶ serve
+                    ├─────Bearer <derived token>  /mcp (streamable HTTP)────▶ serve
+                    └─────POST /token/release (the derived token, on stdin EOF / SIGTERM)──▶ serve
 ```
 
 - **Preflight** (`proxy.preflight`, in `proxy_preflight.py`; config refusals first so they never touch the
@@ -528,7 +530,10 @@ client ⇄ stdio ⇄ proxy ──POST /token/derive (owner or crew scoped token,
   `replaces` drops its old token before the caps are checked, but only when the
   deriver hash matches the presented token's (anything else is ignored), so a
   proxy holds one live token (it used to hold two, and a crew mate's fifth
-  session hit the 8-token cap with a 429). The owner token
+  session hit the 8-token cap with a 429). `POST /token/release` (no body) ends
+  the derived token that authenticates it, 204; an owner or scoped token gets
+  403 (those are revoked with `gingugu token`). Holding a token already lets you
+  use it, so ending it grants nothing new. The owner token
   never goes on `/mcp`. The derived grant's `origin` is stamped from the
   calling owner token's name (`grants.origin_name`); a caller cannot claim one.
 - **Grant additions** (`grants.py`): `Grant.home` is the namespace a call that
@@ -553,8 +558,16 @@ client ⇄ stdio ⇄ proxy ──POST /token/derive (owner or crew scoped token,
   request whose fate is unknown is failed, never replayed (a `memory_store`
   would write twice). A new request waits up to 5s for a
   reconnecting link, then gets an error. A 429 or 5xx from derive is transient; a 401/403 on derive
-  ends the proxy (`ProxyLost`). `proxy.serve` (the body of `serve_stdio`) wraps `run` in the
-  SDK's `stdio_server`: it closes the write stream when `run` ends - the SDK's stdout writer
+  ends the proxy (`ProxyLost`). When `run` ends it hands its token back
+  (`SessionTokens.release` -> `proxy_derive.release`, `POST /token/release`, shielded, 2s,
+  every error swallowed - an older brain's 404 included), so a closed session holds no slot;
+  the derive itself is shielded, so a shutdown cannot strand a token the brain just minted.
+  `board watch` releases the same way. `proxy_stdio.serve` (re-exported as `proxy.serve`;
+  the body of `serve_stdio`) catches SIGTERM, cancels only `run` so it releases, then hands the
+  signal to the handler installed before it (`client_grants.release_on_signal`: withdraw the hook
+  grant, then die of it) or, with none, restores `SIG_DFL` and re-raises it: the SDK's stdin reader is a thread blocked on a pipe the
+  client never closed, and anyio cannot cancel a thread, so `stdio_server` would never exit.
+  It wraps `run` in the SDK's `stdio_server`: it closes the write stream when `run` ends - the SDK's stdout writer
   runs until it does - so client stdin EOF exits 0, and it unwraps `ProxyLost` from the
   transport's task group so `server.main` exits 1 with its message, not a traceback. A request that arrives before the client's
   `initialize` (Claude Code's `server/discover` version probe) is answered

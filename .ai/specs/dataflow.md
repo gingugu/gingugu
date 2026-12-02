@@ -112,7 +112,8 @@ flow exactly as described.
 
 A remote client authenticates differently. The stdio proxy (`proxy.py`) trades
 the machine's owner token - or a crew mate's scoped token - at `POST /token/derive` for a short-lived derived
-token (in memory, SHA-256 only, TTL <= 1h) and sends only that on `/mcp`;
+token (in memory, SHA-256 only, TTL <= 1h, handed back at `POST /token/release`
+when the proxy ends) and sends only that on `/mcp`;
 `BearerAuthMiddleware` resolves it through `DerivedTokens` and tags the request
 `token_kind=derived`. The derived grant carries the client's `MEMORY_GRANT` and
 a `home` namespace (its `MEMORY_NAMESPACE`). A call that names no namespace
