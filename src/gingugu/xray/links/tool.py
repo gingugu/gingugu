@@ -150,11 +150,13 @@ def build(
         },
         "leaning_on_this": [render.row(lk, drift.get(id(lk))) for lk in shown_in],
         "leaning_on_this_total": len(into),
+        "leaning_on_this_certain": sum(lk.certain for lk in into),
         "shared": [render.shared_row(s) for s in res.shared if me in s.repos],
     }
     if files is None:
         data["this_leans_on"] = [render.row(lk, drift.get(id(lk))) for lk in shown_out]
         data["this_leans_on_total"] = len(out)
+        data["this_leans_on_certain"] = sum(lk.certain for lk in out)
     else:
         data["files"] = list(files)
         reach = ripple.ripple(res.links, me, files, closure=closure)
