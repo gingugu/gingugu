@@ -130,3 +130,11 @@ async def test_the_tool_flags_a_truncated_inbox(server, monkeypatch):
     whole = await _board(server, action="inbox", limit=5)
     assert whole["total"] == 3
     assert whole["truncated"] is False
+
+    # `since` pages forward from a cursor, and `total` counts from it too.
+    page = await _board(server, action="inbox", since="", limit=2)
+    assert [p["body"] for p in page["posts"]] == ["m0", "m1"]
+    assert page["truncated"] is True
+    rest = await _board(server, action="inbox", since=page["posts"][-1]["created_at"])
+    assert [p["body"] for p in rest["posts"]][-1] == "m2"
+    assert rest["total"] == len(rest["posts"])

@@ -74,7 +74,9 @@ def watch_local(
     try:
         while not stop.is_set():
             with grants.bind(grant, conn):
-                posts = board.inbox(conn, me, limit=board.MAX_LIMIT, agent=agent)
+                # From the cursor, oldest first: a backlog drains a page a poll.
+                since = emitter.cursor.at
+                posts = board.inbox(conn, me, limit=board.MAX_LIMIT, agent=agent, since=since)
             if emitter.emit(posts) and once:
                 return
             stop.wait(interval)

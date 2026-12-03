@@ -95,6 +95,7 @@ def register(mcp, ctx: ServerContext) -> None:
         namespace: str | None = None,
         include_read: bool = False,
         limit: int = 20,
+        since: str | None = None,
     ) -> dict:
         """The agent board: leave posts for other agents sharing this brain, and read
         the ones left for you. Posts are not memories - they are addressed, read once,
@@ -104,7 +105,8 @@ def register(mcp, ctx: ServerContext) -> None:
         kind = "message" | "task", namespace), "inbox" (what is waiting for you:
         unread, addressed to you or everyone, not done; include_read to see read
         ones too; the newest `limit` posts, oldest first, with `total` matched and
-        `truncated` true when the limit cut some), "read" (post_id: the whole
+        `truncated` true when the limit cut some; since = a post's created_at pages
+        forward instead: the oldest `limit` posts at or after it), "read" (post_id: the whole
         thread, marked read), "reply" (post_id, body: joins that thread,
         addressed to that post's author - or, when that is you, to whoever last
         spoke in the thread - unless to is given), "claim" (post_id of an open
@@ -135,12 +137,9 @@ def register(mcp, ctx: ServerContext) -> None:
             me, origin = _caller(ctx), _origin(ctx)
             if action == "inbox":
                 agent = agent_session.current()
-                posts = board.inbox(
-                    ctx.conn, me, include_read=include_read, limit=limit, origin=origin, agent=agent
-                )
-                total = board.count(
-                    ctx.conn, me, include_read=include_read, origin=origin, agent=agent
-                )
+                who = {"include_read": include_read, "origin": origin, "agent": agent}
+                posts = board.inbox(ctx.conn, me, limit=limit, since=since, **who)
+                total = board.count(ctx.conn, me, since=since, **who)
                 return {
                     "ok": True,
                     "me": me,

@@ -34,18 +34,29 @@ REFRESH_S = 300.0
 
 
 async def _fetch(client, emitter, err: TextIO) -> int:
-    result = await client.call_tool("board", {"action": "inbox", "limit": board.MAX_LIMIT})
-    try:
-        data = json.loads(result.content[0].text)
-    except (ValueError, IndexError, AttributeError):
-        print("gingugu board watch: unreadable inbox reply", file=err)
-        return 0
-    if not data.get("ok"):
-        print(f"gingugu board watch: {data.get('error', 'inbox failed')}", file=err)
-        return 0
-    # Off the loop: an --exec can take a while, and the listen stream and the
-    # token renewal must keep running meanwhile.
-    return await anyio.to_thread.run_sync(emitter.emit, data.get("posts", []))
+    """Page forward from the cursor until a page comes back short or brings nothing new.
+
+    A brain older than ``since`` ignores it and serves a window; the emitter still
+    drops what it has printed, and the no-new-post stop ends the loop."""
+    new = 0
+    while True:
+        args = {"action": "inbox", "limit": board.MAX_LIMIT, "since": emitter.cursor.at}
+        result = await client.call_tool("board", args)
+        try:
+            data = json.loads(result.content[0].text)
+        except (ValueError, IndexError, AttributeError):
+            print("gingugu board watch: unreadable inbox reply", file=err)
+            return new
+        if not data.get("ok"):
+            print(f"gingugu board watch: {data.get('error', 'inbox failed')}", file=err)
+            return new
+        posts = data.get("posts", [])
+        # Off the loop: an --exec can take a while, and the listen stream and the
+        # token renewal must keep running meanwhile.
+        got = await anyio.to_thread.run_sync(emitter.emit, posts)
+        new += got
+        if len(posts) < board.MAX_LIMIT or not got:
+            return new
 
 
 async def watch_remote(
