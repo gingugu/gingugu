@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import os
 import socket
 from dataclasses import dataclass, field
 
@@ -91,6 +92,11 @@ class Served:
         self._sock: socket.socket | None = None
         if port is None:
             self._sock = socket.socket()
+            if os.name != "nt":
+                # As uvicorn's own bind does: on Linux a restart on this port is refused
+                # while connections it accepted sit in TIME_WAIT, unless this socket
+                # had SO_REUSEADDR too. (On Windows the flag means port stealing.)
+                self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             self._sock.bind(("127.0.0.1", 0))
             port = self._sock.getsockname()[1]
         self.port = port
