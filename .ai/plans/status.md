@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-03 (secrets guard: jq paths ending in `key` pass)_
+_Last updated: 2026-12-03 (secrets guard jq paths, X-ray follow-ups, `harness --attribution`)_
 
 ## In Flight
 
