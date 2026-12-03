@@ -1213,6 +1213,11 @@ And at user level, for every repo:
   (the rules, short, since that file is loaded into every request) and
   `~/.claude/docs/delegation.md` (the rationale, read on demand). A delegation
   section you wrote yourself is left alone; `--adopt` hands it over, backed up.
+- **Your commit and PR signature, only if you ask:** `--attribution "- BeepBoop 🏴‍☠️"`
+  sets Claude Code's `attribution.commit` and `attribution.pr`, so every session
+  and every minion ends commits and PRs with that line instead of the default
+  co-author trailer; `--attribution ""` drops the lines. One key merged,
+  `settings.json.bak` first. Without the flag the key is never touched.
 
 **Re-run it after every upgrade.** A plain re-run refreshes any hook, minion or
 skill that is an unedited copy of a version we shipped (with a `.bak`), installs

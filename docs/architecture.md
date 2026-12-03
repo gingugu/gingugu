@@ -2642,6 +2642,7 @@ src/gingugu/
 │   ├── harness_prune.py    # harness --prune: delete only what the manifest proves it moved
 │   ├── harness_retired.py  # Kit file names, sha256 manifest, symlink checks
 │   ├── harness_settings.py # Harness hooks + deny rules, merged additively; user-level subagent model
+│   ├── harness_attribution.py # harness --attribution: commit/PR signature in user settings
 │   ├── harness_shipped.py  # Older harness template texts: refresh a stock copy, keep an edited one
 │   ├── harness_global.py   # User-level delegation block in ~/.claude/CLAUDE.md + docs/delegation.md
 │   ├── harness_claude_md.py # The harness block in a repo's CLAUDE.md

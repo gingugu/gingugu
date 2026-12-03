@@ -27,6 +27,7 @@ from .. import tui
 from ..prompt_hook import _PERSONA_RE as NAMESPACE_RE
 from . import global_rules, init_claude_code
 from ._files import read_template, safe_read, write_file
+from .harness_attribution import init_user_attribution
 from .harness_claude_md import HARNESS_BEGIN as HARNESS_BEGIN  # re-exported for callers
 from .harness_claude_md import HARNESS_END as HARNESS_END
 from .harness_claude_md import _apply_claude_md
@@ -149,6 +150,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Hand your own memory-protocol / delegation sections to gingugu (backed up)",
     )
+    parser.add_argument(
+        "--attribution",
+        metavar="TEXT",
+        help='Sign commits and PRs with TEXT in ~/.claude/settings.json ("" drops the lines)',
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--migrate",
@@ -238,6 +244,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     results.extend([*lines, "", "Claude Code harness (user level):"])
     results.extend(init_user_subagent_model(dry_run=args.dry_run))
+    if args.attribution is not None:
+        results.extend(init_user_attribution(args.attribution, dry_run=args.dry_run))
     results.extend(
         install_delegation(
             dry_run=args.dry_run, adopt=args.adopt, force=args.force, original=user_original

@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`gingugu harness --attribution TEXT` sets your commit and PR signature.**
+  It writes Claude Code's `attribution.commit` and `attribution.pr` in
+  `~/.claude/settings.json`, so every session, minions included, ends commits
+  and PRs with that line instead of the default co-author trailer and footer.
+  `--attribution ""` drops the lines. One key merged, `settings.json.bak`
+  first; a file that does not parse is left alone. Without the flag the key is
+  never touched.
+
 ### Fixed
 
 - **The harness secrets guard no longer blocks jq paths that end in `key`.**

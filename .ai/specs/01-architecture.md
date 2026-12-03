@@ -1503,7 +1503,9 @@ A subagent gets its own fenced brain and arrives already knowing the task.
 - **`harness` also owns the user-level parts of the kit**:
   `CLAUDE_CODE_SUBAGENT_MODEL=sonnet` (`harness_settings.init_user_subagent_model`;
   the repo `Agent(model:opus)` deny cannot catch a built-in subagent that
-  inherits Opus) and the subagent-delegation rules (`harness_global.py`): a
+  inherits Opus), with `--attribution TEXT` only, `attribution.commit`/`.pr`
+  (`harness_attribution.py`: one key merged, `.bak` first, `""` drops the lines),
+  and the subagent-delegation rules (`harness_global.py`): a
   managed block in `~/.claude/CLAUDE.md` with the rules (loaded every request,
   kept short) and `~/.claude/docs/delegation.md` with the rationale (read on
   demand). Kit, not memory, so `init` does not install them. A hand-written
