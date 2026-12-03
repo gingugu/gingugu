@@ -851,7 +851,7 @@ code_xray links / gingugu xray links (stdio handler, or the proxy; serve refuses
     >= 2 repos and served by none -> shared
   → join: a repo-name mention joins only when it names a checkout read here -> whole-repo
     link (docs / ci / mention) flagged `named`, dropped if the same file links stronger
-  → no files: leaning_on_this / this_leans_on (+ totals)
+  → no files: leaning_on_this / this_leans_on (+ totals, + *_certain: certain links over all, not the page)
   → files: links into those files through their importers + whole-repo links; ripple.py
     follows them backwards <= 3 hops (a file link counts when its target is touched, widened
     by that repo's import graph - this checkout's built if need be, a sibling's only when

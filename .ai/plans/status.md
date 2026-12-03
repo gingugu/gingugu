@@ -4,6 +4,16 @@ _Last updated: 2026-12-03 (board inbox keeps the newest posts; 0.59.0 released)_
 
 ## In Flight
 
+**Vesper's 0.59.0 follow-ups (2026-12-03, fix/vesper-0.59-followups, stacked on #223; unreleased).**
+(1) X-ray links: `build` adds `leaning_on_this_certain` / `this_leans_on_certain` over every link,
+and `render._list` prints those, falling back to the page for older data. The header counted
+certain links on the page, so it moved with `limit`. (2) New `stale.py`: a long-lived server whose
+loaded `__version__` differs from the installed dist-info appends one text item to every tool
+answer. It runs as middleware in `build_server`, and the proxy's local `code_xray` answers go
+through `stamp`. The check re-reads the disk at most every 60s. That a running process sees a
+replaced install is measured in `test_the_installed_version_is_re_read_from_disk`. Tests:
+`tests/test_xray_links_certain_count.py`, `tests/test_stale_server.py`.
+
 **Board inbox keeps the newest posts (2026-12-03, fix/board-inbox-newest; unreleased).**
 `board.inbox` applied `LIMIT` to `ORDER BY created_at, rowid`, so past the limit the newest posts
 were cut (measured 2026-11-02 at limit 30 and again 2026-12-03 at limit 50, when a crew mate's

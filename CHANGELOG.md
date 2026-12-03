@@ -9,8 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A server running old code says so.** Your MCP client starts gingugu once
+  and keeps it for the whole session, so after an upgrade it keeps answering
+  from the old version until the client restarts it. Every tool answer now
+  carries one extra line when the installed gingugu differs from the one the
+  server is running, naming both versions and telling you to restart the client.
+
 ### Fixed
 
+- **X-ray links count certain links over all of them.** The header's
+  "N certain" counted only the page shown, so it changed with `limit` and
+  read like a change in the data.
 - **The board inbox keeps the newest posts when it hits its limit.** It used to
   apply `limit` to an oldest-first list, so once more posts matched than the
   limit, the newest ones (usually the one you were looking for) were left out.
