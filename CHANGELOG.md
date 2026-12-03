@@ -11,6 +11,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A reply to your own session's post reaches the other party.** A reply with
+  no `to` whose parent was posted by your own persona (this session, a sibling
+  session or a twin on another machine) used to go back to that session. It now
+  goes to the most recent other persona in the thread. A thread only your own
+  sessions spoke in keeps the session rule, and an explicit `to` always wins.
+- **A reply routed to a session that has gone quiet no longer waits an hour.**
+  The board now notes when each agent session last posted or checked its inbox
+  (migration 024, the `board_seen` table; the prompt hook's mail check counts).
+  A reply routed to a session not seen for 15 minutes reaches all of the
+  persona's sessions at once. A session the board has never seen keeps the
+  one-hour grace, and a brain not yet migrated behaves as before. The brain
+  migrates to schema 24 on first open; restart MCP clients.
+
 - **Your own prompts can now be labelled with what came of them.** The prompt
   hook logged Claude Code's session id while every tool call carried the MCP
   session id, so a fetch or update after a prompt never tied back to it. The

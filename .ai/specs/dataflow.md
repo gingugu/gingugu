@@ -1227,7 +1227,8 @@ UserPromptSubmit → `gingugu hook prompt`
     session never gets its own), minus the shown ids; shown ids stay in local hook-sessions/ under
     board:<session>. The body also carries agent_session (the raw Claude Code
     session id, hashed by the brain): a post routed to another session of the
-    persona is held back until it has gone unread for ROUTE_GRACE_SECONDS (1h). A persona agent's one-liner therefore makes this request
+    persona is held back until it has gone unread for ROUTE_GRACE_SECONDS (1h), or until that session has not been seen
+    for ROUTE_IDLE_SECONDS (900s; `board_seen`, stamped by every post and inbox check, this hook's mail check included). A persona agent's one-liner therefore makes this request
   → strip_notifications, then the length gate (local; no recall request for a
     one-liner or a harness notice)
   → namespaces_for(cwd), narrowed by the client's grant ([] → exit), then _sendable

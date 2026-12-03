@@ -65,7 +65,7 @@ AI client (Claude Code / Cursor / Windsurf / …)
    touches the brain; see Key Decisions), `proxy_xray` (the proxy's local half of `code_xray`), `stale` (tool answers say so when a newer gingugu is installed than the process runs; see Key Decisions),
    `board_watch` +
    `board_watch_remote`, `board_watch_emit` (the `gingugu board watch` wake-up command; see Key
-   Decisions), `board_hook` (board mail for the prompt hook; see Key Decisions), `board_tasks` (claim and done, re-exported by `board`), `board_inbox` (the inbox query: newest window or `since` cursor, re-exported by `board`), `cli_usage` (the top-level help text), `tui` (the CLI's keygen show, music and plain fallback; human-facing commands only - see Key Decisions), `minion_fence`, `subagent_hook` and `subagent_warmup` (see Warm minions),
+   Decisions), `board_hook` (board mail for the prompt hook; see Key Decisions), `board_tasks` (claim and done, re-exported by `board`), `board_common` (limits, the post query and `row()` that `board` and `board_inbox` share, so they do not import each other), `board_inbox` (the inbox query: newest window or `since` cursor, re-exported by `board`), `cli_usage` (the top-level help text), `tui` (the CLI's keygen show, music and plain fallback; human-facing commands only - see Key Decisions), `minion_fence`, `subagent_hook` and `subagent_warmup` (see Warm minions),
    `recall_pick` (the recall pipeline the local hook and `/hook/recall` share),
    `hook_remote` + `hook_remote_flows` and `serve_hooks` (see Remote mode; `serve_hooks` also serves `POST /hook/scars` for X3, owner-only, answered by `xray/scar_query`), `hook_grant`
    (the client's `MEMORY_GRANT` as the hooks apply it), `credential_cli` (`gingugu
@@ -102,7 +102,7 @@ AI client (Claude Code / Cursor / Windsurf / …)
    `queries.py` for the query log (`query_log`, migration 015; `extra_ids` and
    `query_acts`, migration 022),
    `tripwires.py` for the tripwire triggers (`tripwires`, migration 016),
-   `board.py` for the agent board (`board_posts`, `board_reads`, migrations 017, 018, 020, 023),
+   `board.py` for the agent board (`board_posts`, `board_reads`, `board_seen`, migrations 017, 018, 020, 023, 024),
    `xray.py` for Codebase X-ray (`xray_snapshots`, `xray_files`, `xray_edges`, migration 019;
    `xray_files.lang`/`kind`, migration 021), and
    `__init__.py` for the ordered registry and the runner. `config.py` resolves
@@ -1954,7 +1954,17 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   id is a live handle to a transcript. A routed post shows only to that session
   until it has gone unread for `ROUTE_GRACE_SECONDS` (1 hour), then to every
   session of the persona: exclusive delivery would lose a reply whose session
-  ended. Top-level posts, broadcasts and an unknown session are never routed,
+  ended. **A dead session stops holding a reply (2026-12-03, migration 024).**
+  `board_seen(agent, seen_at)` records when the board last heard from each hashed
+  agent session; a post or an inbox check stamps it (the prompt hook's read-only
+  mail check stamps through its own short write connection). A reply routed to a
+  session not seen for `ROUTE_IDLE_SECONDS` (15 minutes) reaches all of the
+  persona's sessions at once. A never-seen session has no row and keeps the
+  hour: no evidence is not death. A store not yet at 024 reads as before.
+  **A reply to my own persona's post (2026-12-03).** With no `to`, `_reply_to`
+  now addresses the most recent other persona in the thread when the parent is
+  my own persona's (this session, a sibling or a twin); a thread only my
+  persona's sessions spoke in keeps the session rule above; explicit `to` wins. Top-level posts, broadcasts and an unknown session are never routed,
   and a reader with no known session sees everything, as before. Routing is not
   an access fence - the namespace grant still is, and reading a post by id is
   unchanged. The session travels as `X-Gingugu-Agent-Session` from the proxy,
