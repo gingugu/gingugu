@@ -80,7 +80,19 @@ def make_brain(tmp_path, monkeypatch, *, credentials: bool = True) -> Brain:
 
 
 class Served:
-    def __init__(self, port: int, tls: tuple[str, str] | None = None) -> None:
+    """A uvicorn server on loopback.
+
+    With no ``port``, it binds one here and hands that open socket to uvicorn, so
+    no other test can take the port between choosing it and serving on it (the
+    close-then-rebind race in ``free_port`` failed CI under ``-n``). A restart
+    (``start`` again after ``stop``) rebinds the same port number."""
+
+    def __init__(self, port: int | None = None, tls: tuple[str, str] | None = None) -> None:
+        self._sock: socket.socket | None = None
+        if port is None:
+            self._sock = socket.socket()
+            self._sock.bind(("127.0.0.1", 0))
+            port = self._sock.getsockname()[1]
         self.port = port
         self.tls = tls  # (certfile, keyfile): serve https, as a network-bound brain does
         self.url = f"{'https' if tls else 'http'}://127.0.0.1:{port}"
@@ -100,7 +112,8 @@ class Served:
             ssl_keyfile=keyfile,
         )
         self._uv = uvicorn.Server(config)
-        self._task = asyncio.create_task(self._uv.serve())
+        sockets, self._sock = ([self._sock] if self._sock else None), None
+        self._task = asyncio.create_task(self._uv.serve(sockets=sockets))
         while not self._uv.started:
             if self._task.done():
                 self._task.result()  # surface a bind failure
@@ -127,7 +140,7 @@ class Served:
 
 @contextlib.asynccontextmanager
 async def serving(app, tls: tuple[str, str] | None = None):
-    served = Served(free_port(), tls)
+    served = Served(tls=tls)
     await served.start(app)
     try:
         yield served

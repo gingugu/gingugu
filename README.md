@@ -402,7 +402,8 @@ pip install --upgrade gingugu   # if installed with pip
 ```
 
 **2. Restart your MCP client.** The client spawns the server, so a running
-client keeps the old code until it restarts. Schema migrations apply
+client keeps the old code until it restarts. Until it does, every tool answer
+carries a line naming the running and the installed version. Schema migrations apply
 automatically on the next start, and a one-shot backup of your database
 (`memories.db.bak-before-vN`) is taken before any migration runs. Your
 memories are never rewritten by an upgrade.

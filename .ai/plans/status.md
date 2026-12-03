@@ -4,6 +4,20 @@ _Last updated: 2026-12-03 (board inbox keeps the newest posts; 0.59.0 released)_
 
 ## In Flight
 
+**Vesper's 0.59.0 follow-ups (2026-12-03, fix/vesper-0.59-followups, stacked on #223; unreleased).**
+(1) X-ray links: `build` adds `leaning_on_this_certain` / `this_leans_on_certain` over every link,
+and `render._list` prints those, falling back to the page for older data. The header counted
+certain links on the page, so it moved with `limit`. (2) New `stale.py`: a long-lived server whose
+loaded `__version__` differs from the installed dist-info appends one text item to every tool
+answer. It runs as middleware in `build_server`, and the proxy's local `code_xray` answers go
+through `stamp`. The check re-reads the disk at most every 60s. That a running process sees a
+replaced install is measured in `test_the_installed_version_is_re_read_from_disk`. Tests:
+`tests/test_xray_links_certain_count.py`, `tests/test_stale_server.py`. (3) `test_a_file_full_of_reads_scans_in_linear_time` now
+checks a ratio (4x the reads must cost under 8x the time; linear ~4x, quadratic ~16x) instead of a
+1.0s wall-clock bound, which a slow macOS runner failed on `main` after #223 (1.39s). (4) Test rig: `Served()` binds its loopback socket
+itself and hands it to uvicorn (`serve(sockets=...)`), so no parallel test can take the port
+between choosing and binding; `free_port` + rebind raced under `-n` (EADDRINUSE on #224).
+
 **Board inbox keeps the newest posts (2026-12-03, fix/board-inbox-newest; unreleased).**
 `board.inbox` applied `LIMIT` to `ORDER BY created_at, rowid`, so past the limit the newest posts
 were cut (measured 2026-11-02 at limit 30 and again 2026-12-03 at limit 50, when a crew mate's

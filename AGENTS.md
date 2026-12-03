@@ -177,6 +177,7 @@ src/gingugu/
   board_hook.py      → board mail for the prompt hook: unread posts (max 5, labelled with the author's machine when known), fenced by the client's grant, local or POST /hook/inbox, nothing marked read; a task gets its claim call (open) or holder (claimed); appends the X20 brief for the first shown post with an `xray:` line
   tripwire.py        → tripwire matching (pure regex) + load_tripwires, the seam a remote brain would replace
   agent_session.py   → which agent session is speaking (hashed CLAUDE_CODE_SESSION_ID, X-Gingugu-Agent-Session header); routes board replies to the asking session
+  stale.py           → middleware + stamp(): one extra text item on every tool answer when the installed gingugu differs from the one this process loaded (disk re-read <= 1/60s; content[0] untouched); the proxy stamps its local code_xray answers
   board.py           → agent board store: post / inbox / thread; replies routed to the asking agent session (ROUTE_GRACE_SECONDS), namespace-fenced; re-exports board_tasks and board_inbox
   board_inbox.py     → inbox (newest `limit` window, or forward from a `since` cursor; oldest first) / count / unread_count / _inbox_where
   board_tasks.py     → claim (compare-and-set; records the claimer's machine + agent session; a twin session's claim leaves my inbox) / done (by persona) / holder / claim_nudge

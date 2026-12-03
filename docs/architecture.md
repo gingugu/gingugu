@@ -2787,6 +2787,7 @@ src/gingugu/
 ├── credentials.py          # OS-keychain credential vault
 ├── secret_file.py          # 0600 file write for credential_get(into=…)
 ├── inbound.py              # Per-message request + session scope (MCP middleware)
+├── stale.py                # Middleware: a tool answer says so when a newer gingugu is installed than the process runs
 ├── agent_session.py        # Which agent session is speaking: hashed CLAUDE_CODE_SESSION_ID, X-Gingugu-Agent-Session, for routing board replies
 ├── session.py              # Per-session id for access_log's co-access key
 │

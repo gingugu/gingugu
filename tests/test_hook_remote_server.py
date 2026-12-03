@@ -22,7 +22,7 @@ from gingugu.grants import Grant
 from gingugu.models import MemoryType
 from gingugu.namespaces import NamespaceManager
 from gingugu.storage import MemoryStore
-from tests.proxy_fixtures import Served, free_port, make_brain
+from tests.proxy_fixtures import Served, make_brain
 from tests.test_embeddings import FakeEmbedder
 
 MARKER = "zq-hidden-7781"
@@ -61,7 +61,7 @@ def brain(tmp_path, monkeypatch):
 
 @pytest.fixture
 async def served(brain):
-    s = Served(free_port())
+    s = Served()
     await s.start(brain.app())
     try:
         yield s

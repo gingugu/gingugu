@@ -21,7 +21,7 @@ from mcp.shared.exceptions import MCPError
 from gingugu import proxy, proxy_derive, proxy_session, remote
 from gingugu.derived_tokens import MAX_LIVE
 from gingugu.grants import FULL, Grant
-from tests.proxy_fixtures import SERVE_TOKEN, Served, free_port, make_brain, through_proxy
+from tests.proxy_fixtures import SERVE_TOKEN, Served, make_brain, through_proxy
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -50,7 +50,7 @@ async def test_a_flapping_mcp_endpoint_does_not_mint_a_token_per_retry(tmp_path,
             return
         await inner(scope, receive, send)
 
-    served = Served(free_port())
+    served = Served()
     await served.start(flapping)
     try:
         async with through_proxy(served.url, brain.machine, home="gingugu") as (s, outcome):
@@ -73,7 +73,7 @@ async def test_a_full_derived_store_is_transient_not_fatal(tmp_path, monkeypatch
     brain = make_brain(tmp_path, monkeypatch, credentials=False)
     for _ in range(MAX_LIVE):
         brain.derived.mint(FULL, ttl=60)
-    served = Served(free_port())
+    served = Served()
     await served.start(brain.app())
     try:
         with pytest.raises(proxy_session.DeriveTransient):

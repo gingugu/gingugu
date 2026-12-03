@@ -37,6 +37,7 @@ from mcp.client.streamable_http import streamable_http_client
 from mcp.shared.message import SessionMessage
 from mcp.types import CallToolResult, JSONRPCNotification, JSONRPCRequest, TextContent
 
+from . import stale
 from .proxy_auth import SessionTokens, brain_client
 from .proxy_session import CLIENT_GONE
 from .proxy_vault import _refused, _reply
@@ -171,7 +172,8 @@ class XrayRelay:
             finally:
                 self._scopes.pop(msg.id, None)
             try:
-                await self._client_write.send(_reply(msg.id, result))
+                # Answered from this machine's code: say so if that code is stale.
+                await self._client_write.send(_reply(msg.id, stale.stamp(result)))
             except CLIENT_GONE:
                 pass
 

@@ -83,10 +83,12 @@ def _line_out(r: dict) -> str:
     return f"- {mark}{_path(r['file'])}:{r['line']} -> {_path(r['to'])}{target} [{_what(r)}]"
 
 
-def _list(title: str, rows: list[dict], total: int, fmt) -> list[str]:
+def _list(title: str, rows: list[dict], total: int, fmt, sure: int | None = None) -> list[str]:
+    """``sure`` counts certain links over all ``total``, not over the page shown."""
     if not rows:
         return []
-    sure = sum(1 for r in rows if r["certain"])
+    if sure is None:  # data from before the count: the page is all there is
+        sure = sum(1 for r in rows if r["certain"])
     out = [f"{title} ({total} link{'' if total == 1 else 's'}, {sure} certain):"]
     out += [fmt(r) for r in rows[:MAX_LINES]]
     if total > min(len(rows), MAX_LINES):
@@ -133,6 +135,7 @@ def section(data: dict) -> list[str]:
         data["leaning_on_this"],
         data["leaning_on_this_total"],
         _line_in,
+        data.get("leaning_on_this_certain"),
     )
     lines += ripple_lines(data.get("ripple", []))
     return lines
@@ -143,7 +146,11 @@ def text(data: dict) -> str:
     lines = [head] + section(data)
     if "this_leans_on" in data:
         lines += _list(
-            "This repo leans on", data["this_leans_on"], data["this_leans_on_total"], _line_out
+            "This repo leans on",
+            data["this_leans_on"],
+            data["this_leans_on_total"],
+            _line_out,
+            data.get("this_leans_on_certain"),
         )
     if data["shared"]:
         lines.append("Private hosts it shares with other repos, served by none read here:")

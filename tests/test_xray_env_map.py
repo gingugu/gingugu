@@ -198,12 +198,22 @@ def test_the_switch(monkeypatch):
 
 
 def test_a_file_full_of_reads_scans_in_linear_time():
+    # A ratio, not a wall-clock bound: a slow CI runner made 1.0s flaky (1.39s on
+    # macOS). Four times the reads costs ~4x when linear and ~16x when quadratic.
     import time
 
-    text = 'os.getenv("AB")\n' * 15000
-    t = time.monotonic()
-    reads, _ = env_map.scan_text("big.py", text)
-    assert time.monotonic() - t < 1.0 and len(reads) == 15000
+    def best(n: int) -> float:
+        text = 'os.getenv("AB")\n' * n
+        runs = []
+        for _ in range(3):
+            t = time.perf_counter()
+            reads, _ = env_map.scan_text("big.py", text)
+            runs.append(time.perf_counter() - t)
+        assert len(reads) == n
+        return min(runs)
+
+    small, large = best(4000), best(16000)
+    assert large / small < 8, (small, large)
 
 
 def test_past_the_budget_a_cold_read_reaches_nothing_and_a_full_one_everything(repo, state):

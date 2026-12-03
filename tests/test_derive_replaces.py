@@ -22,7 +22,7 @@ from gingugu.derived_tokens import DerivedTokens
 from gingugu.grants import READ, WRITE, Grant
 from gingugu.serve_derive import SCOPED_LIVE_MAX
 from gingugu.serve_tokens import TokenStore
-from tests.proxy_fixtures import Served, free_port, make_brain, payload, through_proxy
+from tests.proxy_fixtures import Served, make_brain, payload, through_proxy
 from tests.test_embeddings import FakeEmbedder
 
 SERVE_TOKEN = "serve-owner-" + "s" * 32
@@ -156,7 +156,7 @@ def test_a_non_string_replaces_is_a_bad_request(rig, replaces):
 async def test_a_refreshing_proxy_holds_one_live_token(tmp_path, monkeypatch):
     brain = make_brain(tmp_path, monkeypatch, credentials=False)
     mate = TokenStore(tmp_path / "serve_tokens.json").add("polly", {"crew": "write"})
-    served = Served(free_port())
+    served = Served()
     await served.start(brain.app())
     try:
         async with through_proxy(served.url, mate, home="crew", ttl=2) as (s, _):
