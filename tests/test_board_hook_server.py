@@ -16,7 +16,7 @@ from gingugu import board
 from gingugu.database import Database
 from gingugu.grants import Grant
 from gingugu.namespaces import NamespaceManager
-from tests.proxy_fixtures import Served, free_port, make_brain
+from tests.proxy_fixtures import Served, make_brain
 
 
 @pytest.fixture
@@ -42,7 +42,7 @@ def brain(tmp_path, monkeypatch):
 
 @pytest.fixture
 async def served(brain):
-    s = Served(free_port())
+    s = Served()
     await s.start(brain.app())
     try:
         yield s

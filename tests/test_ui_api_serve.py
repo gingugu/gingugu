@@ -11,7 +11,7 @@ import pytest
 
 from gingugu.grants import READ
 from gingugu.serve_tokens import TokenStore
-from tests.proxy_fixtures import SERVE_TOKEN, Served, free_port, make_brain
+from tests.proxy_fixtures import SERVE_TOKEN, Served, make_brain
 from tests.ui_api_fixtures import seed, snapshot_signals
 
 
@@ -24,7 +24,7 @@ def brain(tmp_path, monkeypatch):
 
 @pytest.fixture
 async def served(brain):
-    s = Served(free_port())
+    s = Served()
     await s.start(brain.app())
     try:
         yield s

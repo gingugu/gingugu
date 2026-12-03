@@ -15,7 +15,7 @@ import anyio
 import pytest
 from mcp.shared.exceptions import MCPError
 
-from tests.proxy_fixtures import Served, free_port, make_brain, payload, through_proxy
+from tests.proxy_fixtures import Served, make_brain, payload, through_proxy
 
 BATCH = 5
 
@@ -47,7 +47,7 @@ async def _batch(session, prefix: str) -> list[dict]:
 
 
 async def test_a_batch_survives_the_brain_forgetting_derived_tokens(brain):
-    served = Served(free_port())
+    served = Served()
     await served.start(brain.app())
     try:
         async with through_proxy(served.url, brain.machine, home="gingugu") as (s, outcome):
@@ -65,7 +65,7 @@ async def test_a_batch_survives_the_brain_forgetting_derived_tokens(brain):
 async def test_a_batch_right_after_a_brain_restart_lands_exactly_once(brain):
     # Tyrone, 2026-10-04: the Pi restarted under a live proxy and a batch of
     # memory_store calls all came back "remote brain unavailable, reconnecting".
-    served = Served(free_port())
+    served = Served()
     await served.start(brain.app())
     try:
         async with through_proxy(served.url, brain.machine, home="gingugu") as (s, outcome):
@@ -95,7 +95,7 @@ async def test_an_mcp_endpoint_refusing_every_token_does_not_mint_one_per_call(b
             return
         await inner(scope, receive, send)
 
-    served = Served(free_port())
+    served = Served()
     await served.start(refusing)
     try:
         async with through_proxy(served.url, brain.machine, home="gingugu") as (s, outcome):
@@ -132,7 +132,7 @@ async def test_a_refused_call_is_not_replayed_after_a_long_outage(brain, monkeyp
             return
         await inner(scope, receive, send)
 
-    served = Served(free_port())
+    served = Served()
     await served.start(forgetful)
     try:
         async with through_proxy(served.url, brain.machine, home="gingugu") as (s, outcome):
@@ -157,7 +157,7 @@ async def test_a_refused_call_is_not_replayed_after_a_long_outage(brain, monkeyp
 
 
 async def test_a_call_made_while_the_proxy_reconnects_waits_for_the_link(brain):
-    served = Served(free_port())
+    served = Served()
     await served.start(brain.app())
     try:
         async with through_proxy(served.url, brain.machine, home="gingugu") as (s, outcome):

@@ -15,7 +15,7 @@ import anyio
 import pytest
 from mcp.shared.exceptions import MCPError
 
-from tests.proxy_fixtures import Served, free_port, make_brain, payload, through_proxy
+from tests.proxy_fixtures import Served, make_brain, payload, through_proxy
 
 
 @pytest.fixture
@@ -34,7 +34,7 @@ async def _until_ok(session, tool: str, args: dict, within: float) -> dict:
 
 
 async def test_token_is_refreshed_before_it_expires(brain):
-    served = Served(free_port())
+    served = Served()
     await served.start(brain.app())
     try:
         async with through_proxy(served.url, brain.machine, home="gingugu", ttl=2) as (s, _):
@@ -50,7 +50,7 @@ async def test_token_is_refreshed_before_it_expires(brain):
 async def test_survives_a_brain_restart_without_a_new_handshake(brain, restart):
     # fresh_derived: a real restart, every derived token gone (401 path).
     # same_derived: the token is still valid but the MCP session is not (404 path).
-    served = Served(free_port())
+    served = Served()
     await served.start(brain.app())
     try:
         async with through_proxy(served.url, brain.machine, home="gingugu") as (s, outcome):
@@ -77,7 +77,7 @@ async def test_owner_token_revoked_while_down_ends_the_proxy_loudly(brain):
     from gingugu import proxy
     from gingugu.serve_tokens import TokenStore
 
-    served = Served(free_port())
+    served = Served()
     await served.start(brain.app())
     try:
         async with through_proxy(served.url, brain.machine, home="gingugu") as (s, outcome):

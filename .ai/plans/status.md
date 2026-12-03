@@ -14,7 +14,9 @@ through `stamp`. The check re-reads the disk at most every 60s. That a running p
 replaced install is measured in `test_the_installed_version_is_re_read_from_disk`. Tests:
 `tests/test_xray_links_certain_count.py`, `tests/test_stale_server.py`. (3) `test_a_file_full_of_reads_scans_in_linear_time` now
 checks a ratio (4x the reads must cost under 8x the time; linear ~4x, quadratic ~16x) instead of a
-1.0s wall-clock bound, which a slow macOS runner failed on `main` after #223 (1.39s).
+1.0s wall-clock bound, which a slow macOS runner failed on `main` after #223 (1.39s). (4) Test rig: `Served()` binds its loopback socket
+itself and hands it to uvicorn (`serve(sockets=...)`), so no parallel test can take the port
+between choosing and binding; `free_port` + rebind raced under `-n` (EADDRINUSE on #224).
 
 **Board inbox keeps the newest posts (2026-12-03, fix/board-inbox-newest; unreleased).**
 `board.inbox` applied `LIMIT` to `ORDER BY created_at, rowid`, so past the limit the newest posts

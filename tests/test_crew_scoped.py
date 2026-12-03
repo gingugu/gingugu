@@ -20,7 +20,7 @@ from gingugu.database import Database
 from gingugu.derived_tokens import DerivedTokens
 from gingugu.namespaces import NamespaceManager
 from gingugu.serve_tokens import TokenStore
-from tests.proxy_fixtures import Served, free_port, make_brain
+from tests.proxy_fixtures import Served, make_brain
 from tests.test_embeddings import FakeEmbedder
 
 SERVE_TOKEN = "serve-owner-" + "s" * 32
@@ -196,7 +196,7 @@ def brain(tmp_path, monkeypatch):
 
 @pytest.fixture
 async def served(brain):
-    s = Served(free_port())
+    s = Served()
     await s.start(brain.app())
     try:
         yield s

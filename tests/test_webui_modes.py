@@ -89,7 +89,7 @@ def brain(tmp_path, monkeypatch):
 
 @pytest.fixture
 async def served(brain):
-    s = Served(free_port())
+    s = Served()
     await s.start(brain.app())
     try:
         yield s
