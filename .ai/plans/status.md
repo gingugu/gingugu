@@ -12,7 +12,9 @@ loaded `__version__` differs from the installed dist-info appends one text item 
 answer. It runs as middleware in `build_server`, and the proxy's local `code_xray` answers go
 through `stamp`. The check re-reads the disk at most every 60s. That a running process sees a
 replaced install is measured in `test_the_installed_version_is_re_read_from_disk`. Tests:
-`tests/test_xray_links_certain_count.py`, `tests/test_stale_server.py`.
+`tests/test_xray_links_certain_count.py`, `tests/test_stale_server.py`. (3) `test_a_file_full_of_reads_scans_in_linear_time` now
+checks a ratio (4x the reads must cost under 8x the time; linear ~4x, quadratic ~16x) instead of a
+1.0s wall-clock bound, which a slow macOS runner failed on `main` after #223 (1.39s).
 
 **Board inbox keeps the newest posts (2026-12-03, fix/board-inbox-newest; unreleased).**
 `board.inbox` applied `LIMIT` to `ORDER BY created_at, rowid`, so past the limit the newest posts
