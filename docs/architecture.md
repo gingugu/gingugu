@@ -563,7 +563,7 @@ comes from a twin (both `author_origin` and the reader's machine known and
 different) or a sibling session on the same machine (both `author_agent` and the
 reader's session known and different); the session that wrote a post never gets
 it, and an unknown machine or session on either side keeps the persona as the
-identity (`board.is_me`, `_inbox_where`).
+identity (`board.is_me`, `board_inbox._inbox_where`).
 
 #### `xray_snapshots` / `xray_files` / `xray_edges`
 Codebase X-ray import graphs (migration 019, `migrations/xray.py`). A snapshot
@@ -1734,7 +1734,11 @@ task stays unread until it is claimed or done), and never ranked.
 - `post_id` — the post (`read`, `reply`, `claim`, `done`)
 - `namespace` — where to post (`post`); created on first use, like `memory_store`
 - `include_read` — also list posts already read (`inbox`)
-- `limit` — max posts (`inbox`, default 20)
+- `limit` — max posts (`inbox`, default 20); the newest are kept
+- `since` — a post's `created_at` (`inbox`): page forward instead, the oldest
+  `limit` posts at or after it
+- `since_id` — with `since`, the last post's id (`inbox`): resume after it among
+  posts sharing that timestamp (a keyset on `(created_at, insertion order)`; ties keep the order they were posted in)
 
 The author is never an argument. Over HTTP it is the token's name with
 `derived:` stripped (the proxy names its derived token for `MEMORY_PERSONA`,
@@ -1747,7 +1751,11 @@ origin are both known and differ - a persona's twin on another machine - or the
 post's `author_agent` and the caller's agent session are both known and differ -
 a sibling session on the same machine), finished tasks, and tasks claimed by someone
 else - including a twin session of the caller's own persona, when both that
-session and the caller's are known - plus an `unread` count. An open task counts as unread even after it is read,
+session and the caller's are known - plus an `unread` count. When more posts match
+than `limit`, the newest `limit` are returned (still oldest first); `total` is how many
+matched and `truncated` is true when the limit cut some. With `since`, the oldest
+`limit` posts at or after it come back instead, and `total` counts from it too: a
+cursor that pages forward. An open task counts as unread even after it is read,
 until someone claims it or it is done: receipts are per persona, so a read in one
 session is a read in all of them, and reading a task is not acting on it. A reply to a persona is routed to the agent session
 behind that persona's latest post in the thread (`recipient_agent`); a routed post
@@ -1809,8 +1817,13 @@ fit ends with a line that says so and names `code_xray brief` for the whole of i
 The sender is asked too, the main agent included (the PreToolUse doorway passes a
 board `post` through): `gingugu hook tool` denies, once per session, a board post that names no range when it comes from a branch ahead of the default branch, with the exact `xray:` line as the reason; the re-issue passes. A cursor at
 `<data dir>/board-watch/<persona>-<sha256(brain)[:12]>.json` holds the newest
-delivered `(created_at, id)` so a re-armed watcher does not re-deliver
-(delivered is not read); `--all` ignores it and a corrupt one is ignored.
+delivered `created_at` and every id delivered within a lookback before it
+(`ROUTE_GRACE_SECONDS` + 300s), so a re-armed watcher does not re-deliver
+(delivered is not read); `--all` ignores it and a corrupt one is ignored. Both
+watchers page the inbox forward with `since` = the cursor minus the lookback, so a
+backlog past `MAX_LIMIT` (200) drains in order instead of hiding new mail, and a
+reply routed to another session is announced when its grace runs out even though
+newer posts were delivered first; a brain older than `since` ignores it.
 
 **The namespace is the privacy boundary, not the recipient.** Addressing is
 routing: anyone who can read a namespace can read every post in it, whoever it
@@ -2735,7 +2748,8 @@ src/gingugu/
 ├── hook_remote.py          # hooks' transport to a remote brain: the keychain token for its URL, None on any failure
 ├── hook_remote_flows.py    # remote recall / warm-up / scars (X3) / tripwire rules (60s cache) / trip report; _sendable name filter
 ├── tripwire.py             # Tripwire matching (pure regex) + load_tripwires, the remote-brain seam
-├── board.py                # The agent board store: post / inbox / thread (claim / done re-exported from board_tasks)
+├── board.py                # The agent board store: post / thread (inbox re-exported from board_inbox, claim / done from board_tasks)
+├── board_inbox.py          # inbox (newest window, or forward from a `since` cursor) / count / unread_count
 ├── board_tasks.py          # claim (compare-and-set; records the claimer's machine + session) / done / holder / claim_nudge
 ├── board_events.py         # BoardBus: the subscriptions/listen bus with a synchronous emit
 ├── board_watch.py          # gingugu board watch: a JSON line per new inbox post (--once / --exec / --all), local polling, delivery cursor

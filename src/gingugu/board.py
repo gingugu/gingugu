@@ -19,7 +19,6 @@ from __future__ import annotations
 import re
 import sqlite3
 import uuid
-from datetime import UTC, datetime, timedelta
 
 from . import grants
 from .board_names import known_persona, same  # noqa: F401 - known_persona is API
@@ -207,69 +206,6 @@ def post(
     return _row(_require(conn, post_id))
 
 
-def _inbox_where(
-    reader: str, include_read: bool, origin: str | None = None, agent: str | None = None
-) -> tuple[str, list[object]]:
-    # My own persona's post is mail only from a twin (another machine) or a sibling
-    # (another session on this one) - each only when both sides are known.
-    clauses = [
-        "(p.recipient = ? COLLATE NOCASE OR p.recipient = ?)",
-        "(p.author != ? OR (? IS NOT NULL AND p.author_origin IS NOT NULL "
-        "AND p.author_origin != ?) OR (? IS NOT NULL AND p.author_agent IS NOT NULL "
-        "AND p.author_agent != ?))",
-        "p.status != 'done'",
-        # A claimed task is mail for its claimer only - and not for a twin session
-        # of the claimer's persona, when both sessions are known.
-        "(p.status = 'open' OR (p.claimed_by = ? AND "
-        "(p.claimed_agent IS NULL OR ? IS NULL OR p.claimed_agent = ?)))",
-        # A routed reply is for one session until it has sat unread for the grace.
-        "(p.recipient_agent IS NULL OR ? IS NULL OR p.recipient_agent = ? OR p.created_at <= ?)",
-    ]
-    cutoff = (datetime.now(UTC) - timedelta(seconds=ROUTE_GRACE_SECONDS)).isoformat()
-    params: list[object] = [reader, BROADCAST, reader, origin, origin, agent, agent]
-    params += [reader, agent, agent]
-    params += [agent, agent, cutoff]
-    if not include_read:
-        # Receipts are per persona, so one session's read is every twin's. An open
-        # task stays unread until a claim or a done acts on it.
-        clauses.append(
-            "((p.kind = 'task' AND p.status = 'open') OR NOT EXISTS "
-            "(SELECT 1 FROM board_reads r WHERE r.post_id = p.id AND r.reader = ?))"
-        )
-        params.append(reader)
-    scope, scope_params = grants.scope_clause("p.namespace_id")
-    if scope is not None:
-        clauses.append(scope)
-        params.extend(scope_params)
-    return " AND ".join(clauses), params
-
-
-def inbox(
-    conn: sqlite3.Connection,
-    reader: str,
-    *,
-    include_read: bool = False,
-    limit: int = 50,
-    origin: str | None = None,
-    agent: str | None = None,
-) -> list[dict]:
-    """What is waiting for ``reader`` (machine ``origin`` and agent session ``agent``,
-    if known), oldest first."""
-    where, params = _inbox_where(reader, include_read, origin, agent)
-    rows = conn.execute(
-        f"{_SELECT} WHERE {where} ORDER BY p.created_at, p.rowid LIMIT ?",
-        [*params, min(max(1, int(limit)), MAX_LIMIT)],
-    ).fetchall()
-    return [_row(r) for r in rows]
-
-
-def unread_count(
-    conn: sqlite3.Connection, reader: str, origin: str | None = None, agent: str | None = None
-) -> int:
-    where, params = _inbox_where(reader, False, origin, agent)
-    return conn.execute(f"SELECT count(*) FROM board_posts p WHERE {where}", params).fetchone()[0]
-
-
 def thread(conn: sqlite3.Connection, post_id: str, reader: str) -> dict:
     """The thread ``post_id`` belongs to, root first; marks all of it read."""
     found = _require(conn, post_id)
@@ -285,5 +221,7 @@ def thread(conn: sqlite3.Connection, post_id: str, reader: str) -> dict:
     return {"post": _row(root), "replies": [_row(r) for r in replies]}
 
 
-# Claiming and finishing live in board_tasks; re-exported so ``board`` stays the store.
+# Claiming and finishing live in board_tasks, reading in board_inbox; re-exported so
+# ``board`` stays the store.
+from .board_inbox import count, inbox, unread_count  # noqa: E402,F401
 from .board_tasks import claim, claim_nudge, done, holder  # noqa: E402,F401

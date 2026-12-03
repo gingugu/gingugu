@@ -65,7 +65,7 @@ AI client (Claude Code / Cursor / Windsurf / …)
    touches the brain; see Key Decisions), `proxy_xray` (the proxy's local half of `code_xray`),
    `board_watch` +
    `board_watch_remote`, `board_watch_emit` (the `gingugu board watch` wake-up command; see Key
-   Decisions), `board_hook` (board mail for the prompt hook; see Key Decisions), `board_tasks` (claim and done, re-exported by `board`), `cli_usage` (the top-level help text), `tui` (the CLI's keygen show, music and plain fallback; human-facing commands only - see Key Decisions), `minion_fence`, `subagent_hook` and `subagent_warmup` (see Warm minions),
+   Decisions), `board_hook` (board mail for the prompt hook; see Key Decisions), `board_tasks` (claim and done, re-exported by `board`), `board_inbox` (the inbox query: newest window or `since` cursor, re-exported by `board`), `cli_usage` (the top-level help text), `tui` (the CLI's keygen show, music and plain fallback; human-facing commands only - see Key Decisions), `minion_fence`, `subagent_hook` and `subagent_warmup` (see Warm minions),
    `recall_pick` (the recall pipeline the local hook and `/hook/recall` share),
    `hook_remote` + `hook_remote_flows` and `serve_hooks` (see Remote mode; `serve_hooks` also serves `POST /hook/scars` for X3, owner-only, answered by `xray/scar_query`), `hook_grant`
    (the client's `MEMORY_GRANT` as the hooks apply it), `credential_cli` (`gingugu
@@ -1875,9 +1875,17 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   backoff, a refused machine token fatal); local mode has no shared server to
   listen to, so it polls the DB read-only every `--interval` s under the stdio
   grant. It never marks anything read. A delivery cursor per persona and brain
-  (`<data dir>/board-watch/<persona>-<sha256(brain)[:12]>.json`, the newest
-  delivered `(created_at, id)`) stops a re-armed watcher re-delivering;
-  delivered is not read, and `--all` ignores it. Rejected: Claude Code's
+  (`<data dir>/board-watch/<persona>-<sha256(brain)[:12]>.json`: the newest
+  delivered `created_at` plus every id delivered within a lookback of
+  `ROUTE_GRACE_SECONDS` + 300s before it) stops a re-armed watcher re-delivering;
+  delivered is not read, and `--all` ignores it. The watch pages the inbox forward
+  with `since` = the cursor minus the lookback, then a `(created_at, insertion order)` keyset
+  (`since_id`) page to page, so ties wider than a page pass too (2026-12-03): the watcher marks
+  nothing read, so its inbox only grows, and a fixed window either wedges it
+  behind delivered posts (oldest N) or skips what fell off (newest N). The
+  lookback exists because a reply routed to one session reaches the persona's
+  other sessions only after its grace, keeping its older `created_at`; a mark at
+  the newest delivery called it delivered and it was never announced. Rejected: Claude Code's
   `claude/channel` adapter (needs a dev flag on every launch and is dropped in
   VS Code). A reply with no `to` is addressed to the replied-to post's author
   unless that is the caller, then the most recent other author in the thread,
@@ -1913,7 +1921,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   direct owner-token call uses that token's own name, `/hook/inbox` takes it
   from the calling owner token, and stdio and scoped tokens have none.
   `board_posts.author_origin` (migration 018, nullable, never backfilled)
-  records it per post. Rule (`board._inbox_where`): a post by your own persona
+  records it per post. Rule (`board_inbox._inbox_where`): a post by your own persona
   is mail only when both origins are known and differ; unknown on either side
   keeps the old rule, so pre-018 posts and local stdio callers behave as
   before. Reply routing (`is_me`/`_reply_to`) compares machine too. Labels and

@@ -1,10 +1,33 @@
 # Project Status
 
-_Last updated: 2026-12-03 (secrets guard jq paths, X-ray follow-ups, `harness --attribution`)_
+_Last updated: 2026-12-03 (board inbox keeps the newest posts; 0.59.0 released)_
 
 ## In Flight
 
-**`gingugu harness --attribution TEXT` (2026-12-03, feature/harness-attribution; unreleased).** Board
+**Board inbox keeps the newest posts (2026-12-03, fix/board-inbox-newest; unreleased).**
+`board.inbox` applied `LIMIT` to `ORDER BY created_at, rowid`, so past the limit the newest posts
+were cut (measured 2026-11-02 at limit 30 and again 2026-12-03 at limit 50, when a crew mate's
+post was being hunted). Now `ORDER BY ... DESC LIMIT ?`, reversed to reading order, so every
+caller (the tool, the inbox resource, `board_hook`, `board watch` at `MAX_LIMIT`) still gets
+oldest first. New `board.count` (unlimited match count; `unread_count` wraps it); the tool's
+`inbox` adds `total` and `truncated`. `board watch` instead pages forward: new `since` (the
+oldest `limit` posts at or after a timestamp) fed the cursor's `at`, and the remote `_fetch`
+loops while pages come back full. A window could not serve it - the watcher marks nothing read,
+so oldest-N wedged it behind delivered posts and newest-N would skip the overflow. The inbox
+query moved to `board_inbox.py` (re-exported; `board.py` hit 300 lines). A brain older than
+`since` ignores the argument (checked: unknown tool args are dropped). Routed replies: one that
+turns visible after its grace keeps an older `created_at` than the cursor, so a mark-only cursor
+never announced it (true before this branch too). The `Cursor` now keeps `seen` (id ->
+created_at) for a lookback of `ROUTE_GRACE_SECONDS` + 300s and fetches from `at` - lookback;
+`drain`/`next_page` walk every page of that window (a lookback wider than a page must not
+stall). Old cursor files load; new ones keep `ids` for older readers. Tests:
+`tests/test_board_inbox_window.py`, `tests/test_board_watch_backlog.py`,
+`tests/test_board_watch_grace.py` (the routed case uses a fake clock; it fails with the
+lookback zeroed). Paging is a keyset on `(created_at, rowid)` (`since_id` names the post; its rowid is looked up, so ties keep insertion order): paging on `created_at`
+alone stalled when more posts shared a timestamp than a page holds - caught by Windows CI on
+#223, whose coarse clock ties posts; the tie tests force one timestamp on every platform.
+
+**`gingugu harness --attribution TEXT` (2026-12-03, #222; RELEASED in 0.59.0).** Board
 request d3a03284. `bootstrap/harness_attribution.py` sets `attribution.commit` + `.pr` in the
 user-level settings only when the flag is given (`""` clears), merging that one key with a `.bak`;
 unparseable files and a non-object `attribution` are left alone. Written as ASCII
@@ -13,7 +36,7 @@ Windows CI broke on raw UTF-8). Why: a signature kept in memory loses to
 the harness reminder (crow ea6c774d minion slip; 2026-11-19 footer slip). Not derived from
 `MEMORY_PERSONA`: explicit text only. Tests: `tests/test_harness_attribution.py`.
 
-**X-ray follow-ups from Vesper's 0.57.0 rerun (2026-12-03, fix/xray-vesper-0.57; unreleased).**
+**X-ray follow-ups from Vesper's 0.57.0 rerun (2026-12-03, #221; RELEASED in 0.59.0).**
 (1) `history_tool._closest`: an empty coupling names the highest-degree kept pair, its shared count
 and degree vs 30% (or "no longer tracked" when it passed every rule but `coupling` dropped it).
 MIN_REVS cannot be the miss: 5 shared non-bulk commits means 5 revisions each. (2) `env_scan._calls`:
@@ -22,7 +45,7 @@ line (bisect over line starts, linear). Env cache version 2. (3) `links/tool.KIN
 then `LINK_KINDS` order; certainty still sorts first. Tests: `test_xray_history_why.py`,
 `test_xray_env_multiline.py`, `test_xray_links_order.py`.
 
-**Secrets guard: jq paths ending in `key`/`pem` pass (2026-12-03, fix/key-gate; unreleased).**
+**Secrets guard: jq paths ending in `key`/`pem` pass (2026-12-03, #220; RELEASED in 0.59.0).**
 Board task 50b50f11: `\w\.key\b` blocked every nested jq path (`.fields.parent.key`). The harness
 `pre_tool_use.py` template now splits the key-file rule: `_KEY_FILE` (strict, file tools) and
 `_KEY_FILE_IN_COMMAND` (Bash: a name starting with `.` is a jq path; dots inside a name still block,
@@ -692,10 +715,9 @@ live: beepboop on one machine posted two tasks for the gingugu session; another
 beepboop session read them 10s later, and the session they were meant for opened
 to `unread: 0`. `board_reads` is keyed by persona only, so one session's read was
 every twin's. `_inbox_where` now keeps an open task unread regardless of receipts;
-messages are still read once. Tests: `tests/test_board_open_tasks.py`. Still open:
-`inbox` applies `LIMIT` to an oldest-first list, so past the limit the newest posts
-are the ones dropped; not changed here, because `board watch`'s cursor depends on
-that order (a newest-first window would let it skip undelivered older posts).
+messages are still read once. Tests: `tests/test_board_open_tasks.py`. The
+`inbox` limit dropping the newest posts was left open here; fixed 2026-12-03 (newest
+window, plus a `since` cursor for `board watch`).
 
 **Board #4 groundwork: query acts + harness notices out of the prompt hook (RELEASED
 in 0.43.0, #171; 2026-11-02).** Discovery first (read-only snapshot of

@@ -22,6 +22,7 @@ from typing import TextIO
 import anyio
 
 from . import board
+from .board_watch_emit import next_page
 from .proxy_auth import SessionTokens, brain_client
 from .proxy_session import ProxyLost
 
@@ -34,18 +35,31 @@ REFRESH_S = 300.0
 
 
 async def _fetch(client, emitter, err: TextIO) -> int:
-    result = await client.call_tool("board", {"action": "inbox", "limit": board.MAX_LIMIT})
-    try:
-        data = json.loads(result.content[0].text)
-    except (ValueError, IndexError, AttributeError):
-        print("gingugu board watch: unreadable inbox reply", file=err)
-        return 0
-    if not data.get("ok"):
-        print(f"gingugu board watch: {data.get('error', 'inbox failed')}", file=err)
-        return 0
-    # Off the loop: an --exec can take a while, and the listen stream and the
-    # token renewal must keep running meanwhile.
-    return await anyio.to_thread.run_sync(emitter.emit, data.get("posts", []))
+    """Page forward from the cursor's lookback (``board_watch_emit.drain``, async).
+
+    A brain older than ``since`` ignores it and serves the same window again; the
+    emitter drops what it has printed and ``next_page`` stops on a page that
+    cannot move."""
+    key, new = (emitter.cursor.since(), None), 0
+    while key is not None:
+        args = {"action": "inbox", "limit": board.MAX_LIMIT, "since": key[0]}
+        if key[1]:
+            args["since_id"] = key[1]
+        result = await client.call_tool("board", args)
+        try:
+            data = json.loads(result.content[0].text)
+        except (ValueError, IndexError, AttributeError):
+            print("gingugu board watch: unreadable inbox reply", file=err)
+            return new
+        if not data.get("ok"):
+            print(f"gingugu board watch: {data.get('error', 'inbox failed')}", file=err)
+            return new
+        posts = data.get("posts", [])
+        # Off the loop: an --exec can take a while, and the listen stream and the
+        # token renewal must keep running meanwhile.
+        new += await anyio.to_thread.run_sync(emitter.emit, posts)
+        key = next_page(posts, key, board.MAX_LIMIT)
+    return new
 
 
 async def watch_remote(

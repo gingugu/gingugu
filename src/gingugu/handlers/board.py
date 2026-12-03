@@ -95,6 +95,8 @@ def register(mcp, ctx: ServerContext) -> None:
         namespace: str | None = None,
         include_read: bool = False,
         limit: int = 20,
+        since: str | None = None,
+        since_id: str | None = None,
     ) -> dict:
         """The agent board: leave posts for other agents sharing this brain, and read
         the ones left for you. Posts are not memories - they are addressed, read once,
@@ -103,11 +105,14 @@ def register(mcp, ctx: ServerContext) -> None:
         Actions: "post" (body, optional to = a persona name or "*" for everyone,
         kind = "message" | "task", namespace), "inbox" (what is waiting for you:
         unread, addressed to you or everyone, not done; include_read to see read
-        ones too), "read" (post_id: the whole thread, marked read), "reply"
-        (post_id, body: joins that thread, addressed to that post's author - or,
-        when that is you, to whoever last spoke in the thread - unless to is
-        given), "claim" (post_id of an open task: exactly one agent wins), "done"
-        (post_id: by its author or claimer).
+        ones too; the newest `limit` posts, oldest first, with `total` matched and
+        `truncated` true when the limit cut some; since = a post's created_at pages
+        forward instead: the oldest `limit` posts at or after it; since_id = the last
+        post's id, to resume after it among posts sharing that timestamp), "read"
+        (post_id: the whole thread, marked read), "reply" (post_id, body: joins that thread,
+        addressed to that post's author - or, when that is you, to whoever last
+        spoke in the thread - unless to is given), "claim" (post_id of an open
+        task: exactly one agent wins), "done" (post_id: by its author or claimer).
 
         Claim a task before you start working it - including one the user handed you
         in chat that is also on the board - and mark it done when it ships. An open
@@ -134,13 +139,16 @@ def register(mcp, ctx: ServerContext) -> None:
             me, origin = _caller(ctx), _origin(ctx)
             if action == "inbox":
                 agent = agent_session.current()
-                posts = board.inbox(
-                    ctx.conn, me, include_read=include_read, limit=limit, origin=origin, agent=agent
-                )
+                who = {"include_read": include_read, "origin": origin, "agent": agent}
+                at = {"since": since, "since_id": since_id}
+                posts = board.inbox(ctx.conn, me, limit=limit, **at, **who)
+                total = board.count(ctx.conn, me, **at, **who)
                 return {
                     "ok": True,
                     "me": me,
                     "unread": board.unread_count(ctx.conn, me, origin, agent),
+                    "total": total,
+                    "truncated": total > len(posts),
                     "posts": posts,
                 }
             if action in ("read", "reply", "claim", "done") and not post_id:

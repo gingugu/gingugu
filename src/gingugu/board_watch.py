@@ -39,6 +39,7 @@ from .board_watch_emit import (  # noqa: F401 - re-exported
     MAX_EXEC_PER_BATCH,
     Cursor,
     Emitter,
+    drain,
     line_for,
 )
 from .grants import FULL, Grant
@@ -74,8 +75,15 @@ def watch_local(
     try:
         while not stop.is_set():
             with grants.bind(grant, conn):
-                posts = board.inbox(conn, me, limit=board.MAX_LIMIT, agent=agent)
-            if emitter.emit(posts) and once:
+                # Forward from the cursor's lookback, a page at a time, oldest first.
+                new = drain(
+                    lambda since, since_id: board.inbox(
+                        conn, me, limit=board.MAX_LIMIT, agent=agent, since=since, since_id=since_id
+                    ),
+                    emitter,
+                    board.MAX_LIMIT,
+                )
+            if new and once:
                 return
             stop.wait(interval)
     finally:
