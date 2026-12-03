@@ -183,7 +183,7 @@ src/gingugu/
   board_events.py    → BoardBus: the subscriptions/listen bus with a synchronous emit (board writes wake subscribers)
   board_watch.py     → `gingugu board watch`: a JSON line per new inbox post (--once, --exec, --all); local polling, delivery cursor
   board_watch_remote.py → the remote half: session token named for the persona, subscriptions/listen, reconnect with backoff
-  board_watch_emit.py → the line (labelled as from another agent; `xray` field carries the X20 brief, <= 3 per batch), the delivery cursor, --exec (env only, stdout to stderr, 10 per batch, group-killed at 120s)
+  board_watch_emit.py → the line (labelled as from another agent; `xray` field carries the X20 brief, <= 3 per batch), the delivery cursor (newest delivery + ids seen within the routed-reply grace lookback) and drain/next_page paging, --exec (env only, stdout to stderr, 10 per batch, group-killed at 120s)
   cli_usage.py       → the top-level `gingugu --help` text (USAGE), kept out of server.py
   tui/               → the CLI's keygen show, music and plain fallback; human-facing
                        commands only, never imported by a machine path

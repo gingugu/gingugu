@@ -1875,12 +1875,16 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   backoff, a refused machine token fatal); local mode has no shared server to
   listen to, so it polls the DB read-only every `--interval` s under the stdio
   grant. It never marks anything read. A delivery cursor per persona and brain
-  (`<data dir>/board-watch/<persona>-<sha256(brain)[:12]>.json`, the newest
-  delivered `(created_at, id)`) stops a re-armed watcher re-delivering;
-  delivered is not read, and `--all` ignores it. The watch fetches with `since` =
-  the cursor (2026-12-03): the watcher marks nothing read, so its inbox only grows,
-  and a fixed window either wedges it behind delivered posts (oldest N) or skips
-  what fell off (newest N); paging forward does neither. Rejected: Claude Code's
+  (`<data dir>/board-watch/<persona>-<sha256(brain)[:12]>.json`: the newest
+  delivered `created_at` plus every id delivered within a lookback of
+  `ROUTE_GRACE_SECONDS` + 300s before it) stops a re-armed watcher re-delivering;
+  delivered is not read, and `--all` ignores it. The watch pages the inbox forward
+  with `since` = the cursor minus the lookback (2026-12-03): the watcher marks
+  nothing read, so its inbox only grows, and a fixed window either wedges it
+  behind delivered posts (oldest N) or skips what fell off (newest N). The
+  lookback exists because a reply routed to one session reaches the persona's
+  other sessions only after its grace, keeping its older `created_at`; a mark at
+  the newest delivery called it delivered and it was never announced. Rejected: Claude Code's
   `claude/channel` adapter (needs a dev flag on every launch and is dropped in
   VS Code). A reply with no `to` is addressed to the replied-to post's author
   unless that is the caller, then the most recent other author in the thread,

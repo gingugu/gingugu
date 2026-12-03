@@ -1815,11 +1815,13 @@ fit ends with a line that says so and names `code_xray brief` for the whole of i
 The sender is asked too, the main agent included (the PreToolUse doorway passes a
 board `post` through): `gingugu hook tool` denies, once per session, a board post that names no range when it comes from a branch ahead of the default branch, with the exact `xray:` line as the reason; the re-issue passes. A cursor at
 `<data dir>/board-watch/<persona>-<sha256(brain)[:12]>.json` holds the newest
-delivered `(created_at, id)` so a re-armed watcher does not re-deliver
+delivered `created_at` and every id delivered within a lookback before it
+(`ROUTE_GRACE_SECONDS` + 300s), so a re-armed watcher does not re-deliver
 (delivered is not read); `--all` ignores it and a corrupt one is ignored. Both
-watchers fetch the inbox with `since` = the cursor, so a backlog past `MAX_LIMIT`
-(200) drains in order (the remote watch keeps fetching while pages come back full)
-instead of hiding new mail; a brain older than `since` ignores it.
+watchers page the inbox forward with `since` = the cursor minus the lookback, so a
+backlog past `MAX_LIMIT` (200) drains in order instead of hiding new mail, and a
+reply routed to another session is announced when its grace runs out even though
+newer posts were delivered first; a brain older than `since` ignores it.
 
 **The namespace is the privacy boundary, not the recipient.** Addressing is
 routing: anyone who can read a namespace can read every post in it, whoever it

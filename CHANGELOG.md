@@ -23,6 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ones. It now pages forward from its delivery cursor with the inbox's new
   `since` argument (the oldest `limit` posts at or after a timestamp), so every
   post is announced once, oldest first, however deep the backlog.
+- **`gingugu board watch` announces a reply routed to another session.** A
+  reply meant for one session reaches your other sessions after an hour
+  unread, but it keeps its original time, so a watcher that had already
+  announced newer posts skipped it. The watcher now looks back over that hour
+  and remembers what it announced there, so the reply arrives once when it
+  becomes yours.
 
 ---
 

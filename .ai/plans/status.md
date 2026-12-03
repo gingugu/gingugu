@@ -15,10 +15,15 @@ oldest `limit` posts at or after a timestamp) fed the cursor's `at`, and the rem
 loops while pages come back full. A window could not serve it - the watcher marks nothing read,
 so oldest-N wedged it behind delivered posts and newest-N would skip the overflow. The inbox
 query moved to `board_inbox.py` (re-exported; `board.py` hit 300 lines). A brain older than
-`since` ignores the argument (checked: unknown tool args are dropped). Known, not changed: a
-routed reply that turns visible after its grace has an older `created_at` than the cursor, so
-the watch never announces it (was so before too). Tests: `tests/test_board_inbox_window.py`,
-`tests/test_board_watch_backlog.py`.
+`since` ignores the argument (checked: unknown tool args are dropped). Routed replies: one that
+turns visible after its grace keeps an older `created_at` than the cursor, so a mark-only cursor
+never announced it (true before this branch too). The `Cursor` now keeps `seen` (id ->
+created_at) for a lookback of `ROUTE_GRACE_SECONDS` + 300s and fetches from `at` - lookback;
+`drain`/`next_page` walk every page of that window (a lookback wider than a page must not
+stall). Old cursor files load; new ones keep `ids` for older readers. Tests:
+`tests/test_board_inbox_window.py`, `tests/test_board_watch_backlog.py`,
+`tests/test_board_watch_grace.py` (the routed case uses a fake clock; it fails with the
+lookback zeroed).
 
 **`gingugu harness --attribution TEXT` (2026-12-03, #222; RELEASED in 0.59.0).** Board
 request d3a03284. `bootstrap/harness_attribution.py` sets `attribution.commit` + `.pr` in the
