@@ -48,9 +48,19 @@ def log_decision(input_data: dict, decision: str) -> None:
         pass  # Silent failure
 
 
-# ls, find and git may name a sensitive file without reading it - but only as a
-# lone command. `ls; cat .env` is a read.
-_LONE_SAFE_COMMAND = re.compile(r"^(ls|find|git)\s[^;&|`$()<>\n]*$")
+# ls, find and git may name a sensitive file without reading it, and echo and
+# printf only print text - but only as a lone command. `ls; cat .env` is a read,
+# and so are `echo $(cat x)` and `echo x > y`: the excluded characters.
+_LONE_SAFE_COMMAND = re.compile(r"^(ls|find|git|echo|printf)\s[^;&|`$()<>\n]*$")
+
+# A key file named anywhere in the string (`cat a.key | base64`), not only at its
+# end. For a file path every `name.key` is one. In a shell command a name that
+# STARTS with a dot is a jq path (`.fields.parent.key`, `.cert.pem`); any other
+# name blocks, dots inside it too (`example.com.key`, `tls.cert.pem`). A hidden
+# key file, whose name starts with a dot (`cat .server.key`, `cat d/.a.key`),
+# reads the same as `jq .fields.key` and passes here; Read still blocks it.
+_KEY_FILE = re.compile(r"\w\.(pem|key)\b", re.IGNORECASE)
+_KEY_FILE_IN_COMMAND = re.compile(r"(?<![\w.-])[\w-][\w.-]*\.(pem|key)\b", re.IGNORECASE)
 
 # A Helm chart's templates/secret(s).yaml is a Go template, never values, so it is
 # cut from the text before matching. Only that exact name in a `templates` dir:
@@ -132,16 +142,14 @@ def is_sensitive_file_access(tool_name, tool_input):
         # `push-secrets.yaml` are Kubernetes manifests holding key names only;
         # `.secrets.toml`, `C:\x\secrets.json` and `x;secrets.json` still block.
         r"(?<![\w-])secrets?\.(json|yaml|yml|xml|toml)",
-        # A key file named anywhere in the string (`cat a.key | base64`), not
-        # only at its end. The \w before the dot keeps `jq '.key'` passing.
-        r"\w\.pem\b",
-        r"\w\.key\b",
     ]
 
-    def sensitive(text):
+    def sensitive(text, key_file=_KEY_FILE):
         if names_private_ssh_key(text):
             return True
         text = _HELM_TEMPLATE_SECRET.sub(" ", text)
+        if key_file.search(text):
+            return True
         return any(re.search(p, text, re.IGNORECASE) for p in sensitive_patterns)
 
     if tool_name in ["Read", "Edit", "MultiEdit", "Write"]:
@@ -152,7 +160,8 @@ def is_sensitive_file_access(tool_name, tool_input):
 
     if tool_name == "Bash":
         command = tool_input.get("command", "")
-        return sensitive(command) and not _LONE_SAFE_COMMAND.match(command.strip())
+        named = sensitive(command, _KEY_FILE_IN_COMMAND)
+        return named and not _LONE_SAFE_COMMAND.match(command.strip())
 
     return False
 
