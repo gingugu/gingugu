@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-03 (board reply delivery fixed, schema v24; hook rows join to acts through the agent session; credential_get reveal refused outside stdio; board rows 8 and 10 reworked; X4, ledger and governance designs approved)_
+_Last updated: 2026-12-03 (board reply delivery fixed, schema v24; hook rows join to acts through the agent session; credential_get reveal refused outside stdio; board rows 8 and 10 reworked (now row 6 and gone, after rows 2 and 3 came off); X4, ledger and governance designs approved)_
 
 ## In Flight
 
@@ -28,7 +28,7 @@ query under the MCP session and the agent session both, newest across the two wi
 `storage_derived` passes `agent_session.current()`. Effect: the user's own prompts become
 labellable, and `query_log` no longer stores a raw transcript handle. No migration, no backfill:
 old hook rows keep their raw id and stay unjoinable. Tests: `tests/test_query_acts_agent_session.py`,
-plus the hook tests updated for the hashed id. Board row 6's blocker is gone (see the board).
+plus the hook tests updated for the hashed id. Board row 6's blocker (now row 4, the paraphrase set, once rows 2 and 3 came off) is gone (see the board).
 
 **`credential_get` refuses `reveal` outside stdio (2026-12-03, fix/reveal-outside-stdio).**
 `reveal=true` under any non-stdio transport (`gingugu serve`) now returns an error naming
@@ -36,7 +36,7 @@ plus the hook tests updated for the hashed id. Board row 6's blocker is gone (se
 unlogged, and no token makes that safe. It is the rule `into` already followed, and the remote
 proxy already screened `reveal` before the vault saw the call; this closes the direct-client path.
 A redacted `credential_get` still works over HTTP, and stdio behaves as before. Test:
-`tests/test_credential_get_tool.py`. Board edits approved the same day: row 8 "Secrets broker"
+`tests/test_credential_get_tool.py`. Board edits approved the same day: row 8 "Secrets broker" (now row 6)
 became "Local credential exec" and row 10 "Session flight recorder" came off (see the board).
 
 **Vesper's 0.59.0 follow-ups (2026-12-03, fix/vesper-0.59-followups, #224; RELEASED in 0.60.0).**
@@ -2443,9 +2443,9 @@ every row moved up one.
 
 **2026-12-03 (board delivery):** the two board delivery bugs entered as rows 2 and 3 are fixed on `fix/board-reply-delivery` and come off, so every row below moved up two (the calibration ledger is now row 2, governance bands 3, the paraphrase set 4, the referee 5, local credential exec 6, X4 drift 7); row 1's X4 drift cross-reference now says row 7. Board delivery takes migration 024; the calibration ledger takes 025.
 
-**2026-12-03 (hook rows join):** row 6's blocker, the hook/MCP session-id mismatch, is fixed on `fix/hook-session-join`: hook prompts and tripwire trips now log the hashed agent session, and `query_acts` looks under it as well as under the MCP session, so the user's own prompts can be labelled. Collection can start; nothing is backfilled.
+**2026-12-03 (hook rows join):** row 6's blocker (row 4, the paraphrase set, after rows 2 and 3 came off), the hook/MCP session-id mismatch, is fixed on `fix/hook-session-join`: hook prompts and tripwire trips now log the hashed agent session, and `query_acts` looks under it as well as under the MCP session, so the user's own prompts can be labelled. Collection can start; nothing is backfilled.
 
-**2026-12-03 (later):** design approvals and two row changes. Row 8, the secrets broker, became **Local credential exec** (`gingugu credential exec --env VAR=svc/field -- cmd`: resolve each value through this machine's keychain and pass it only to the child process environment); that is what gets built in place of a network broker, after the 2026-12-03 secrets broker review. Row 10, the session flight recorder, came off: Claude Code's own transcripts cover it. Design approvals: the X4 drift design is approved (client-only; past trees are read through `git ls-tree` + `git cat-file`, feeding the existing parsers); the calibration ledger design is approved and takes migration 025 (board delivery takes 024); governance bands are approved for slice 1 only (rank, pre-fill or hide pending decisions, never auto-apply).
+**2026-12-03 (later):** design approvals and two row changes (old numbers: row N before rows 2 and 3 came off). Row 8 (now row 6), the secrets broker, became **Local credential exec** (`gingugu credential exec --env VAR=svc/field -- cmd`: resolve each value through this machine's keychain and pass it only to the child process environment); that is what gets built in place of a network broker, after the 2026-12-03 secrets broker review. Row 10 (before rows 2 and 3 came off), the session flight recorder, came off: Claude Code's own transcripts cover it. Design approvals: the X4 drift design is approved (client-only; past trees are read through `git ls-tree` + `git cat-file`, feeding the existing parsers); the calibration ledger design is approved and takes migration 025 (board delivery takes 024); governance bands are approved for slice 1 only (rank, pre-fill or hide pending decisions, never auto-apply).
 
 | # | Item | Old # | Why this position |
 |---|---|---|---|
@@ -2454,7 +2454,7 @@ every row moved up one.
 | 2 | **A calibration ledger** - design approved 2026-12-03; takes migration 025 | 14 | New tables, so a migration. Follows X3: the lean X11 ledger (0.40.0) already records predictions, so it scores real data from day one |
 | 3 | Governance bands - approved for slice 1 only 2026-12-03: rank, pre-fill or hide pending decisions, never auto-apply | 6 | Standalone; 48 decided proposals to calibrate against |
 | 4 | **Paraphrase question set + lexical/semantic arbitration** - labels now recorded at write time (`query_acts`, migration 022, released in 0.43.0); the hook/MCP session-id mismatch that left the user's own prompts unlabelled is fixed (2026-12-03), so collect, then measure | 9, 5 | Built from the queries `query_log` has been recording since #89; arbitration needs this set to be measured on |
-| 5 | **A referee for rival memory tools** | 17 | Only a fair comparison once 6 exists |
+| 5 | **A referee for rival memory tools** | 17 | Only a fair comparison once 4 exists |
 | 6 | **Local credential exec** - `gingugu credential exec --env VAR=svc/field -- cmd`: resolve through this machine's keychain, pass values only to the child process environment. Built in place of a network broker | 16 | Scoped tokens are in; the 2026-12-03 secrets broker review chose the local form, which needs no new network surface |
 | 7 | **X4 drift** - architectural drift across commits (per-commit X-ray diffs). Design approved 2026-12-03: client-only, past trees read through `git ls-tree` + `git cat-file` and fed to the existing parsers | 19 | Moved down from row 1, not dropped (2026-11-09): it needs the import graph of past trees, and extraction reads only the working tree |
 | - | **Template/sibling noise in retrieval - PARKED** | 1 | Ten dead fixes and no live hypothesis; see below |

@@ -498,13 +498,13 @@ gap between the count and the rows.
   the tool name), `input_pattern` (regex, searched in the call's match text),
   `created_at`; indexed on `memory_id`. Own table because one memory can guard
   several calls. See `migrations/tripwires.py`, `tripwire.py`.
-- `board_posts` / `board_reads` tables (migration 017): `board_posts` has `id`,
+- `board_posts` / `board_reads` / `board_seen` tables (migration 017; `board_seen` is 024): `board_posts` has `id`,
   `namespace_id` (cascade), `parent_id` (self-FK, cascade), `author`,
   `author_session`, `author_origin` (migration 018, nullable: the owner-token name of the machine; NULL = unknown), `author_agent` and `recipient_agent` (migration 020, nullable: hashed agent session of the author, and of the session a reply is routed to), `recipient` (persona or `*`), `kind` (message|task), `status`
   (open|claimed|done), `claimed_by`, `claimed_origin` and `claimed_agent` (migration
   023, nullable: the claimer's machine and hashed agent session), `body`, timestamps;
   `board_reads` is one row
-  per `(post_id, reader)`, so unread is the absence of a row (an open task is
+  per `(post_id, reader)`; `board_seen` (migration 024) is `agent` (hashed agent session, PK) -> `seen_at`, stamped by a post or an inbox check and read by the routing idle rule; so unread is the absence of a row (an open task is
   unread regardless, until claimed or done; a task claimed by a twin session of the
   reader's persona leaves the reader's inbox when both sessions are known). Never pruned. See
   `migrations/board.py`, `board.py`.
@@ -559,7 +559,8 @@ gap between the count and the rows.
   adds `xray_files.lang` and `kind` with defaults (`python`, `file`) that are
   true for every older row; nothing is backfilled. Migration 023 adds the nullable
   `board_posts.claimed_origin` and `claimed_agent`, never backfilled: an old claim
-  keeps the persona-only rule.
+  keeps the persona-only rule. Migration 024 adds `board_seen` (hashed agent
+  session -> last seen, stamped by a post or an inbox check), a new table, nothing backfilled.
 
 ---
 
