@@ -131,8 +131,8 @@ graph LR
     C -->|add · list · remove · test| W
     C -->|post · inbox · read · claim · done| BP
     C -->|ingest · refresh · blast · overview| XR
-    C -->|brief · callers · history · blindspots · docs · links · env · tables · routes · surface · variants, stdio only: nothing stored| XG
-    X -->|brief · callers · history · blindspots · docs · links · env · tables · routes · surface · variants, answered on this machine| XG
+    C -->|brief · callers · history · blindspots · docs · links · env · tables · deps · routes · surface · variants, stdio only: nothing stored| XG
+    X -->|brief · callers · history · blindspots · docs · links · env · tables · deps · routes · surface · variants, answered on this machine| XG
     A -->|each pending tool call| Y
     Y -->|reads matches| W
     Y -->|logs each trip| T
@@ -2851,7 +2851,7 @@ src/gingugu/
     ├── credentials.py      # credential_store / get / list / delete (delete takes `confirm`; always a big delete)
     ├── tripwires.py        # memory_tripwire: add / list / remove / test
     ├── board.py            # board tool + gingugu://board/inbox/{persona} resource; derives the author
-    ├── xray.py             # code_xray tool: snapshot selection, blast, overview, refresh, ingest, brief, callers, history, blindspots, docs, links, env, tables, routes, surface, variants
+    ├── xray.py             # code_xray tool: snapshot selection, blast, overview, refresh, ingest, brief, callers, history, blindspots, docs, links, env, tables, deps, routes, surface, variants
     ├── admin.py            # namespaces, export, import (cascade delete and overwriting import take `confirm`)
     ├── summaries.py        # Payload shapes: full summary, compact summary, the picker
     ├── choices.py          # Enum argument parsing, shared error wording
