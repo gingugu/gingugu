@@ -22,6 +22,7 @@ from typing import TextIO
 import anyio
 
 from . import board
+from .board_watch_emit import next_page
 from .proxy_auth import SessionTokens, brain_client
 from .proxy_session import ProxyLost
 
@@ -34,13 +35,14 @@ REFRESH_S = 300.0
 
 
 async def _fetch(client, emitter, err: TextIO) -> int:
-    """Page forward from the cursor until a page comes back short or brings nothing new.
+    """Page forward from the cursor's lookback (``board_watch_emit.drain``, async).
 
-    A brain older than ``since`` ignores it and serves a window; the emitter still
-    drops what it has printed, and the no-new-post stop ends the loop."""
-    new = 0
-    while True:
-        args = {"action": "inbox", "limit": board.MAX_LIMIT, "since": emitter.cursor.at}
+    A brain older than ``since`` ignores it and serves the same window again; the
+    emitter drops what it has printed and ``next_page`` stops on a page that
+    cannot move."""
+    since, new = emitter.cursor.since(), 0
+    while since is not None:
+        args = {"action": "inbox", "limit": board.MAX_LIMIT, "since": since}
         result = await client.call_tool("board", args)
         try:
             data = json.loads(result.content[0].text)
@@ -53,10 +55,9 @@ async def _fetch(client, emitter, err: TextIO) -> int:
         posts = data.get("posts", [])
         # Off the loop: an --exec can take a while, and the listen stream and the
         # token renewal must keep running meanwhile.
-        got = await anyio.to_thread.run_sync(emitter.emit, posts)
-        new += got
-        if len(posts) < board.MAX_LIMIT or not got:
-            return new
+        new += await anyio.to_thread.run_sync(emitter.emit, posts)
+        since = next_page(posts, since, board.MAX_LIMIT)
+    return new
 
 
 async def watch_remote(

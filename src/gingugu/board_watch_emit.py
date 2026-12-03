@@ -19,6 +19,8 @@ import os
 import signal
 import subprocess
 import sys
+from collections.abc import Callable
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TextIO
 
@@ -75,21 +77,27 @@ def _env_safe(value: object) -> str:
     return text.encode("utf-8", "replace").decode("utf-8")
 
 
+# Past a routed reply's grace, plus slack for the poll interval and clock skew.
+LOOKBACK_SLACK_S = 300
+
+
 class Cursor:
-    """The newest post a watcher has delivered, kept across runs.
+    """What a watcher has delivered, kept across runs.
 
     Delivered is not read: a post stays unread until the agent opens it, so
     without this a watcher re-armed after a delivery (``--once`` again, or a
     ``Monitor`` that expired) would hand the agent the same post again. The
-    cursor is per persona and per brain: the newest ``created_at`` delivered,
-    plus every id delivered AT that timestamp. Posts before it, or at it and
-    already delivered, are not re-emitted. A missing or unreadable file means
-    nothing has been delivered yet - a watch never fails over its bookkeeping.
+    cursor is per persona and per brain: the newest ``created_at`` delivered
+    (``at``), plus every id delivered inside the lookback before it (``seen``).
+    A post older than the lookback, or in ``seen``, is not re-emitted. A missing
+    or unreadable file means nothing has been delivered yet - a watch never
+    fails over its bookkeeping.
 
-    Why a set of ids and not one: posts can share a timestamp (Windows' clock
-    is coarse), the inbox orders ties by insertion, and ids are random. A
-    single ``(created_at, id)`` mark would call a tied post with a smaller id
-    delivered, and it would never be shown.
+    Why a lookback and not a mark: a post can turn visible after newer ones were
+    delivered. A reply routed to one session reaches the persona's other sessions
+    only after ``ROUTE_GRACE_SECONDS``, keeping its own ``created_at``, and a mark
+    at the newest delivery would call it delivered. Ids, not ``(created_at, id)``:
+    posts share timestamps (Windows' clock is coarse) and ids are random.
     """
 
     def __init__(self, path: Path | None) -> None:
@@ -100,19 +108,26 @@ class Cursor:
         try:
             data = json.loads(path.read_text())
             at = str(data["created_at"])
-            ids = data.get("ids")
-            # A file from before the id set holds one id under "id".
-            ids = [data["id"]] if ids is None else ids
-            if not isinstance(ids, list):
+            seen = data.get("seen")
+            if seen is None:  # an older file: the ids at ``at`` (or one, under "id")
+                ids = data.get("ids", [data.get("id")])
+                seen = {str(i): at for i in ids if i is not None}
+            if not isinstance(seen, dict):
                 return
-            self.at, self.ids = at, {str(i) for i in ids}
+            self.at, self.seen = at, {str(k): str(v) for k, v in seen.items()}
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             pass
 
     def reset(self) -> None:
         """Forget every delivery: the next emit starts from the first post."""
         self.at: str = ""
-        self.ids: set[str] = set()
+        self.seen: dict[str, str] = {}
+
+    @staticmethod
+    def lookback_s() -> int:
+        from . import board
+
+        return board.ROUTE_GRACE_SECONDS + LOOKBACK_SLACK_S
 
     @classmethod
     def for_brain(cls, data_dir: Path, brain: str, persona: str) -> Cursor:
@@ -121,26 +136,60 @@ class Cursor:
         key = hashlib.sha256(brain.encode()).hexdigest()[:12]
         return cls(data_dir / "board-watch" / f"{persona}-{key}.json")
 
+    def since(self) -> str:
+        """Where a fetch starts: one lookback before the newest delivery."""
+        if not self.at:
+            return ""
+        try:
+            start = datetime.fromisoformat(self.at) - timedelta(seconds=self.lookback_s())
+        except ValueError:
+            return ""
+        return start.isoformat()  # the same shape as utcnow_iso, so strings compare
+
     def passed(self, post: dict) -> bool:
         at = str(post.get("created_at", ""))
-        return at < self.at or (at == self.at and post["id"] in self.ids)
+        return at < self.since() or post["id"] in self.seen
 
     def advance(self, post: dict) -> None:
-        at = str(post.get("created_at", ""))
-        if at < self.at or (at == self.at and post["id"] in self.ids):
+        if self.passed(post):
             return
-        if at > self.at:
-            self.at, self.ids = at, set()
-        self.ids.add(post["id"])
+        at = str(post.get("created_at", ""))
+        self.at = max(self.at, at)
+        self.seen[post["id"]] = at
+        horizon = self.since()
+        self.seen = {k: v for k, v in self.seen.items() if v >= horizon}
         if self.path is None:
             return
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.path.with_name(f"{self.path.name}.{os.getpid()}.tmp")
-            tmp.write_text(json.dumps({"created_at": self.at, "ids": sorted(self.ids)}))
+            # "ids" keeps an older gingugu reading this file working.
+            ids = sorted(k for k, v in self.seen.items() if v == self.at)
+            tmp.write_text(json.dumps({"created_at": self.at, "ids": ids, "seen": self.seen}))
             tmp.replace(self.path)
         except OSError:
             pass
+
+
+def next_page(posts: list[dict], since: str, limit: int) -> str | None:
+    """Where the next inbox page starts, or None when ``posts`` was the last one.
+
+    A full page whose last post sits at ``since`` cannot move the window; it stops
+    rather than fetch the same page forever (it takes ``limit`` tied posts)."""
+    if len(posts) < limit:
+        return None
+    last = str(posts[-1].get("created_at", ""))
+    return None if last <= since else last
+
+
+def drain(fetch: Callable[[str], list[dict]], emitter: Emitter, limit: int) -> int:
+    """Emit every post from the cursor's lookback on, a page at a time."""
+    since, new = emitter.cursor.since(), 0
+    while since is not None:
+        posts = fetch(since)
+        new += emitter.emit(posts)
+        since = next_page(posts, since, limit)
+    return new
 
 
 class Emitter:
