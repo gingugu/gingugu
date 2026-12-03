@@ -1,10 +1,10 @@
 # Project Status
 
-_Last updated: 2026-12-03 (board inbox keeps the newest posts; 0.59.0 released)_
+_Last updated: 2026-12-03 (board inbox keeps the newest posts; 0.60.0 released; board delivery bugs on the board)_
 
 ## In Flight
 
-**Vesper's 0.59.0 follow-ups (2026-12-03, fix/vesper-0.59-followups, stacked on #223; unreleased).**
+**Vesper's 0.59.0 follow-ups (2026-12-03, fix/vesper-0.59-followups, #224; RELEASED in 0.60.0).**
 (1) X-ray links: `build` adds `leaning_on_this_certain` / `this_leans_on_certain` over every link,
 and `render._list` prints those, falling back to the page for older data. The header counted
 certain links on the page, so it moved with `limit`. (2) New `stale.py`: a long-lived server whose
@@ -18,7 +18,7 @@ checks a ratio (4x the reads must cost under 8x the time; linear ~4x, quadratic 
 itself and hands it to uvicorn (`serve(sockets=...)`), so no parallel test can take the port
 between choosing and binding; `free_port` + rebind raced under `-n` (EADDRINUSE on #224).
 
-**Board inbox keeps the newest posts (2026-12-03, fix/board-inbox-newest; unreleased).**
+**Board inbox keeps the newest posts (2026-12-03, #223; RELEASED in 0.60.0).**
 `board.inbox` applied `LIMIT` to `ORDER BY created_at, rowid`, so past the limit the newest posts
 were cut (measured 2026-11-02 at limit 30 and again 2026-12-03 at limit 50, when a crew mate's
 post was being hunted). Now `ORDER BY ... DESC LIMIT ?`, reversed to reading order, so every
@@ -2328,7 +2328,7 @@ the board was clear; with the board down to two non-urgent items and the fix
 tranche soaked locally for a full week, the release was cut ahead of them.
 692 tests green, `ruff` + `black` clean.
 
-## The Board (current: 2026-11-26)
+## The Board (current: 2026-12-03)
 
 **Resequenced 2026-09-29 into build order.** The table below is the order the
 work gets done in, top first; `#` is that position. Item numbers used to be
@@ -2404,17 +2404,21 @@ every row moved up one.
 
 **2026-11-26:** resynced. The X7d route coverage slice was released in 0.52.0 (#197); row 1a said unreleased. Row 1b (Python source roots) is built on `feature/xray-source-roots` and comes off; X8 is next under row 1a. Row 9 (the reviewed-as-history mark, item 20) is built on `feature/review-history-mark` and comes off.
 
+**2026-12-03:** two board delivery bugs, both measured during the 0.60.0 sail, entered as rows 2 and 3. Both made a crew mate's message miss its reader, and both are small. Every row from the calibration ledger down moved down two, and row 1's X4 drift cross-reference moved with them.
+
 | # | Item | Old # | Why this position |
 |---|---|---|---|
-| 1 | **Codebase X-ray, as an MCP tool** - X1 blast radius and X2 tripwire on edit shipped in 0.29.0; X14 map on arrival shipped in 0.32.0; X19 X-ray brief shipped in 0.34.0; X20 brief on the board shipped in 0.35.0 (repo on the line in 0.36.0); X15 writes from any tool shipped in 0.37.0; X16 incremental refresh shipped in 0.38.0; X17 symbol graph (Python) shipped in 0.39.0; X-ray tuned for the agent, with the lean X11 test ledger, shipped in 0.40.0; X3 scar tissue shipped in 0.41.0; X4 history + X6 blind spots shipped in 0.42.0 (X4 drift: board row 7); X22 docs map shipped in 0.45.0 (hook surfaces released in 0.49.0); X23 cross-repo links shipped in 0.46.0, in the hooks in 0.47.0; removed-key readers in the edit note shipped in 0.48.0; X21 symbols on the brain owed | 19 | Every sail since 2026-10-26 has gone here. A 21-part roadmap (X1-X21) in its section below |
+| 1 | **Codebase X-ray, as an MCP tool** - X1 blast radius and X2 tripwire on edit shipped in 0.29.0; X14 map on arrival shipped in 0.32.0; X19 X-ray brief shipped in 0.34.0; X20 brief on the board shipped in 0.35.0 (repo on the line in 0.36.0); X15 writes from any tool shipped in 0.37.0; X16 incremental refresh shipped in 0.38.0; X17 symbol graph (Python) shipped in 0.39.0; X-ray tuned for the agent, with the lean X11 test ledger, shipped in 0.40.0; X3 scar tissue shipped in 0.41.0; X4 history + X6 blind spots shipped in 0.42.0 (X4 drift: board row 9); X22 docs map shipped in 0.45.0 (hook surfaces released in 0.49.0); X23 cross-repo links shipped in 0.46.0, in the hooks in 0.47.0; removed-key readers in the edit note shipped in 0.48.0; X21 symbols on the brain owed | 19 | Every sail since 2026-10-26 has gone here. A 21-part roadmap (X1-X21) in its section below |
 | 1a | **X7 edges beyond imports** - X7a env vars as edges released in 0.49.0 (#189): the file reading an env var and where it is set (`code_xray env`, the read hook and the edit note). X7c DB tables as edges released in 0.49.0 (#190): the file querying a table and the migration or schema that defines or drops it (`code_xray tables`, the read hook and the edit note). X7d attack-surface map released in 0.49.0: every entry point and the sinks it reaches through the call graph (`code_xray surface`); its routes, cross-file mounts and hook line released in 0.50.0 (#195). X7b HTTP routes as edges released in 0.51.0 (#196): served routes joined to the calls that reach them (`code_xray routes`, the read hook and the edit note). X22 hook surfaces released in 0.49.0 (#188). X7d route coverage released in 0.52.0 (#197): DRF routers, class views, flask-restx, Next.js app-router files, Koa, Go group closures. Next: X8 | 19 | X7 is split into slices, one PR each; env vars first: cheapest, and a rename on either side breaks silently |
-| 2 | **A calibration ledger** | 14 | New tables, so a migration. Follows X3: the lean X11 ledger (0.40.0) already records predictions, so it scores real data from day one |
-| 3 | Governance bands | 6 | Standalone; 48 decided proposals to calibrate against |
-| 4 | **Paraphrase question set + lexical/semantic arbitration** - labels now recorded at write time (`query_acts`, migration 022, released in 0.43.0); collect, then measure | 9, 5 | Built from the queries `query_log` has been recording since #89; arbitration needs this set to be measured on |
-| 5 | **A referee for rival memory tools** | 17 | Only a fair comparison once 4 exists |
-| 6 | **Secrets broker** | 16 | Scoped tokens are in; still needs a security review before any build |
-| 7 | **X4 drift** - architectural drift across commits (per-commit X-ray diffs) | 19 | Moved down from row 1, not dropped (2026-11-09): it needs the import graph of past trees, and extraction reads only the working tree |
-| 8 | Session flight recorder (low priority) | 18 | Check prior art first |
+| 2 | **Board reply addressing to a sibling's thread** - `reply` with no `to` on a thread that another session of my own persona started goes back to that sibling session, not to the other party (`_reply_to` treats a sibling as someone else). Fix: when the parent's author is my own persona, address the most recent other author in the thread, as the same-session case already does | - | Measured 2026-12-03: reply f1c1d7f5 went to an old beepboop session, not to Vesper. Small, and it silently misroutes every cross-session reply |
+| 3 | **Routed-reply grace outlives a dead session** - a reply routed to one session stays hidden from the persona's other sessions for `ROUTE_GRACE_SECONDS` (1h), even with `include_read`, and even when the routed-to session is long gone. Fix: when no live client holds the routed-to session, shorten the grace or deliver to the persona at once | - | Measured 2026-12-03: Vesper's fd4142f1 and 6def7a79 reached beepboop an hour late. Pairs with row 2: same thread, same symptom |
+| 4 | **A calibration ledger** | 14 | New tables, so a migration. Follows X3: the lean X11 ledger (0.40.0) already records predictions, so it scores real data from day one |
+| 5 | Governance bands | 6 | Standalone; 48 decided proposals to calibrate against |
+| 6 | **Paraphrase question set + lexical/semantic arbitration** - labels now recorded at write time (`query_acts`, migration 022, released in 0.43.0); collect, then measure | 9, 5 | Built from the queries `query_log` has been recording since #89; arbitration needs this set to be measured on |
+| 7 | **A referee for rival memory tools** | 17 | Only a fair comparison once 6 exists |
+| 8 | **Secrets broker** | 16 | Scoped tokens are in; still needs a security review before any build |
+| 9 | **X4 drift** - architectural drift across commits (per-commit X-ray diffs) | 19 | Moved down from row 1, not dropped (2026-11-09): it needs the import graph of past trees, and extraction reads only the working tree |
+| 10 | Session flight recorder (low priority) | 18 | Check prior art first |
 | - | **Template/sibling noise in retrieval - PARKED** | 1 | Ten dead fixes and no live hypothesis; see below |
 
 ### Previous board (2026-09-28), kept for its numbering
@@ -3157,7 +3161,7 @@ slices alongside them. IDs are stable references, not the order.
 | X4 | **History as a second graph (coupling + hotspots SHIPPED in 0.42.0, #170; drift not built)** - co-change coupling (files that change together without importing each other), churn x centrality x authors as hotspots, per-commit X-ray diffs as architectural drift | git log | `code_xray` `history`, `gingugu xray history`, the read line `Changes with (no import):` (`MEMORY_XRAY_HISTORY`). Code-maat's defaults; last 1,000 non-merge commits, cached by HEAD, client only. Drift needs the import graph of past trees (extraction reads only the working tree), and the nightly dream pass cannot read a checkout (see X16) |
 | X5 | **Module boundaries** - communities that hold up on import graphs | dream clusters | Label propagation fails as-is (see above); needs a decided approach, not a knob |
 | X6 | **Blind-spot map (SHIPPED in 0.42.0, #170)** - centrality x low churn x no tests x single author: where a change would reach furthest with the least review | X1, X4 | The attacker's target list, run first by the defender. `code_xray` `blindspots`, `gingugu xray blindspots`: imported untested source (no direct test importer, no test named for it) by rank over authors, fewest commits on a tie, `single_author` flagged |
-| X7 | **Edges beyond imports** (split 2026-11-09: X7a env vars RELEASED in 0.49.0, X7c DB tables RELEASED in 0.49.0, X7d entry-point-to-sink paths RELEASED (0.49.0; routes, cross-file mounts and the hook line in 0.50.0), X7b HTTP routes RELEASED in 0.51.0; X7d route coverage BUILT (unreleased, `feature/xray-route-gaps`)) - env vars, config keys, HTTP routes, DB tables, IaC resources, MCP tool names; entry-point-to-sensitive-sink paths as an attack-surface map | X1 | Where it becomes a security instrument; the largest piece of work |
+| X7 | **Edges beyond imports** (split 2026-11-09: X7a env vars RELEASED in 0.49.0, X7c DB tables RELEASED in 0.49.0, X7d entry-point-to-sink paths RELEASED (0.49.0; routes, cross-file mounts and the hook line in 0.50.0), X7b HTTP routes RELEASED in 0.51.0; X7d route coverage RELEASED in 0.52.0 (#197)) - env vars, config keys, HTTP routes, DB tables, IaC resources, MCP tool names; entry-point-to-sensitive-sink paths as an attack-surface map | X1 | Where it becomes a security instrument; the largest piece of work |
 | X8 | **Dependency X-ray** - third-party packages on the graph: which are load-bearing, how deep, what a compromised package could reach | X1, X7 | Upgrade priority, pinning, incident-day exposure |
 | X9 | **Fleet X-ray** - every repo into one central brain; cross-repo callers and cross-repo blast radius | central brain, scoped tokens | |
 | X10 | **Graph-aware fences** - approval scales with blast radius: leaf edits free, edits reaching top-ranked files need the user's go | X1, hooks, minion grants | |
