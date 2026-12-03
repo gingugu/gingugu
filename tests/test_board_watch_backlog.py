@@ -15,7 +15,7 @@ import time
 
 import anyio
 
-from gingugu import board, board_watch
+from gingugu import board, board_common, board_watch
 from gingugu.board_watch_remote import watch_remote
 from tests.proxy_fixtures import make_brain, serving
 from tests.test_board_inbox_window import _backdate, _posts, alpha, conn  # noqa: F401
@@ -38,6 +38,7 @@ def test_a_local_watch_drains_a_backlog_past_the_limit_in_order(
     local, tmp_path, monkeypatch  # noqa: F811
 ):
     monkeypatch.setattr(board, "MAX_LIMIT", 3)
+    monkeypatch.setattr(board_common, "MAX_LIMIT", 3)  # the clamp lives here
     for i in range(7):
         _post(local, body=f"old {i}")
     out = io.StringIO()
@@ -66,6 +67,7 @@ def test_a_local_watch_drains_a_backlog_past_the_limit_in_order(
 
 async def test_a_remote_watch_drains_a_backlog_in_one_fetch(tmp_path, monkeypatch):
     monkeypatch.setattr(board, "MAX_LIMIT", 2)
+    monkeypatch.setattr(board_common, "MAX_LIMIT", 2)  # the clamp lives here
     brain = make_brain(tmp_path, monkeypatch)
     async with serving(brain.app()) as served:
         from gingugu.config import load_config

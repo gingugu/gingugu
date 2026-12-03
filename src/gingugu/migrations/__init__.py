@@ -41,6 +41,7 @@ from .board import (
     _migration_018_author_origin,
     _migration_020_agent_sessions,
     _migration_023_claimer,
+    _migration_024_board_seen,
 )
 from .claim_derivation import (
     _migration_005_claims,
@@ -91,6 +92,7 @@ MIGRATIONS: list[tuple[int, Callable[[sqlite3.Connection], None]]] = [
     (21, _migration_021_xray_languages),
     (22, _migration_022_query_acts),
     (23, _migration_023_claimer),
+    (24, _migration_024_board_seen),
 ]
 
 # The version a fully-migrated DB lands on. Derived rather than written down so

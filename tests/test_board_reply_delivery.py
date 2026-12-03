@@ -185,5 +185,27 @@ def test_a_session_the_board_never_saw_keeps_the_grace(conn, ns, clock):
     assert _ids(board.inbox(conn, "beepboop", origin=MAC, agent=B)) == [answer["id"]]
 
 
+def test_the_prompt_hooks_mail_check_stamps_its_session(tmp_path):
+    # The hook reads on a read-only connection, so the stamp needs its own write;
+    # without it a session that only reads mail would look dead after the window.
+    from gingugu.board_hook import unread_local
+    from gingugu.database import Database
+
+    path = tmp_path / "memories.db"
+    Database(path).connect()
+    unread_local(path, "beepboop", None, set(), agent=A)
+    c = sqlite3.connect(path)
+    try:
+        assert c.execute("SELECT agent FROM board_seen").fetchall() == [(A,)]
+    finally:
+        c.close()
+
+
+def test_a_store_before_024_reads_mail_without_stamping(conn, ns):
+    conn.execute("DROP TABLE board_seen")
+    _routed_to_a(conn, ns)  # posting must not fail on the missing table
+    assert board.inbox(conn, "beepboop", origin=MAC, agent=B) == []
+
+
 def test_the_idle_window_is_shorter_than_the_grace():
     assert 0 < board.ROUTE_IDLE_SECONDS < board.ROUTE_GRACE_SECONDS

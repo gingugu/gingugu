@@ -12,7 +12,7 @@ import uuid
 
 import pytest
 
-from gingugu import board
+from gingugu import board, board_common
 from gingugu.migrations import migrate
 from gingugu.models import utcnow_iso
 
@@ -83,6 +83,7 @@ def test_the_clamp_also_keeps_the_newest(conn, alpha, monkeypatch):
     # The hooks and `board watch` ask for MAX_LIMIT: a backlog past it must not hide
     # the post that just arrived.
     monkeypatch.setattr(board, "MAX_LIMIT", 3)
+    monkeypatch.setattr(board_common, "MAX_LIMIT", 3)  # the clamp lives here
     bodies = _posts(conn, alpha, 6)
     got = [p["body"] for p in board.inbox(conn, "beepboop", limit=board.MAX_LIMIT)]
     assert got == bodies[-3:]

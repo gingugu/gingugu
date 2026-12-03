@@ -103,3 +103,19 @@ def _migration_023_claimer(conn: sqlite3.Connection) -> None:
     for column in ("claimed_origin", "claimed_agent"):
         if column not in have:
             conn.execute(f"ALTER TABLE board_posts ADD COLUMN {column} TEXT")
+
+
+def _migration_024_board_seen(conn: sqlite3.Connection) -> None:
+    """``board_seen``: when the board last heard from each agent session.
+
+    A reply routed to one session stays hidden from the persona's other
+    sessions for the grace, so the session that asked reads it first. When that
+    session is gone, the grace is pure delay. A session is live while the board
+    has seen it lately - it posted, or checked its inbox - so each is stamped
+    here by its hashed agent session (never the raw id). A session with no row
+    was never seen, and keeps the grace: no evidence is not death. Resumable:
+    IF NOT EXISTS.
+    """
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS board_seen (" "agent TEXT PRIMARY KEY, seen_at TEXT NOT NULL)"
+    )

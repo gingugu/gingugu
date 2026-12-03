@@ -7,7 +7,7 @@ import uuid
 
 import pytest
 
-from gingugu import board, grants
+from gingugu import board, board_common, grants
 from gingugu.grants import READ, WRITE, Grant
 from gingugu.migrations import migrate
 from gingugu.models import utcnow_iso
@@ -156,6 +156,7 @@ def test_thread_of_an_unknown_post_is_an_error(conn):
 
 def test_inbox_limit_is_clamped(conn, alpha, monkeypatch):
     monkeypatch.setattr(board, "MAX_LIMIT", 3)
+    monkeypatch.setattr(board_common, "MAX_LIMIT", 3)  # the clamp lives here
     for _ in range(5):
         _post(conn, alpha, author="tyrone")
     assert len(board.inbox(conn, "beepboop", limit=10**9)) == 3

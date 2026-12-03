@@ -82,6 +82,30 @@ def readable_names() -> list[str] | None:
     return sorted(n for n in grant.namespaces if n != WILDCARD)
 
 
+def _stamp(db_path: Path, agent: str | None) -> None:
+    """Mark ``agent`` seen through a brief write connection of its own: the inbox
+    read is read-only, and checking mail is what keeps a session's routed
+    replies its own. Best-effort: a busy or old store must not cost the turn."""
+    import sqlite3
+
+    from .board_inbox import stamp
+    from .prompt_hook import LOG_BUSY_TIMEOUT_S
+    from .recall_sweep import sqlite_uri
+
+    if not agent:
+        return
+    try:
+        conn = sqlite3.connect(sqlite_uri(db_path, "rw"), uri=True, timeout=LOG_BUSY_TIMEOUT_S)
+    except Exception:  # noqa: BLE001 - bookkeeping must never cost the turn its mail
+        return
+    try:
+        stamp(conn, agent)
+    except Exception:  # noqa: BLE001
+        pass
+    finally:
+        conn.close()
+
+
 def unread_local(
     db_path: Path,
     persona: str,
@@ -101,6 +125,7 @@ def unread_local(
 
     if not db_path.exists():
         return []
+    _stamp(db_path, agent)
     conn = connect_readonly(db_path)
     conn.row_factory = sqlite3.Row
     grant = FULL if names is None else Grant("hook", {n: READ for n in names})

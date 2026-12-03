@@ -20,24 +20,22 @@ import re
 import sqlite3
 import uuid
 
-from . import grants
+from . import board_inbox, grants
+from .board_common import (  # noqa: F401
+    BROADCAST,
+    MAX_LIMIT,
+    ROUTE_GRACE_SECONDS,
+    ROUTE_IDLE_SECONDS,
+)
+from .board_common import SELECT as _SELECT
+from .board_common import row as _row
 from .board_names import known_persona, same  # noqa: F401 - known_persona is API
 from .models import utcnow_iso
 
-BROADCAST = "*"
 KINDS = ("message", "task")
 MAX_BODY = 16_000
-MAX_LIMIT = 200
-ROUTE_GRACE_SECONDS = 3600  # a routed reply reaches every session after this long
 _PERSONA_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 _URI_PREFIX = "gingugu://board/inbox/"
-
-_SELECT = (
-    "SELECT p.id, p.parent_id, n.name AS namespace, p.namespace_id, p.author, p.author_session, "
-    "p.author_origin, p.author_agent, p.recipient, p.recipient_agent, p.kind, p.status, "
-    "p.claimed_by, p.claimed_origin, p.claimed_agent, p.body, p.created_at, p.updated_at "
-    "FROM board_posts p JOIN namespaces n ON n.id = p.namespace_id"
-)
 
 
 class BoardError(ValueError):
@@ -56,12 +54,6 @@ def is_persona(name: str) -> bool:
 def touched_uris(post: dict) -> list[str]:
     """The inbox resources a new or changed ``post`` makes stale."""
     return [inbox_uri(post["recipient"])]
-
-
-def _row(row: sqlite3.Row) -> dict:
-    out = dict(row)
-    out.pop("namespace_id", None)
-    return out
 
 
 def _fetch(conn: sqlite3.Connection, post_id: str) -> dict | None:
@@ -107,14 +99,21 @@ def _mine(row, me: str, who: tuple) -> bool:
 
 
 def _reply_to(conn: sqlite3.Connection, parent: dict, root_id: str, me: str, who: tuple) -> str:
-    """Who a reply is for: the post's author, unless that is me - then whoever spoke last."""
-    if not _mine(parent, me, who):
+    """Who a reply is for: the post's author, unless that is my own persona - then
+    whoever else spoke last. A thread only my persona's sessions spoke in keeps
+    the session rule: a sibling's post is answered to that sibling."""
+    if not same(parent["author"], me):
         return parent["author"]
     rows = conn.execute(
         "SELECT author, author_origin, author_agent FROM board_posts WHERE id = ? OR parent_id = ? "
         "ORDER BY created_at DESC, rowid DESC",
         (root_id, root_id),
     ).fetchall()
+    for row in rows:
+        if not same(row["author"], me):
+            return row["author"]
+    if not _mine(parent, me, who):
+        return parent["author"]
     for row in rows:
         if not _mine(row, me, who):
             return row["author"]
@@ -203,6 +202,7 @@ def post(
             now,
         ),
     )
+    board_inbox.stamp(conn, author_agent)  # posting is a sign of life
     return _row(_require(conn, post_id))
 
 
@@ -223,5 +223,5 @@ def thread(conn: sqlite3.Connection, post_id: str, reader: str) -> dict:
 
 # Claiming and finishing live in board_tasks, reading in board_inbox; re-exported so
 # ``board`` stays the store.
-from .board_inbox import count, inbox, unread_count  # noqa: E402,F401
+from .board_inbox import count, inbox, unread_count  # noqa: E402,F401,I001
 from .board_tasks import claim, claim_nudge, done, holder  # noqa: E402,F401
