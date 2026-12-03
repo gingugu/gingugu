@@ -7,8 +7,9 @@ _Last updated: 2026-12-03 (secrets guard jq paths, X-ray follow-ups, `harness --
 **`gingugu harness --attribution TEXT` (2026-12-03, feature/harness-attribution; unreleased).** Board
 request d3a03284. `bootstrap/harness_attribution.py` sets `attribution.commit` + `.pr` in the
 user-level settings only when the flag is given (`""` clears), merging that one key with a `.bak`;
-unparseable files and a non-object `attribution` are left alone. Written UTF-8 with
-`ensure_ascii=False`, so a persona signature stays readable. Why: a signature kept in memory loses to
+unparseable files and a non-object `attribution` are left alone. Written as ASCII
+escapes like every other settings writer: gingugu's readers use the platform encoding (cp1252 on
+Windows CI broke on raw UTF-8). Why: a signature kept in memory loses to
 the harness reminder (crow ea6c774d minion slip; 2026-11-19 footer slip). Not derived from
 `MEMORY_PERSONA`: explicit text only. Tests: `tests/test_harness_attribution.py`.
 

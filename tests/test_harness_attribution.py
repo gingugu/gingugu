@@ -24,7 +24,7 @@ def _run(path, text, dry_run=False):
 def test_sets_commit_and_pr_in_a_missing_file(tmp_path):
     path = tmp_path / ".claude" / "settings.json"
     out = _run(path, SIG)
-    assert json.loads(path.read_text())["attribution"] == {"commit": SIG, "pr": SIG}
+    assert json.loads(path.read_text(encoding="utf-8"))["attribution"] == {"commit": SIG, "pr": SIG}
     assert "set" in out
 
 
@@ -35,7 +35,7 @@ def test_merges_one_key_and_backs_up(tmp_path):
 
     _run(path, SIG)
 
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     assert data["model"] == "opus"
     assert data["attribution"] == {"commit": SIG, "pr": SIG, "extra": 1}
     assert (tmp_path / "settings.json.bak").read_text() == original
@@ -45,7 +45,7 @@ def test_an_empty_text_clears_the_lines(tmp_path):
     path = tmp_path / "settings.json"
     path.write_text(json.dumps({"attribution": {"commit": SIG, "pr": SIG}}))
     out = _run(path, "")
-    assert json.loads(path.read_text())["attribution"] == {"commit": "", "pr": ""}
+    assert json.loads(path.read_text(encoding="utf-8"))["attribution"] == {"commit": "", "pr": ""}
     assert "cleared" in out
 
 
@@ -58,10 +58,11 @@ def test_the_same_value_is_no_change(tmp_path):
     assert not (tmp_path / "settings.json.bak").exists()
 
 
-def test_the_signature_stays_readable_in_the_file(tmp_path):
+def test_the_file_stays_ascii_so_every_reader_decodes_it(tmp_path):
     path = tmp_path / "settings.json"
     _run(path, SIG)
-    assert SIG in path.read_text()  # not \\ud83c escapes the user cannot read
+    path.read_bytes().decode("ascii")  # Windows cp1252 readers elsewhere in gingugu
+    assert json.loads(path.read_bytes())["attribution"]["pr"] == SIG
 
 
 def test_unparseable_or_odd_shapes_are_never_touched(tmp_path):
@@ -91,8 +92,8 @@ def test_harness_flag_writes_it_and_no_flag_leaves_it(tmp_path, sandboxed_user_s
     repo.mkdir()
 
     assert main(["--path", str(repo)]) == 0
-    assert "attribution" not in json.loads(sandboxed_user_settings.read_text())
+    assert "attribution" not in json.loads(sandboxed_user_settings.read_text(encoding="utf-8"))
 
     assert main(["--path", str(repo), "--attribution", SIG]) == 0
-    data = json.loads(sandboxed_user_settings.read_text())
+    data = json.loads(sandboxed_user_settings.read_text(encoding="utf-8"))
     assert data["attribution"] == {"commit": SIG, "pr": SIG}

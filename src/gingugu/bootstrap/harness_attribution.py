@@ -40,7 +40,9 @@ def init_user_attribution(text: str, *, dry_run: bool, path: Path | None = None)
     if raw is not None:
         path.with_name("settings.json.bak").write_text(raw, encoding="utf-8")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    # ASCII escapes, like every other settings writer here: gingugu's own readers use the
+    # platform encoding, and raw UTF-8 would not decode under Windows' cp1252.
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     note = " (backed up existing to settings.json.bak)" if raw is not None else ""
     done = "cleared attribution" if text == "" else f"set attribution to {shown}"
     return [f"  {done} in {path}{note}"]
