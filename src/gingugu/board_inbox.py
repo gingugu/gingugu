@@ -52,8 +52,13 @@ def _inbox_where(
         )
         params.append(reader)
     if since is not None and since_id:
-        # A keyset on (created_at, id): ties at one timestamp page through too.
-        clauses.append("(p.created_at > ? OR (p.created_at = ? AND p.id > ?))")
+        # A keyset on (created_at, insertion order): ties at one timestamp page
+        # through too, in the order they were posted. The caller names a post;
+        # an unknown one resumes from the start of its timestamp (-1).
+        clauses.append(
+            "(p.created_at > ? OR (p.created_at = ? AND p.rowid > "
+            "COALESCE((SELECT b.rowid FROM board_posts b WHERE b.id = ?), -1)))"
+        )
         params += [since, since, since_id]
     elif since is not None:
         clauses.append("p.created_at >= ?")
@@ -81,8 +86,8 @@ def inbox(
     oldest ``limit`` posts created at or after ``since`` (after post ``since_id``
     among those at exactly ``since``) - a keyset cursor to page forward."""
     where, params = _inbox_where(reader, include_read, origin, agent, since, since_id)
-    # The window ties by insertion; the keyset by id, so a page can resume mid-tie.
-    order = "p.created_at DESC, p.rowid DESC" if since is None else "p.created_at, p.id"
+    # Ties by insertion either way; the keyset resumes mid-tie after ``since_id``.
+    order = "p.created_at DESC, p.rowid DESC" if since is None else "p.created_at, p.rowid"
     rows = conn.execute(
         f"{board._SELECT} WHERE {where} ORDER BY {order} LIMIT ?",
         [*params, min(max(1, int(limit)), board.MAX_LIMIT)],

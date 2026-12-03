@@ -1879,7 +1879,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   delivered `created_at` plus every id delivered within a lookback of
   `ROUTE_GRACE_SECONDS` + 300s before it) stops a re-armed watcher re-delivering;
   delivered is not read, and `--all` ignores it. The watch pages the inbox forward
-  with `since` = the cursor minus the lookback, then a `(created_at, id)` keyset
+  with `since` = the cursor minus the lookback, then a `(created_at, insertion order)` keyset
   (`since_id`) page to page, so ties wider than a page pass too (2026-12-03): the watcher marks
   nothing read, so its inbox only grows, and a fixed window either wedges it
   behind delivered posts (oldest N) or skips what fell off (newest N). The

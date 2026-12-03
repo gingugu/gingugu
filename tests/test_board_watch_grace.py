@@ -154,8 +154,7 @@ def test_since_id_pages_through_tied_timestamps(conn, alpha):  # noqa: F811
     _tie(conn, 5, alpha)
     first = board.inbox(conn, "beepboop", since="", limit=2)
     rest = board.inbox(conn, "beepboop", since=T, since_id=first[-1]["id"], limit=10)
-    ids = [p["id"] for p in first + rest]
-    assert len(ids) == 5 and len(set(ids)) == 5
+    assert [p["body"] for p in first + rest] == [f"tied {i}" for i in range(5)]
     assert board.count(conn, "beepboop", since=T, since_id=first[-1]["id"]) == 3
 
 
@@ -167,7 +166,7 @@ def test_drain_gets_through_more_ties_than_a_page(conn, alpha):  # noqa: F811
 
     out = io.StringIO()
     assert drain(fetch, Emitter(out, io.StringIO()), 3) == 7
-    assert sorted(_bodies(out)) == sorted(bodies)
+    assert _bodies(out) == bodies  # ties keep insertion order, as the window does
 
 
 def test_next_page_is_a_keyset_and_stops_when_it_cannot_move():

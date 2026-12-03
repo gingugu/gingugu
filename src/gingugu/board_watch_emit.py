@@ -175,7 +175,7 @@ Key = tuple[str, str | None]  # (since, since_id): where an inbox page starts
 
 
 def next_page(posts: list[dict], key: Key, limit: int) -> Key | None:
-    """Where the next inbox page starts - after the last post, by ``(created_at, id)`` -
+    """Where the next inbox page starts - after the last post (``created_at`` + its id) -
     or None when ``posts`` was the last page.
 
     A brain that ignores the keyset serves the same page again; a key that cannot
