@@ -80,17 +80,17 @@ def build(transport: str = "stdio") -> tuple[MCPServer, ServerContext]:
         if not grant.is_full:
             logger.info("stdio fenced by MEMORY_GRANT: %s", dict(grant.namespaces))
 
-    from . import __version__
+    from . import __version__, inbound, stale
     from .board_events import BoardBus
-    from .inbound import middleware
 
-    # ``inbound.middleware`` gives the fence and the access log the request
-    # and session each tool call arrived on. ``subscriptions/listen`` streams
-    # are served from ``bus``: the board emits a resource-updated event into it
-    # for every inbox a write changes.
+    # ``inbound`` gives the fence and the access log the request and session each
+    # tool call arrived on; ``stale`` tells the caller when a newer gingugu is
+    # installed than this process runs. ``subscriptions/listen`` streams are served
+    # from ``bus``: the board emits a resource-updated event for each inbox it changes.
     bus = BoardBus()
     ctx.bus = bus
-    mcp = MCPServer("gingugu", version=__version__, subscriptions=bus, middleware=[middleware])
+    chain = [inbound.middleware, stale.middleware]
+    mcp = MCPServer("gingugu", version=__version__, subscriptions=bus, middleware=chain)
     register_all(mcp, ctx)
     return mcp, ctx
 
