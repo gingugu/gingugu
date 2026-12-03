@@ -129,7 +129,7 @@ def register(mcp, ctx: ServerContext) -> None:
 
         ``reveal=True`` returns secret values inline. Every use puts the secret in
         the transcript and any tool logs, so prefer ``into``. Cannot be combined
-        with ``into``.
+        with ``into``. Not available under ``gingugu serve``.
 
         ``fields`` is an optional comma-separated list of field names to retrieve —
         omit to return all fields."""
@@ -137,6 +137,14 @@ def register(mcp, ctx: ServerContext) -> None:
             field_list = [f.strip() for f in fields.split(",") if f.strip()] if fields else None
             if into is not None:
                 return _write_into(service_name, field_list, into, reveal)
+            if reveal and ctx.transport != "stdio":
+                # An inline secret over HTTP leaves the serve host unlogged, and
+                # no token, the owner's included, makes that safe. The proxy
+                # already refuses it; this closes the direct-client path.
+                return _err(
+                    "reveal is not available under `gingugu serve`; "
+                    "read secrets through a stdio server on the machine that holds them"
+                )
             bundle = vault.get(service_name, field_list, reveal=reveal)
             if bundle is None:
                 return _err(f"service {service_name!r} not found")

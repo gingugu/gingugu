@@ -132,6 +132,36 @@ async def test_tool_into_refused_over_http(make_server, tmp_path, monkeypatch) -
 
 
 @pytest.mark.asyncio
+async def test_tool_reveal_refused_over_http_even_for_the_owner(make_server, monkeypatch) -> None:
+    from gingugu.grants import FULL
+
+    # The owner holds every grant, so only the transport can refuse this: an
+    # inline secret over HTTP leaves the serve host with no record of the read.
+    monkeypatch.setattr("gingugu.handlers.fence.request_grant", lambda *_: FULL)
+    server = make_server(transport="http")
+    await _store(server)
+    res = _payload(
+        await server.call_tool("credential_get", {"service_name": "jira", "reveal": True})
+    )
+    assert res["ok"] is False
+    assert "serve" in res["error"]
+    assert "sk-secret-123" not in json.dumps(res)
+
+
+@pytest.mark.asyncio
+async def test_tool_redacted_get_still_works_over_http(make_server, monkeypatch) -> None:
+    from gingugu.grants import FULL
+
+    monkeypatch.setattr("gingugu.handlers.fence.request_grant", lambda *_: FULL)
+    server = make_server(transport="http")
+    await _store(server)
+    res = _payload(await server.call_tool("credential_get", {"service_name": "jira"}))
+    assert res["ok"] is True
+    assert res["service"]["fields"]["api_token"] == {"is_secret": True, "redacted": True}
+    assert res["service"]["fields"]["base_url"]["value"] == "https://x.atlassian.net"
+
+
+@pytest.mark.asyncio
 async def test_tool_into_error_never_echoes_the_secret(make_server, tmp_path) -> None:
     server = make_server()
     await _store(server)
