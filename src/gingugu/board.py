@@ -253,21 +253,32 @@ def inbox(
     origin: str | None = None,
     agent: str | None = None,
 ) -> list[dict]:
-    """What is waiting for ``reader`` (machine ``origin`` and agent session ``agent``,
-    if known), oldest first."""
+    """What is waiting for ``reader`` (machine ``origin``, agent session ``agent``, if
+    known): the newest ``limit`` posts, oldest first. ``count`` is the unlimited match count."""
     where, params = _inbox_where(reader, include_read, origin, agent)
     rows = conn.execute(
-        f"{_SELECT} WHERE {where} ORDER BY p.created_at, p.rowid LIMIT ?",
+        f"{_SELECT} WHERE {where} ORDER BY p.created_at DESC, p.rowid DESC LIMIT ?",
         [*params, min(max(1, int(limit)), MAX_LIMIT)],
     ).fetchall()
-    return [_row(r) for r in rows]
+    return [_row(r) for r in reversed(rows)]  # LIMIT kept the newest; read oldest first
+
+
+def count(
+    conn: sqlite3.Connection,
+    reader: str,
+    *,
+    include_read: bool = False,
+    origin: str | None = None,
+    agent: str | None = None,
+) -> int:
+    where, params = _inbox_where(reader, include_read, origin, agent)
+    return conn.execute(f"SELECT count(*) FROM board_posts p WHERE {where}", params).fetchone()[0]
 
 
 def unread_count(
     conn: sqlite3.Connection, reader: str, origin: str | None = None, agent: str | None = None
 ) -> int:
-    where, params = _inbox_where(reader, False, origin, agent)
-    return conn.execute(f"SELECT count(*) FROM board_posts p WHERE {where}", params).fetchone()[0]
+    return count(conn, reader, origin=origin, agent=agent)
 
 
 def thread(conn: sqlite3.Connection, post_id: str, reader: str) -> dict:
