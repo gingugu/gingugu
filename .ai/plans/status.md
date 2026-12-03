@@ -1,8 +1,20 @@
 # Project Status
 
-_Last updated: 2026-12-02 (0.58.0: #219 proxies hand their session token back on close)_
+_Last updated: 2026-12-03 (secrets guard: jq paths ending in `key` pass)_
 
 ## In Flight
+
+**Secrets guard: jq paths ending in `key`/`pem` pass (2026-12-03, fix/key-gate; unreleased).**
+Board task 50b50f11: `\w\.key\b` blocked every nested jq path (`.fields.parent.key`). The harness
+`pre_tool_use.py` template now splits the key-file rule: `_KEY_FILE` (strict, file tools) and
+`_KEY_FILE_IN_COMMAND` (Bash: a name starting with `.` is a jq path; dots inside a name still block,
+`example.com.key` - the security review caught a first draft that let those through).
+`echo`/`printf` join the lone-safe commands (no `;&|$()<>` or backtick). Old template archived as
+`_shipped/.../cc42ea96c75e.tmpl`, hash re-pinned. Tests: `tests/test_harness_hooks_keys.py` (the
+board's 9 cases plus pipes, redirects, `$()`, file operands, multi-dot names). Known trade-off: a
+hidden key file (`cat .server.key`, `cat d/.a.key`) passes Bash (indistinguishable from
+`jq .fields.key`); Read still blocks it. Pre-existing, not changed here: globs (`cat *.key`), quoted
+names (`cat "server".key`), and lone `find -exec cat` / `git show HEAD:.env` pass.
 
 **Proxies release their session token on close (2026-12-02, #219; RELEASED in 0.58.0).**
 Vesper's "crew server down" was HTTP 429 on `/token/derive`: about 9 live proxies against

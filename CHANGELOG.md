@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The harness secrets guard no longer blocks jq paths that end in `key`.**
+  `jq -r .fields.parent.key` (Jira issue keys, `secretKeyRef.key`) and
+  `.cert.pem` read as key files, so ordinary read-only commands were refused.
+  In a shell command, a name that starts with a dot is now a jq path, not a file;
+  a lone `echo` or `printf` (no `$()`, pipe or redirect) prints text and passes
+  too. `cat server.key`, `cat example.com.key`, `jq . server.key` and
+  `echo $(cat server.key)` still block, and Read/Edit/Write/Grep keep the strict
+  rule. Trade-off: a hidden key file (a name starting with a dot, as in
+  `cat .server.key` or `cat certs/.a.key`) now passes the Bash check, since it
+  reads the same as `jq .fields.key`. Run
+  `gingugu harness` to pick it up.
+
 ---
 
 ## [0.58.0] - 2026-12-02
