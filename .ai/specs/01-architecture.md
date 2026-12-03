@@ -494,7 +494,7 @@ client ⇄ stdio ⇄ proxy ──POST /token/derive (owner or crew scoped token,
   `tools/list` for the local ones; `read_client` hands every `credential_*`
   `tools/call` to `VaultLink.submit` and never forwards it, so the vault answers
   while the brain is down. `LocalVault.screen` refuses `credential_get` with
-  `reveal` (and non-object `arguments`) before the vault sees the call (security
+  `reveal` (and non-object `arguments`) before the vault sees the call (the handler refuses `reveal` under any non-stdio transport as well; security
   review, 2026-10-04): everything else in the session is relayed, so a steered
   model could otherwise put an inline secret into a brain-bound call; `into`
   cannot. The vault runs as an MCP server over in-memory streams
