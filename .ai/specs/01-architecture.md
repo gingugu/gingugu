@@ -322,8 +322,9 @@ where "these belong together" would not be.
 
 `query_log.session_id` carries the same id, so a question joins to the memories
 it returned in that session. Rows written by the involuntary-recall hook carry
-Claude Code's session id instead - a different namespace of ids, so hook rows
-do not join to `access_log`.
+the hashed agent session (`agent_session.key` of Claude Code's session id; the raw
+id is not stored) instead - a different namespace of ids, so hook rows do not join
+to `access_log`; `query_acts` looks under both.
 
 **What came of a question is tied to it at write time (migration 022).** Measured
 2026-11-02, "the memory the session then acted on" could not be recovered from the
@@ -332,7 +333,7 @@ one's, and `result_ids` held only the ranked hits. Now `query_log.extra_ids` kee
 what a recall returned beside them (related extras, capability pointers), and a
 fetch by id, an excerpt, an update, a relation (both ends) or a forget writes a
 `query_acts` row naming the newest of the same session's last 200 queries that
-returned the memory, and its rank there (NULL for an extra). That is the label the
+returned the memory (under the MCP session or the agent session, newest across both), and its rank there (NULL for an extra). That is the label the
 paraphrase question set needs, deterministic and with no model judging. The prompt
 hook strips Claude Code's `<task-notification>` blocks before it searches or logs
 (client and brain): they were 1,218 of 2,481 hook queries.

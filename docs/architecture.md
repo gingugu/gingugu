@@ -395,7 +395,7 @@ pruned.
 ```sql
 CREATE TABLE query_log (
     id          TEXT PRIMARY KEY,
-    session_id  TEXT,           -- MCP session id (Claude Code's for hook rows); NULL if unknown
+    session_id  TEXT,           -- MCP session id (hashed agent session for hook rows); NULL if unknown
     tool        TEXT NOT NULL,  -- recall | search | context | hook | tripwire
     query       TEXT NOT NULL,  -- stripped, capped at MAX_QUERY_CHARS (2000)
     namespaces  TEXT NOT NULL,  -- comma-separated scope searched, or '*' for every namespace
@@ -416,8 +416,8 @@ table because it is written once, read whole, and its order is the point.
 
 Written by `memory_recall` (always), `memory_search` (only with a `query`),
 `memory_context` (only with a `task_hint`) and the involuntary-recall hook
-(`tool='hook'`, which carries Claude Code's session id, so hook rows do not join
-to `access_log`) and the tripwire hook (`tool='tripwire'`: the matched text and the
+(`tool='hook'`, which carries the hashed agent session, so hook rows do not join
+to `access_log`; `query_acts` looks under both) and the tripwire hook (`tool='tripwire'`: the matched text and the
 tripped memory ids; misses are not logged). `namespaces` is `*` for an unscoped read and for a scoped read
 that widened. Blank queries are not logged. Logging is best-effort: it never
 commits on its own and swallows `sqlite3.Error`, so retrieval never fails over
@@ -2696,7 +2696,7 @@ src/gingugu/
 ├── storage.py              # CRUD for the memories row and its transaction boundary
 ├── storage_derived.py      # The four satellite tables a memory drags along, plus the query log and query acts
 ├── query_log.py            # record(): one row per query; best-effort, never pruned
-├── query_acts.py           # record(): an act on a memory, tied to the session's query that surfaced it
+├── query_acts.py           # record(): an act on a memory, tied to the query (MCP or agent session) that surfaced it
 ├── tags.py                 # tags / memory_tags
 ├── access.py               # access_log; record (a real hit) vs touch (reactivation)
 ├── transactions.py         # atomic(): one BEGIN IMMEDIATE across components
