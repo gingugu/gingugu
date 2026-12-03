@@ -28,7 +28,7 @@ import sqlite3
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from . import access, claim_sync, embedding_sync, grants, query_acts, query_log
+from . import access, agent_session, claim_sync, embedding_sync, grants, query_acts, query_log
 from . import tags as tags_mod
 from .embeddings import EmbeddingProvider
 from .models import Memory
@@ -115,7 +115,11 @@ class DerivedTables:
         """Record that this session acted on these memories, tied to the query that
         surfaced each. Never raises on the database; see ``query_acts.record``."""
         if query_acts.record(
-            self._conn, act=act, memory_ids=memory_ids, session_id=current_session_id()
+            self._conn,
+            act=act,
+            memory_ids=memory_ids,
+            session_id=current_session_id(),
+            agent_session=agent_session.current(),
         ):
             self._commit()
 

@@ -44,7 +44,11 @@ def test_log_prompt_writes_a_hook_row(brain):
     assert row["query"] == "wal checkpoint starves"
     assert json.loads(row["result_ids"]) == ["m2", "m1"]
     assert row["namespaces"] == "crow"
-    assert row["session_id"] == "cc-session"
+    # Stored as the agent-session key, the same form a tool call carries, so
+    # an act can find this prompt; never the raw id, a live transcript handle.
+    from gingugu import agent_session
+
+    assert row["session_id"] == agent_session.key("cc-session")
 
 
 def test_log_prompt_on_a_missing_db_does_not_create_one(tmp_path):

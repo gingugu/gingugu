@@ -186,11 +186,13 @@ def log_prompt(
     file or a store not yet migrated to ``query_log`` is skipped, never created.
     Every failure is swallowed, not just database ones: this runs before the
     injection, and a logging bug must not cost the turn its recall.
-    ``session_id`` is Claude Code's, not an MCP session id, so these rows do not
-    join to ``access_log`` - ``tool='hook'`` keeps them apart.
+    ``session_id`` is Claude Code's raw id; the row stores its
+    ``agent_session.key``, never the raw id, so ``query_acts`` can tie a later
+    tool call's act to this prompt. ``tool='hook'`` keeps the rows apart.
     """
     import sqlite3
 
+    from . import agent_session
     from .query_log import record
     from .recall_sweep import sqlite_uri
 
@@ -205,7 +207,7 @@ def log_prompt(
             query=query,
             result_ids=result_ids,
             namespaces=namespaces,
-            session_id=session_id,
+            session_id=agent_session.key(session_id),
         ):
             conn.commit()
     except Exception:  # noqa: BLE001
