@@ -22,6 +22,7 @@ from .. import grants
 from ..xray import (
     brief,
     callers_tool,
+    dep_tool,
     docs_tool,
     env_tool,
     extract,
@@ -50,6 +51,7 @@ _ACTIONS = (
     *docs_tool.ACTIONS,
     *env_tool.ACTIONS,
     *table_tool.ACTIONS,
+    *dep_tool.ACTIONS,
     *route_tool.ACTIONS,
     *surface_tool.ACTIONS,
     *links_tool.ACTIONS,
@@ -140,6 +142,9 @@ def register(mcp, ctx: ServerContext) -> None:
         (files: the DB tables each file uses and where each is defined or dropped, and the
         ones it defines or drops with who else uses them; no files: every table, the ones
         used but defined nowhere here or dropped but still used first; computed locally),
+        "deps" (files: the third-party packages each file imports and where each is declared;
+        no files: every package, the ones imported but declared nowhere, dev dependencies
+        that source imports, and declared-but-never-imported first; computed locally),
         "routes" (files: the HTTP routes each file serves with who in this repo calls each,
         and the calls it makes with what serves each; no files: every route by its callers,
         calls served nowhere here first; computed locally),
@@ -186,6 +191,10 @@ def register(mcp, ctx: ServerContext) -> None:
                 if ctx.transport != "stdio":
                     return _err(_NO_DISK)
                 return table_tool.answer(path, files, limit)
+            if action in dep_tool.ACTIONS:
+                if ctx.transport != "stdio":
+                    return _err(_NO_DISK)
+                return dep_tool.answer(path, files, limit)
             if action in route_tool.ACTIONS:
                 if ctx.transport != "stdio":
                     return _err(_NO_DISK)

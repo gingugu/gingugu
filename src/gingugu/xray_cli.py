@@ -1,7 +1,7 @@
-"""``gingugu xray``: brief, history, blind spots, docs, env, tables, routes, surface,
+"""``gingugu xray``: brief, history, blind spots, docs, env, tables, deps, routes, surface,
 links, variants, score.
 
-``brief``, ``history``, ``blindspots``, ``docs``, ``env``, ``tables``, ``routes``,
+``brief``, ``history``, ``blindspots``, ``docs``, ``env``, ``tables``, ``deps``, ``routes``,
 ``surface``, ``links`` and ``variants`` are the
 same answers as the
 ``code_xray`` actions of those names, computed on this machine from the cached
@@ -17,6 +17,7 @@ import sys
 
 from .xray import (
     brief,
+    dep_tool,
     docs_tool,
     env_tool,
     history_tool,
@@ -50,6 +51,12 @@ def _parser() -> argparse.ArgumentParser:
     e.add_argument("--files", help="comma-separated files (default: every name, one-sided first)")
     t = sub.add_parser("tables", help="DB tables a file uses, defines or drops, and the other side")
     t.add_argument("--files", help="comma-separated files (default: every table, one-sided first)")
+    d = sub.add_parser(
+        "deps", help="third-party packages a file imports, and where each is declared"
+    )
+    d.add_argument(
+        "--files", help="comma-separated files (default: every package, one-sided first)"
+    )
     r = sub.add_parser("routes", help="HTTP routes a file serves or calls, and the other side")
     r.add_argument("--files", help="comma-separated files (default: every route, by its callers)")
     u = sub.add_parser("surface", help="entry points and the dangerous calls they reach")
@@ -61,7 +68,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     v = sub.add_parser("variants", help="how far sibling flavours of this repo have drifted")
     v.add_argument("--files", help="comma-separated files to restrict the comparison to")
-    for p in (c, e, t, r, u, k, v):
+    for p in (c, e, t, d, r, u, k, v):
         p.add_argument("--path", help="any directory in the checkout (default: cwd)")
         p.add_argument("--limit", type=int, default=20, help="rows (default 20)")
         p.add_argument("--json", action="store_true", help="the full answer as JSON")
@@ -87,6 +94,7 @@ def _docs(args: argparse.Namespace) -> int:
             "docs": docs_tool,
             "env": env_tool,
             "tables": table_tool,
+            "deps": dep_tool,
             "routes": route_tool,
             "surface": surface_tool,
             "variants": variants_tool,
@@ -125,7 +133,7 @@ def main(argv: list[str]) -> int:
         return _score(args.json)
     if args.cmd in history_tool.ACTIONS:
         return _history(args)
-    if args.cmd in ("docs", "env", "tables", "routes", "surface", "links", "variants"):
+    if args.cmd in ("docs", "env", "tables", "deps", "routes", "surface", "links", "variants"):
         return _docs(args)
     if args.cmd != "brief":
         parser.print_usage(sys.stderr)
