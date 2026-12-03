@@ -4,6 +4,14 @@ _Last updated: 2026-12-03 (secrets guard: jq paths ending in `key` pass)_
 
 ## In Flight
 
+**`gingugu harness --attribution TEXT` (2026-12-03, feature/harness-attribution; unreleased).** Board
+request d3a03284. `bootstrap/harness_attribution.py` sets `attribution.commit` + `.pr` in the
+user-level settings only when the flag is given (`""` clears), merging that one key with a `.bak`;
+unparseable files and a non-object `attribution` are left alone. Written UTF-8 with
+`ensure_ascii=False`, so a persona signature stays readable. Why: a signature kept in memory loses to
+the harness reminder (crow ea6c774d minion slip; 2026-11-19 footer slip). Not derived from
+`MEMORY_PERSONA`: explicit text only. Tests: `tests/test_harness_attribution.py`.
+
 **X-ray follow-ups from Vesper's 0.57.0 rerun (2026-12-03, fix/xray-vesper-0.57; unreleased).**
 (1) `history_tool._closest`: an empty coupling names the highest-degree kept pair, its shared count
 and degree vs 30% (or "no longer tracked" when it passed every rule but `coupling` dropped it).
