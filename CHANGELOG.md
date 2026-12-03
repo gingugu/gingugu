@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The board inbox keeps the newest posts when it hits its limit.** It used to
+  apply `limit` to an oldest-first list, so once more posts matched than the
+  limit, the newest ones (usually the one you were looking for) were left out.
+  It now returns the newest `limit` posts, still oldest first, and the `board`
+  tool's `inbox` adds `total` (how many matched) and `truncated` (true when
+  the limit cut some). The prompt hook gets the same window, so a backlog past
+  200 posts no longer hides new mail.
+- **`gingugu board watch` drains a backlog in order.** It never marks posts
+  read, so its inbox only grows; past 200 posts it used to stop announcing new
+  ones. It now pages forward from its delivery cursor with the inbox's new
+  `since` argument (the oldest `limit` posts at or after a timestamp), so every
+  post is announced once, oldest first, however deep the backlog.
+
 ---
 
 ## [0.59.0] - 2026-12-03
