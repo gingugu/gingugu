@@ -15,7 +15,7 @@ from pathlib import Path
 
 from .. import hook_common, local, rank, scan
 from . import index, join, render, ripple
-from .model import Link
+from .model import LINK_KINDS, Link
 
 ACTIONS = ("links",)
 MAX_LIMIT = 100
@@ -101,8 +101,15 @@ def _leave_summaries(eco: index.Ecosystem, res: join.Result, state: Path) -> Non
         pass
 
 
+# Strongest first: a pin names an exact version shipped by the other repo, so it
+# leads; then the model's own order. Alphabetical put `pin` after docs and mentions.
+KIND_ORDER = ("pin", *(k for k in LINK_KINDS if k != "pin"))
+_KIND_RANK = {k: i for i, k in enumerate(KIND_ORDER)}
+
+
 def _rank(lk: Link) -> tuple:
-    return (not lk.certain, lk.kind, lk.src, lk.src_path, lk.src_line)
+    kind = _KIND_RANK.get(lk.kind, len(KIND_ORDER))
+    return (not lk.certain, kind, lk.src, lk.src_path, lk.src_line)
 
 
 def build(

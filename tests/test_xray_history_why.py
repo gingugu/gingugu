@@ -61,3 +61,29 @@ def test_no_explanation_when_something_couples_or_nothing_was_read():
     h = summarize(commits(*[("a", "b")] * 5))
     assert history_tool.why(h, [{"a": "a", "b": "b"}]) is None
     assert history_tool.why(history.EMPTY, []) is None
+
+
+def _vesper():
+    """Vesper's vend-repo.yml <> README.md: 6 shared, 40 and 13 commits, 23% degree."""
+    wf, doc = ".github/workflows/vend-repo.yml", "README.md"
+    rows = [(wf, doc)] * 6 + [(wf,)] * 34 + [(doc,)] * 7 + [("x", "y")] * 3
+    return summarize(commits(*rows))
+
+
+def test_the_closest_pair_is_named_with_its_numbers_and_the_one_miss():
+    why = history_tool.why(_vesper(), [])
+    assert why.startswith("1 pair shared 5+ commits; the closest, ")
+    assert ".github/workflows/vend-repo.yml <> README.md, shared 6 (23% degree, needs 30%)" in why
+    assert "commits each" not in why  # both cleared 5+ revisions: not a reason here
+
+
+def test_the_closest_pair_is_the_one_with_the_highest_degree():
+    # a <> b: 5 shared, 45 and 5 commits, 20%. c <> d: 7 shared, 30 and 30, 23%.
+    rows = [("a", "b")] * 5 + [("a",)] * 40 + [("c", "d")] * 7 + [("c",), ("d",)] * 23
+    why = history_tool.why(summarize(commits(*rows)), [])
+    assert why.startswith("2 pairs shared 5+ commits; the closest, c <> d, shared 7 (23% degree")
+
+
+def test_a_pair_past_every_threshold_but_untracked_says_so():
+    h = summarize(commits(*[("gone.py", "b")] * 6))  # 100% degree, dropped as untracked
+    assert "no longer tracked" in history_tool.why(h, [])

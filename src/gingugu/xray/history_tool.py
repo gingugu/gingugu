@@ -37,16 +37,38 @@ def why(h: history.History, pairs: list) -> str | None:
             f"({history.MIN_SHARED} needed)"
         )
     else:
-        text = (
-            f"pairs shared {history.MIN_SHARED}+ commits but fell short of "
-            f"{hotspots.MIN_REVS}+ commits each or a {_pct(hotspots.MIN_DEGREE)} degree"
-        )
+        text = _closest(h)
     if h.bulk:
         text += (
             f"; {h.bulk} of {h.commits} commits touched over {history.MAX_CHANGESET} "
             "files and count toward churn only"
         )
     return text
+
+
+def _closest(h: history.History) -> str:
+    """The kept pair nearest to coupling, and what it missed.
+
+    Every kept pair shared ``MIN_SHARED`` (5) non-bulk commits, so each file has
+    at least 5 revisions: ``MIN_REVS`` (5) cannot be the miss, only the degree.
+    A pair past the degree too was dropped for naming a file git no longer lists.
+    """
+
+    def degree(pair: tuple[str, str]) -> float:
+        a, b = pair
+        return h.pairs[pair] / ((h.churn.get(a, 0) + h.churn.get(b, 0)) / 2 or 1)
+
+    best = max(h.pairs, key=lambda p: (degree(p), h.pairs[p], p))
+    a, b = best
+    pct = _pct(degree(best))
+    if degree(best) >= hotspots.MIN_DEGREE:
+        miss = f"{pct} degree; a file in it is no longer tracked"
+    else:
+        miss = f"{pct} degree, needs {_pct(hotspots.MIN_DEGREE)}"
+    return (
+        f"{_n(len(h.pairs), 'pair')} shared {history.MIN_SHARED}+ commits; the closest, "
+        f"{_show(a)} <> {_show(b)}, shared {h.pairs[best]} ({miss})"
+    )
 
 
 def _pct(degree: float) -> str:

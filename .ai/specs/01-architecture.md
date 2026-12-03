@@ -1057,7 +1057,9 @@ A subagent gets its own fenced brain and arrives already knowing the task.
 - **Codebase X-ray: env vars as edges (X7a, released in 0.49.0).** Nothing imports an
   environment variable, so a reader and the config that sets it never meet in the graph.
   `xray/env_scan.scan_text(rel, text)` is pure: literal upper-snake names
-  (`[A-Z][A-Z0-9_]{1,63}`) in known read forms (Python, TS/JS, Go, shell `${X:-}`) and set
+  (`[A-Z][A-Z0-9_]{1,63}`) in known read forms (Python, TS/JS, Go, shell `${X:-}`; the
+  Python/TS/JS/Go call forms scan the whole text, so a call wrapped across lines counts, at
+  the name's line; env cache version 2) and set
   forms (Python `os.environ[..] =`/`setdefault`/`monkeypatch.setenv`, shell `export`,
   Dockerfile `ENV`/`ARG`, YAML `env`/`environment` blocks, Terraform blocks under any env-named key
   (`environment_variables`, an env `locals` map, through `merge(`) via `env_hcl`, example templates). Real dotenv
