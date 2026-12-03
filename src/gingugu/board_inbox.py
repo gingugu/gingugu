@@ -22,6 +22,7 @@ def _inbox_where(
     origin: str | None = None,
     agent: str | None = None,
     since: str | None = None,
+    since_id: str | None = None,
 ) -> tuple[str, list[object]]:
     # My own persona's post is mail only from a twin (another machine) or a sibling
     # (another session on this one) - each only when both sides are known.
@@ -50,7 +51,11 @@ def _inbox_where(
             "(SELECT 1 FROM board_reads r WHERE r.post_id = p.id AND r.reader = ?))"
         )
         params.append(reader)
-    if since is not None:
+    if since is not None and since_id:
+        # A keyset on (created_at, id): ties at one timestamp page through too.
+        clauses.append("(p.created_at > ? OR (p.created_at = ? AND p.id > ?))")
+        params += [since, since, since_id]
+    elif since is not None:
         clauses.append("p.created_at >= ?")
         params.append(since)
     scope, scope_params = grants.scope_clause("p.namespace_id")
@@ -69,14 +74,17 @@ def inbox(
     origin: str | None = None,
     agent: str | None = None,
     since: str | None = None,
+    since_id: str | None = None,
 ) -> list[dict]:
     """What is waiting for ``reader`` (machine ``origin``, agent session ``agent``, if
     known), oldest first. Without ``since``: the newest ``limit`` posts. With it: the
-    oldest ``limit`` posts created at or after ``since`` - a cursor to page forward."""
-    where, params = _inbox_where(reader, include_read, origin, agent, since)
-    order = "DESC" if since is None else "ASC"
+    oldest ``limit`` posts created at or after ``since`` (after post ``since_id``
+    among those at exactly ``since``) - a keyset cursor to page forward."""
+    where, params = _inbox_where(reader, include_read, origin, agent, since, since_id)
+    # The window ties by insertion; the keyset by id, so a page can resume mid-tie.
+    order = "p.created_at DESC, p.rowid DESC" if since is None else "p.created_at, p.id"
     rows = conn.execute(
-        f"{board._SELECT} WHERE {where} " f"ORDER BY p.created_at {order}, p.rowid {order} LIMIT ?",
+        f"{board._SELECT} WHERE {where} ORDER BY {order} LIMIT ?",
         [*params, min(max(1, int(limit)), board.MAX_LIMIT)],
     ).fetchall()
     rows = rows if since is not None else reversed(rows)  # the window, in reading order
@@ -91,9 +99,10 @@ def count(
     origin: str | None = None,
     agent: str | None = None,
     since: str | None = None,
+    since_id: str | None = None,
 ) -> int:
     """How many posts ``inbox`` would return with no limit."""
-    where, params = _inbox_where(reader, include_read, origin, agent, since)
+    where, params = _inbox_where(reader, include_read, origin, agent, since, since_id)
     return conn.execute(f"SELECT count(*) FROM board_posts p WHERE {where}", params).fetchone()[0]
 
 

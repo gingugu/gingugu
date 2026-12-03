@@ -23,7 +23,9 @@ created_at) for a lookback of `ROUTE_GRACE_SECONDS` + 300s and fetches from `at`
 stall). Old cursor files load; new ones keep `ids` for older readers. Tests:
 `tests/test_board_inbox_window.py`, `tests/test_board_watch_backlog.py`,
 `tests/test_board_watch_grace.py` (the routed case uses a fake clock; it fails with the
-lookback zeroed).
+lookback zeroed). Paging is a keyset on `(created_at, id)` (`since_id`): paging on `created_at`
+alone stalled when more posts shared a timestamp than a page holds - caught by Windows CI on
+#223, whose coarse clock ties posts; the tie tests force one timestamp on every platform.
 
 **`gingugu harness --attribution TEXT` (2026-12-03, #222; RELEASED in 0.59.0).** Board
 request d3a03284. `bootstrap/harness_attribution.py` sets `attribution.commit` + `.pr` in the

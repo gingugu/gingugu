@@ -90,16 +90,9 @@ def test_an_old_format_cursor_file_still_loads(tmp_path):
 # --- paging -------------------------------------------------------------------
 
 
-def test_next_page_stops_on_a_short_page_and_on_a_page_that_cannot_move():
-    page = [_post("a", _at(0)), _post("b", _at(1))]
-    assert next_page(page, "", 3) is None
-    assert next_page(page, "", 2) == _at(1)
-    assert next_page(page, _at(1), 2) is None  # a full page of one timestamp
-
-
 def test_drain_walks_a_lookback_wider_than_a_page(conn, alpha):  # noqa: F811
-    def fetch(since):
-        return board.inbox(conn, "beepboop", since=since, limit=3)
+    def fetch(since, since_id):
+        return board.inbox(conn, "beepboop", since=since, since_id=since_id, limit=3)
 
     for i in range(7):
         board.post(conn, namespace_id=alpha, author="tyrone", body=f"old {i}")
@@ -131,8 +124,10 @@ def test_a_routed_reply_is_announced_when_its_grace_runs_out(
 
     monkeypatch.setattr(board_inbox, "datetime", Clock)
 
-    def fetch(since):
-        return board.inbox(conn, "beepboop", agent="watcher", since=since, limit=50)
+    def fetch(since, since_id):
+        return board.inbox(
+            conn, "beepboop", agent="watcher", since=since, since_id=since_id, limit=50
+        )
 
     out = io.StringIO()
     emitter = Emitter(out, io.StringIO())
@@ -141,3 +136,43 @@ def test_a_routed_reply_is_announced_when_its_grace_runs_out(
     assert drain(fetch, emitter, 50) == 1
     assert drain(fetch, emitter, 50) == 0  # and only once
     assert _bodies(out) == ["for everyone", "for another session"]
+
+
+# --- ties: more posts at one timestamp than a page holds ----------------------
+
+
+def _tie(db, n: int, ns_id: str) -> list[str]:
+    bodies = [
+        board.post(db, namespace_id=ns_id, author="tyrone", body=f"tied {i}")["body"]
+        for i in range(n)
+    ]
+    db.execute("UPDATE board_posts SET created_at = ?", (T,))  # Windows' coarse clock
+    return bodies
+
+
+def test_since_id_pages_through_tied_timestamps(conn, alpha):  # noqa: F811
+    _tie(conn, 5, alpha)
+    first = board.inbox(conn, "beepboop", since="", limit=2)
+    rest = board.inbox(conn, "beepboop", since=T, since_id=first[-1]["id"], limit=10)
+    ids = [p["id"] for p in first + rest]
+    assert len(ids) == 5 and len(set(ids)) == 5
+    assert board.count(conn, "beepboop", since=T, since_id=first[-1]["id"]) == 3
+
+
+def test_drain_gets_through_more_ties_than_a_page(conn, alpha):  # noqa: F811
+    bodies = _tie(conn, 7, alpha)
+
+    def fetch(since, since_id):
+        return board.inbox(conn, "beepboop", since=since, since_id=since_id, limit=3)
+
+    out = io.StringIO()
+    assert drain(fetch, Emitter(out, io.StringIO()), 3) == 7
+    assert sorted(_bodies(out)) == sorted(bodies)
+
+
+def test_next_page_is_a_keyset_and_stops_when_it_cannot_move():
+    page = [_post("a", _at(0)), _post("b", _at(0))]
+    assert next_page(page, ("", None), 3) is None
+    assert next_page(page, ("", None), 2) == (_at(0), "b")
+    # A brain that ignores the cursor serves the same page again: stop, never spin.
+    assert next_page(page, (_at(0), "b"), 2) is None

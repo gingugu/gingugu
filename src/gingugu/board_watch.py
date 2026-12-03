@@ -77,8 +77,8 @@ def watch_local(
             with grants.bind(grant, conn):
                 # Forward from the cursor's lookback, a page at a time, oldest first.
                 new = drain(
-                    lambda since: board.inbox(
-                        conn, me, limit=board.MAX_LIMIT, agent=agent, since=since
+                    lambda since, since_id: board.inbox(
+                        conn, me, limit=board.MAX_LIMIT, agent=agent, since=since, since_id=since_id
                     ),
                     emitter,
                     board.MAX_LIMIT,

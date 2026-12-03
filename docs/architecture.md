@@ -1737,6 +1737,8 @@ task stays unread until it is claimed or done), and never ranked.
 - `limit` — max posts (`inbox`, default 20); the newest are kept
 - `since` — a post's `created_at` (`inbox`): page forward instead, the oldest
   `limit` posts at or after it
+- `since_id` — with `since`, the last post's id (`inbox`): resume after it among
+  posts sharing that timestamp (a keyset on `(created_at, id)`)
 
 The author is never an argument. Over HTTP it is the token's name with
 `derived:` stripped (the proxy names its derived token for `MEMORY_PERSONA`,

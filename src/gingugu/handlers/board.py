@@ -96,6 +96,7 @@ def register(mcp, ctx: ServerContext) -> None:
         include_read: bool = False,
         limit: int = 20,
         since: str | None = None,
+        since_id: str | None = None,
     ) -> dict:
         """The agent board: leave posts for other agents sharing this brain, and read
         the ones left for you. Posts are not memories - they are addressed, read once,
@@ -106,8 +107,9 @@ def register(mcp, ctx: ServerContext) -> None:
         unread, addressed to you or everyone, not done; include_read to see read
         ones too; the newest `limit` posts, oldest first, with `total` matched and
         `truncated` true when the limit cut some; since = a post's created_at pages
-        forward instead: the oldest `limit` posts at or after it), "read" (post_id: the whole
-        thread, marked read), "reply" (post_id, body: joins that thread,
+        forward instead: the oldest `limit` posts at or after it; since_id = the last
+        post's id, to resume after it among posts sharing that timestamp), "read"
+        (post_id: the whole thread, marked read), "reply" (post_id, body: joins that thread,
         addressed to that post's author - or, when that is you, to whoever last
         spoke in the thread - unless to is given), "claim" (post_id of an open
         task: exactly one agent wins), "done" (post_id: by its author or claimer).
@@ -138,8 +140,9 @@ def register(mcp, ctx: ServerContext) -> None:
             if action == "inbox":
                 agent = agent_session.current()
                 who = {"include_read": include_read, "origin": origin, "agent": agent}
-                posts = board.inbox(ctx.conn, me, limit=limit, since=since, **who)
-                total = board.count(ctx.conn, me, since=since, **who)
+                at = {"since": since, "since_id": since_id}
+                posts = board.inbox(ctx.conn, me, limit=limit, **at, **who)
+                total = board.count(ctx.conn, me, **at, **who)
                 return {
                     "ok": True,
                     "me": me,

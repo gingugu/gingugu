@@ -21,8 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`gingugu board watch` drains a backlog in order.** It never marks posts
   read, so its inbox only grows; past 200 posts it used to stop announcing new
   ones. It now pages forward from its delivery cursor with the inbox's new
-  `since` argument (the oldest `limit` posts at or after a timestamp), so every
-  post is announced once, oldest first, however deep the backlog.
+  `since` and `since_id` arguments (the oldest `limit` posts after a
+  timestamp and post id), so every post is announced once, oldest first,
+  however deep the backlog - including posts that share a timestamp.
 - **`gingugu board watch` announces a reply routed to another session.** A
   reply meant for one session reaches your other sessions after an hour
   unread, but it keeps its original time, so a watcher that had already

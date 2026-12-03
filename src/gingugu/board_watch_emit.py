@@ -171,24 +171,30 @@ class Cursor:
             pass
 
 
-def next_page(posts: list[dict], since: str, limit: int) -> str | None:
-    """Where the next inbox page starts, or None when ``posts`` was the last one.
+Key = tuple[str, str | None]  # (since, since_id): where an inbox page starts
 
-    A full page whose last post sits at ``since`` cannot move the window; it stops
-    rather than fetch the same page forever (it takes ``limit`` tied posts)."""
+
+def next_page(posts: list[dict], key: Key, limit: int) -> Key | None:
+    """Where the next inbox page starts - after the last post, by ``(created_at, id)`` -
+    or None when ``posts`` was the last page.
+
+    A brain that ignores the keyset serves the same page again; a key that cannot
+    move stops the walk instead of fetching that page forever."""
     if len(posts) < limit:
         return None
-    last = str(posts[-1].get("created_at", ""))
-    return None if last <= since else last
+    last = posts[-1]
+    nxt = (str(last.get("created_at", "")), str(last["id"]))
+    return None if nxt == key else nxt
 
 
-def drain(fetch: Callable[[str], list[dict]], emitter: Emitter, limit: int) -> int:
+def drain(fetch: Callable[[str, str | None], list[dict]], emitter: Emitter, limit: int) -> int:
     """Emit every post from the cursor's lookback on, a page at a time."""
-    since, new = emitter.cursor.since(), 0
-    while since is not None:
-        posts = fetch(since)
+    key: Key | None = (emitter.cursor.since(), None)
+    new = 0
+    while key is not None:
+        posts = fetch(*key)
         new += emitter.emit(posts)
-        since = next_page(posts, since, limit)
+        key = next_page(posts, key, limit)
     return new
 
 
