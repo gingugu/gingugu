@@ -1933,7 +1933,8 @@ hotspots are source files by churn x rank x authors; tracked files outside the g
 (YAML, HCL) are ranked by churn x authors in their own `others` list; coupling is code-maat's logical
 coupling with its published defaults (both files in >= 5 commits, together in >= 5,
 degree = shared / average revisions >= 30%; when no pair passes, `coupling_why` names the
-most commits any pair shared, `History.best`, and the bulk left out) over every tracked file, `hidden` when neither file imports the
+closest pair that shared 5+ commits with its degree against 30% - or, when none did, the
+most commits any pair shared, `History.best` - and the bulk left out) over every tracked file, `hidden` when neither file imports the
 other; blind spots are imported source files no test imports directly and none is
 named for (`hook_common._named_for`, the `nearest_tests` rule), ordered by rank over
 authors, fewest commits first on a tie. `code_xray` `history` and `blindspots`
@@ -1978,7 +1979,7 @@ session, shared by the edit note and the Bash X-ray. The pure text helpers (`tok
 **Env vars as edges (X7a).** Nothing imports an environment variable, so the code reading
 `DB_URL` and the compose file, manifest, workflow, Dockerfile or `.env.example` setting it
 are invisible to each other. `xray/env_scan.py` reads literal names in known read and set
-forms (Python, TS/JS, Go, shell, Dockerfile, YAML `env` blocks, Terraform `environment` blocks, example templates) - names
+forms (Python, TS/JS, Go, shell, Dockerfile, YAML `env` blocks, Terraform blocks under any env-named key, through `merge(`, example templates; a py/js/go call wrapped across lines counts) - names
 and line numbers only, never a value, and a real dotenv file (`.env`, `.env.local`,
 `.envrc`) is excluded by name before any open. `xray/env_map.py` caches the result per file
 (`xray-env-<digest>.json`, owner-only, read as untrusted input). `code_xray` `env`

@@ -22,6 +22,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `cat .server.key` or `cat certs/.a.key`) now passes the Bash check, since it
   reads the same as `jq .fields.key`. Run
   `gingugu harness` to pick it up.
+- **X-ray env reads a call whose name is on the next line.** Black wraps a long
+  `os.environ.get(` so the name lands a line below, and X-ray then said the
+  variable was "read by nowhere". Python, JS and Go call forms now cross the line
+  break; the name's own line is reported. Env cache version 2: each file is read
+  again once.
+- **An empty X-ray coupling names its closest pair.** It said pairs "fell short
+  of 5+ commits each or a 30% degree" without saying which pair or which rule.
+  It now reads e.g. `1 pair shared 5+ commits; the closest, vend-repo.yml <>
+  README.md, shared 6 (23% degree, needs 30%)`. Degree is the only rule such a
+  pair can miss (5 shared commits already means 5 each); one past it too was
+  dropped for naming a file git no longer tracks, and says so.
+
+### Changed
+
+- **X-ray links list pins first.** Kinds sorted alphabetically, so a module
+  `pin` came after `docs` and `mention` links and fell off a short page.
 
 ---
 

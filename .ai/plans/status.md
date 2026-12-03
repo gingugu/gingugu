@@ -4,6 +4,15 @@ _Last updated: 2026-12-03 (secrets guard: jq paths ending in `key` pass)_
 
 ## In Flight
 
+**X-ray follow-ups from Vesper's 0.57.0 rerun (2026-12-03, fix/xray-vesper-0.57; unreleased).**
+(1) `history_tool._closest`: an empty coupling names the highest-degree kept pair, its shared count
+and degree vs 30% (or "no longer tracked" when it passed every rule but `coupling` dropped it).
+MIN_REVS cannot be the miss: 5 shared non-bulk commits means 5 revisions each. (2) `env_scan._calls`:
+py/js/go call forms scan the whole text, so `os.environ.get(\n "NAME"` reads; line = the name's
+line (bisect over line starts, linear). Env cache version 2. (3) `links/tool.KIND_ORDER`: pin first,
+then `LINK_KINDS` order; certainty still sorts first. Tests: `test_xray_history_why.py`,
+`test_xray_env_multiline.py`, `test_xray_links_order.py`.
+
 **Secrets guard: jq paths ending in `key`/`pem` pass (2026-12-03, fix/key-gate; unreleased).**
 Board task 50b50f11: `\w\.key\b` blocked every nested jq path (`.fields.parent.key`). The harness
 `pre_tool_use.py` template now splits the key-file rule: `_KEY_FILE` (strict, file tools) and

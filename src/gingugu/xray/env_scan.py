@@ -9,6 +9,7 @@ Terraform ``.tf`` files are read for ``environment`` blocks (see ``env_hcl``).
 
 from __future__ import annotations
 
+import bisect
 import re
 
 from gingugu.xray import env_hcl
@@ -93,6 +94,21 @@ def _add(out: Pairs, found: list[tuple[int, str]], number: int) -> None:
             out.append((name, number))
 
 
+def _calls(patterns: tuple, text: str, starts: list[int]) -> Pairs:
+    """Every hit in the whole text, at its NAME's line: a call Black wrapped
+    (``os.environ.get(\\n    "NAME", default\\n)``) has the name a line below,
+    and the patterns' ``\\s*`` crosses the newline. ``starts`` are line offsets."""
+    by_line: dict[int, list[tuple[int, str]]] = {}
+    for p in patterns:
+        for m in p.finditer(text):
+            line = bisect.bisect_right(starts, m.start(1))
+            by_line.setdefault(line, []).append((m.start(1), m.group(1)))
+    out: Pairs = []
+    for line in sorted(by_line):
+        _add(out, by_line[line], line)
+    return out
+
+
 def _yaml(text: str) -> Pairs:
     sets: Pairs = []
     block: int | None = None
@@ -131,6 +147,9 @@ def scan_text(rel: str, text: str) -> tuple[Pairs, Pairs]:
         "docker": ((), _DOCKER_SETS),
         "template": ((), _TEMPLATE_SETS),
     }[which]
+    if which in ("py", "js", "go"):  # call forms, never line-anchored: may wrap
+        starts = [0] + [m.end() for m in re.finditer(r"\r\n|\r|\n", text)]
+        return _calls(read_pats, text, starts), _calls(set_pats, text, starts)
     for number, line in enumerate(text.splitlines(), 1):
         if which == "template" and line.lstrip().startswith("#"):
             continue
