@@ -946,6 +946,26 @@ both        -> unread: files too big to read or cut at the 200-name cap (TableMa
 MEMORY_XRAY_TABLES=off -> ValueError; gingugu serve -> refused (the brain never reads a path)
 ```
 
+**Dependency X-ray (X8a, `xray/dep_tool.py`).** `code_xray` `deps` / `gingugu xray deps`
+read the checkout's own git file list and answer locally; nothing is cached and no hook reads it yet:
+
+```
+scan.read_sources(repo)  -> source files + manifests (pyproject, requirements*.txt,
+                            package.json, go.mod; 1 MB per file, 64 MB in all)
+dep_manifests            -> Declared(eco, name, spec, path, line, dev, indirect)
+dep_imports              -> per source file, the import specs
+dep_scan.match           -> import -> package: PEP 503 name + alias table (python),
+                            module-path prefix (go); stdlib, relative, sibling and
+                            same-folder imports are not packages
+files given -> per file: the packages it imports, each with declared_in, importers,
+               source_importers, flag
+no files    -> every package, flagged ones first ('not declared', 'dev dependency, imported
+               by source', 'declared, imported nowhere'), then by source importers; totals
+               {packages, not_declared, dev_in_source, imported_nowhere}; limit capped at
+               200; text <= 8800 chars
+MEMORY_XRAY_DEPS=off -> ValueError; gingugu serve -> refused (the brain never reads a path)
+```
+
 The table map reaches the hooks the same way the env map does (this repo only, cached per file):
 
 ```

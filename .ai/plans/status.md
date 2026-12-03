@@ -1,8 +1,25 @@
 # Project Status
 
-_Last updated: 2026-12-03 (board reply delivery fixed, schema v24; hook rows join to acts through the agent session; credential_get reveal refused outside stdio; board rows 8 and 10 reworked (now row 6 and gone, after rows 2 and 3 came off); X4, ledger and governance designs approved)_
+_Last updated: 2026-12-03 (X8a dependency X-ray built; board reply delivery fixed, schema v24; hook rows join to acts through the agent session; credential_get reveal refused outside stdio; board rows 8 and 10 reworked (now row 6 and gone, after rows 2 and 3 came off); X4, ledger and governance designs approved)_
 
 ## In Flight
+
+**X8a dependency X-ray (2026-12-03, feature/x8a-dependency-xray; unreleased).** New `code_xray`
+action `deps` (MCP tool, proxy relay, and `gingugu xray deps [--files] [--path] [--limit] [--json]`):
+the third-party packages on the graph. It reads manifests - pyproject (`[project.dependencies]`,
+optional-dependencies, dependency-groups), `requirements*.txt`, `package.json` (deps, dev, peer,
+optional) and `go.mod` (`// indirect` kept apart) - and the checkout's git file list. Per package:
+where it is declared, how many files and source files import it, and a flag: "not declared",
+"dev dependency, imported by source" or "declared, imported nowhere"; one-sided rows first, then
+load-bearing order. With `files`: the packages each file imports. Matching: PEP 503 normalisation
+plus a short alias table (PIL -> Pillow, yaml -> PyYAML, ...), Go module-prefix matching; a sibling
+or same-folder script is not a package. Local only (`gingugu serve` refuses it, the proxy answers
+it), switch `MEMORY_XRAY_DEPS` (default on; `0`/`off`/`false` disables). New modules
+`xray/dep_scan.py` (pure matching), `dep_manifests.py` (manifest parsers), `dep_imports.py`
+(import extraction) and `dep_tool.py` (the action). Measured on gingugu itself: under 1 s, 46
+packages, 7 imported but only transitively available. No migration, no brain change. Tests:
+`tests/test_xray_deps_scan.py`, `tests/test_xray_deps_tool.py`. Next: X8b (lockfile depth:
+`uv.lock`, `package-lock.json`, pnpm-lock, `go.sum`), then X8c compromise reach, X8d hooks.
 
 **Board replies reach the party they are meant for (2026-12-03, fix/board-reply-delivery; board rows 2 and 3).**
 Row 2: a reply with no `to` whose parent is my own persona's post (this session, a sibling or a
@@ -2441,6 +2458,8 @@ every row moved up one.
 
 **2026-12-03:** two board delivery bugs, both measured during the 0.60.0 sail, entered as rows 2 and 3. Both made a crew mate's message miss its reader, and both are small. Every row from the calibration ledger down moved down two, and row 1's X4 drift cross-reference moved with them.
 
+**2026-12-03 (X8a):** row 1a: X8a, the dependency X-ray, is built on `feature/x8a-dependency-xray` (unreleased); X8b (lockfile depth) is next, then X8c compromise reach and X8d hooks. No reorder.
+
 **2026-12-03 (board delivery):** the two board delivery bugs entered as rows 2 and 3 are fixed on `fix/board-reply-delivery` and come off, so every row below moved up two (the calibration ledger is now row 2, governance bands 3, the paraphrase set 4, the referee 5, local credential exec 6, X4 drift 7); row 1's X4 drift cross-reference now says row 7. Board delivery takes migration 024; the calibration ledger takes 025.
 
 **2026-12-03 (hook rows join):** row 6's blocker (row 4, the paraphrase set, after rows 2 and 3 came off), the hook/MCP session-id mismatch, is fixed on `fix/hook-session-join`: hook prompts and tripwire trips now log the hashed agent session, and `query_acts` looks under it as well as under the MCP session, so the user's own prompts can be labelled. Collection can start; nothing is backfilled.
@@ -2450,7 +2469,7 @@ every row moved up one.
 | # | Item | Old # | Why this position |
 |---|---|---|---|
 | 1 | **Codebase X-ray, as an MCP tool** - X1 blast radius and X2 tripwire on edit shipped in 0.29.0; X14 map on arrival shipped in 0.32.0; X19 X-ray brief shipped in 0.34.0; X20 brief on the board shipped in 0.35.0 (repo on the line in 0.36.0); X15 writes from any tool shipped in 0.37.0; X16 incremental refresh shipped in 0.38.0; X17 symbol graph (Python) shipped in 0.39.0; X-ray tuned for the agent, with the lean X11 test ledger, shipped in 0.40.0; X3 scar tissue shipped in 0.41.0; X4 history + X6 blind spots shipped in 0.42.0 (X4 drift: board row 7); X22 docs map shipped in 0.45.0 (hook surfaces released in 0.49.0); X23 cross-repo links shipped in 0.46.0, in the hooks in 0.47.0; removed-key readers in the edit note shipped in 0.48.0; X21 symbols on the brain owed | 19 | Every sail since 2026-10-26 has gone here. A 21-part roadmap (X1-X21) in its section below |
-| 1a | **X7 edges beyond imports** - X7a env vars as edges released in 0.49.0 (#189): the file reading an env var and where it is set (`code_xray env`, the read hook and the edit note). X7c DB tables as edges released in 0.49.0 (#190): the file querying a table and the migration or schema that defines or drops it (`code_xray tables`, the read hook and the edit note). X7d attack-surface map released in 0.49.0: every entry point and the sinks it reaches through the call graph (`code_xray surface`); its routes, cross-file mounts and hook line released in 0.50.0 (#195). X7b HTTP routes as edges released in 0.51.0 (#196): served routes joined to the calls that reach them (`code_xray routes`, the read hook and the edit note). X22 hook surfaces released in 0.49.0 (#188). X7d route coverage released in 0.52.0 (#197): DRF routers, class views, flask-restx, Next.js app-router files, Koa, Go group closures. Next: X8 | 19 | X7 is split into slices, one PR each; env vars first: cheapest, and a rename on either side breaks silently |
+| 1a | **X7 edges beyond imports** - X7a env vars as edges released in 0.49.0 (#189): the file reading an env var and where it is set (`code_xray env`, the read hook and the edit note). X7c DB tables as edges released in 0.49.0 (#190): the file querying a table and the migration or schema that defines or drops it (`code_xray tables`, the read hook and the edit note). X7d attack-surface map released in 0.49.0: every entry point and the sinks it reaches through the call graph (`code_xray surface`); its routes, cross-file mounts and hook line released in 0.50.0 (#195). X7b HTTP routes as edges released in 0.51.0 (#196): served routes joined to the calls that reach them (`code_xray routes`, the read hook and the edit note). X22 hook surfaces released in 0.49.0 (#188). X7d route coverage released in 0.52.0 (#197): DRF routers, class views, flask-restx, Next.js app-router files, Koa, Go group closures. X8a dependency X-ray built (unreleased; `code_xray deps`, `gingugu xray deps`): third-party packages, where each is declared and who imports it. Next: X8b (lockfile depth: `uv.lock`, `package-lock.json`, pnpm-lock, `go.sum`), then X8c compromise reach, X8d hooks | 19 | X7 is split into slices, one PR each; env vars first: cheapest, and a rename on either side breaks silently |
 | 2 | **A calibration ledger** - design approved 2026-12-03; takes migration 025 | 14 | New tables, so a migration. Follows X3: the lean X11 ledger (0.40.0) already records predictions, so it scores real data from day one |
 | 3 | Governance bands - approved for slice 1 only 2026-12-03: rank, pre-fill or hide pending decisions, never auto-apply | 6 | Standalone; 48 decided proposals to calibrate against |
 | 4 | **Paraphrase question set + lexical/semantic arbitration** - labels now recorded at write time (`query_acts`, migration 022, released in 0.43.0); the hook/MCP session-id mismatch that left the user's own prompts unlabelled is fixed (2026-12-03), so collect, then measure | 9, 5 | Built from the queries `query_log` has been recording since #89; arbitration needs this set to be measured on |

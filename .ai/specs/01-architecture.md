@@ -1094,6 +1094,24 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   lines (a table defined nowhere here, only when the repo defines at least one; a
   definition other files use; a drop other files still use), on a 1s scan budget, silent
   while the map is incomplete. Switch `MEMORY_XRAY_TABLES`. No migration.
+- **Codebase X-ray: dependency X-ray (X8a, unreleased).** Third-party packages never
+  appear in the import graph, so which ones the code leans on, and whether the manifests
+  agree, was unanswered. `xray/dep_manifests.py` parses declarations (pyproject
+  `[project.dependencies]`, optional-dependencies and dependency-groups;
+  `requirements*.txt`; `package.json` deps, dev, peer and optional; `go.mod`, `// indirect`
+  kept apart), a malformed manifest declares nothing and never raises. `xray/dep_imports.py`
+  reads each source file's imports. `xray/dep_scan.py` is pure: `import_package` names the
+  package an import belongs to (None for the standard library, builtins and relative
+  imports) and `match` joins it to a declaration across PEP 503 spelling, an alias table
+  (`PIL` -> Pillow, `yaml` -> PyYAML) and Go module-path prefixes; a sibling or same-folder
+  script is not a package. `xray/dep_tool.py` is `code_xray` `deps` (local only, like `env`
+  and `tables`): it reads the checkout's git file list (`scan.read_sources`, 1 MB per file,
+  64 MB in all), flags "not declared", "dev dependency, imported by source" and "declared,
+  imported nowhere" (a Go `// indirect` module is never "imported nowhere"), and sorts
+  one-sided rows first, then by source importers. Any manifest in the repo counts for its
+  ecosystem, not only the nearest. No lockfile is read yet (X8b: `uv.lock`,
+  `package-lock.json`, pnpm-lock, `go.sum`; then X8c compromise reach, X8d hooks). Switch
+  `MEMORY_XRAY_DEPS`. No migration, no brain change.
 - **Codebase X-ray: the attack-surface map (X7d, released in 0.49.0).** The symbol graph says what
   calls what; this says which of it is reachable from outside and what it can do there. Two
   closed catalogues in `xray/surface_catalog.py`, per language (`python`, `typescript` for
