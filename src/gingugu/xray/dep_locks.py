@@ -14,6 +14,7 @@ and tests/test_xray_deps_lock_tool.py; the implementation is owed.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import NamedTuple
 
 
@@ -45,3 +46,13 @@ def closure(locks: list[Locked], eco: str, name: str) -> set[str]:
     spelled. An unlocked name, or any Go name, has an empty closure.
     """
     raise NotImplementedError("X8b: dep_locks.closure")
+
+
+def depth(locks: list[Locked], eco: str, roots: Iterable[str], name: str) -> int | None:
+    """Shortest hop count through ``deps`` from any of ``roots`` to ``name``.
+
+    0 when ``name`` is itself a root; None when no root reaches it, when it is
+    unlocked, or for Go (``go.sum`` has no graph). Breadth-first and cycle-safe;
+    Python names compared PEP 503-normalised.
+    """
+    raise NotImplementedError("X8b: dep_locks.depth")
