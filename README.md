@@ -626,7 +626,8 @@ through a shell, with stdin, stdout and stderr inherited; a vault value wins ove
 of the same name.
 
 ```bash
-gingugu credential exec --env API_TOKEN=my-api/token -- curl -H "Authorization: Bearer $API_TOKEN" ...
+gingugu credential exec --env AWS_ACCESS_KEY_ID=aws-prod/key_id \
+  --env AWS_SECRET_ACCESS_KEY=aws-prod/secret_key -- terraform plan
 ```
 
 It is all or nothing: an unknown service or field, a locked keychain, any keychain error or no vault
