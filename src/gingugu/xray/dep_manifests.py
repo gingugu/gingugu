@@ -21,7 +21,9 @@ class Entry(NamedTuple):
 
 
 _REQ = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*(.*)$")
-_DEV_FILE = re.compile(r"dev|test|lint|(?:^|[-_])ci(?:[-_.]|$)|doc", re.I)
+_DEV_WORDS = frozenset(
+    "dev development test tests testing lint ci doc docs".split()
+)  # a whole word after "requirements", never a substring
 
 
 def parse_requirement(text: str) -> tuple[str, str] | None:
@@ -87,7 +89,8 @@ def pyproject(text: str) -> list[Entry]:
 
 
 def requirements(text: str, filename: str) -> list[Entry]:
-    dev = bool(_DEV_FILE.search(filename.removesuffix(".txt")))
+    rest = filename.removesuffix(".txt").lower().removeprefix("requirements")
+    dev = any(w in _DEV_WORDS for w in re.split(r"[-_.]", rest))
     out: list[Entry] = []
     for n, raw in enumerate(text.splitlines(), 1):
         line = re.split(r"\s#", raw, maxsplit=1)[0].strip()
