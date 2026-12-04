@@ -116,3 +116,20 @@ def read_sources(
         except OSError:
             skipped.append((rel, "unreadable"))
     return sources, found, skipped
+
+
+def read_tree(
+    root: Path,
+    sha: str,
+    max_bytes: int,
+    extensions: tuple[str, ...],
+    manifests: tuple[str, ...] = (),
+    max_total: int | None = None,
+) -> tuple[dict[str, bytes], dict[str, bytes], list[tuple[str, str]]]:
+    """``read_sources`` for the tree of commit ``sha``, read from git objects.
+
+    Names, modes and sizes come from ``ls-tree -r -z -l --full-tree``; bytes from
+    one ``cat-file --batch``. A symlink (mode 120000) is ``symlink`` and never
+    read; a gitlink is skipped silently; the size caps are applied from the
+    listing before a byte is read. Nothing is checked out (X4 drift)."""
+    raise NotImplementedError("X4 drift: read_tree")

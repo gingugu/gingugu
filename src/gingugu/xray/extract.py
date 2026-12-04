@@ -160,11 +160,16 @@ def _resolve_suffixes(edges: list[Edge], seen: set[str]) -> list[Edge]:
     return out
 
 
-def extract(path: str | Path, parse_cache: str | Path | None = None) -> Extraction:
+def extract(
+    path: str | Path, parse_cache: str | Path | None = None, ref: str | None = None
+) -> Extraction:
     """Build the import graph for the git repo containing ``path``.
 
     With ``parse_cache``, each file's parse is cached there by content, so only
-    bytes not seen before are parsed. Without it nothing is written anywhere."""
+    bytes not seen before are parsed. Without it nothing is written anywhere.
+    With ``ref``, the graph of that commit, read from git objects (X4 drift)."""
+    if ref is not None:
+        raise NotImplementedError("X4 drift: extract at a ref")
     root = toplevel(path)
     sources, manifests, skipped = _scan(root)
     out = Extraction(
