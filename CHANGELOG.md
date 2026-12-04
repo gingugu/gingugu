@@ -9,6 +9,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`code_xray deps` reads lockfiles (X8b).** `deps` (and `gingugu xray deps`) now
+  reads `uv.lock`, `package-lock.json` (v2 and v3; v1 is unsupported), `pnpm-lock.yaml`
+  (v6 and v9, a hand-written reader, no YAML dependency) and `go.sum` (versions only; it
+  has no graph). Each row gains `versions` (a list, since npm can hold several),
+  `transitive` (how many packages it pulls in; none without a graph), `via` (for an
+  undeclared import the lock provides, the declared packages that bring it in) and
+  `depth` (0 for a declared, locked package; the shortest hops from its `via` packages for
+  a locked-via row; none without a graph). Totals gain `locked` (distinct packages) and
+  `lockfiles` (paths). The text says "N packages locked in K lockfiles.", shows declared
+  rows as `name@version` with "pulls in N", and reads an undeclared row as "not declared
+  (locked via X, ...)", with "at depth N" only past depth 1. An undeclared import the lock
+  provides keeps its "not declared" flag: riding on another package's dependency breaks
+  when that package drops it. A Python import maps to its distribution through the alias
+  table and a Go import path climbs to its module. A lockfile has its own 16 MB read cap,
+  apart from the 1 MB source cap. New `xray/dep_locks.py` (the readers and the graph
+  index) and `xray/dep_render.py` (the text rendering, moved out of `dep_tool.py`). No
+  migration, no brain change.
+
+### Fixed
+
+- **`code_xray deps` dev and build-tool misreads (X8a nits).** A requirements file counts
+  as dev only by a whole word after `requirements` (`dev`, `development`, `test`, `tests`,
+  `testing`, `lint`, `ci`, `doc`, `docs`), so `requirements-latest.txt` is no longer dev.
+  Build-tool configs (`vite`, `vitest`, `webpack`, `jest`, `eslint`, `rollup`, `postcss`,
+  `tailwind`, `playwright` `.config.*`) no longer count as source importers, while an
+  app's `app.config.ts` still does.
+
 ---
 
 ## [0.61.0] - 2026-12-04

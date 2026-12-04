@@ -1094,7 +1094,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   lines (a table defined nowhere here, only when the repo defines at least one; a
   definition other files use; a drop other files still use), on a 1s scan budget, silent
   while the map is incomplete. Switch `MEMORY_XRAY_TABLES`. No migration.
-- **Codebase X-ray: dependency X-ray (X8a, unreleased).** Third-party packages never
+- **Codebase X-ray: dependency X-ray (X8a, released in 0.61.0; X8b lockfile depth, unreleased).** Third-party packages never
   appear in the import graph, so which ones the code leans on, and whether the manifests
   agree, was unanswered. `xray/dep_manifests.py` parses declarations (pyproject
   `[project.dependencies]`, optional-dependencies and dependency-groups;
@@ -1109,9 +1109,17 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   64 MB in all), flags "not declared", "dev dependency, imported by source" and "declared,
   imported nowhere" (a Go `// indirect` module is never "imported nowhere"), and sorts
   one-sided rows first, then by source importers. Any manifest in the repo counts for its
-  ecosystem, not only the nearest. No lockfile is read yet (X8b: `uv.lock`,
-  `package-lock.json`, pnpm-lock, `go.sum`; then X8c compromise reach, X8d hooks). Switch
-  `MEMORY_XRAY_DEPS`. No migration, no brain change.
+  ecosystem, not only the nearest. X8b: `xray/dep_locks.py` reads `uv.lock`,
+  `package-lock.json` (v2/v3), `pnpm-lock.yaml` (v6/v9, hand-written, no YAML dependency)
+  and `go.sum` (versions only, no graph) into an `Index` (versions, closure, depth);
+  `xray/dep_render.py` holds the text rendering, moved out of `dep_tool.py`. Rows gain
+  `versions`, `transitive`, `via` and `depth`, totals gain `locked` and `lockfiles`. An
+  undeclared import the lock provides keeps its "not declared" flag (it breaks when the
+  package bringing it in drops it). A lockfile has its own 16 MB cap (`MAX_LOCK_BYTES`),
+  apart from the 1 MB source cap. Build-tool configs (`vite.config.*` and kin) no longer
+  count as source importers and a requirements file is dev only by a whole word after
+  `requirements`. Next: X8c compromise reach, X8d hooks. Switch `MEMORY_XRAY_DEPS`. No
+  migration, no brain change.
 - **Codebase X-ray: the attack-surface map (X7d, released in 0.49.0).** The symbol graph says what
   calls what; this says which of it is reachable from outside and what it can do there. Two
   closed catalogues in `xray/surface_catalog.py`, per language (`python`, `typescript` for

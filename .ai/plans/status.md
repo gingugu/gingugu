@@ -1,8 +1,21 @@
 # Project Status
 
-_Last updated: 2026-12-04 (0.61.0 released: X8a dependency X-ray, board reply delivery + schema v24, hook rows join to acts through the agent session, credential_get reveal refused outside stdio; board resynced)_
+_Last updated: 2026-12-04 (X8b lockfile depth built on feature/x8b-lockfile-depth, unreleased; 0.61.0 released: X8a dependency X-ray, board reply delivery + schema v24, hook rows join to acts through the agent session, credential_get reveal refused outside stdio; board resynced)_
 
 ## In Flight
+
+**X8b lockfile depth (2026-12-04, feature/x8b-lockfile-depth).** `code_xray deps` / `gingugu xray deps`
+now read `uv.lock`, `package-lock.json` (v2/v3; v1 unsupported), `pnpm-lock.yaml` (v6/v9, a
+hand-written reader, no YAML dependency) and `go.sum` (versions only, no graph). Rows gain
+`versions`, `transitive`, `via` (the declared packages that bring in an undeclared import the lock
+provides) and `depth` (0 declared and locked; shortest hops from `via` otherwise; None without a
+graph); totals gain `locked` and `lockfiles`. A locked-via import keeps its "not declared" flag,
+since it breaks when the package bringing it in drops it. Lockfiles have their own 16 MB cap
+(`MAX_LOCK_BYTES`). New `xray/dep_locks.py` (readers + Index) and `xray/dep_render.py` (text,
+moved out of `dep_tool.py`). Two X8a fixes: a requirements file is dev only by a whole word after
+`requirements`, and build-tool configs (`vite.config.*` and kin) are not source importers. No
+migration, no brain change. Tests: `tests/test_xray_deps_locks.py`, `test_xray_deps_lock_tool.py`,
+`test_xray_deps_depth.py`, `test_xray_deps_x8b_nits.py`. Next: X8c compromise reach, then X8d hooks.
 
 **X8a dependency X-ray (2026-12-03, feature/x8a-dependency-xray, #229; RELEASED in 0.61.0).** New `code_xray`
 action `deps` (MCP tool, proxy relay, and `gingugu xray deps [--files] [--path] [--limit] [--json]`):
@@ -2468,10 +2481,12 @@ every row moved up one.
 
 **2026-12-04:** resynced after 0.61.0. Row 1a: X8a is released in 0.61.0 (#229), not unreleased. The four 0.61.0 entries under In Flight (#226-#229) are marked released. No reorder.
 
+**2026-12-04 (X8b):** row 1a: X8b, lockfile depth for `code_xray deps`, is built on `feature/x8b-lockfile-depth` (unreleased); X8c compromise reach is next, then X8d hooks. No reorder.
+
 | # | Item | Old # | Why this position |
 |---|---|---|---|
 | 1 | **Codebase X-ray, as an MCP tool** - X1 blast radius and X2 tripwire on edit shipped in 0.29.0; X14 map on arrival shipped in 0.32.0; X19 X-ray brief shipped in 0.34.0; X20 brief on the board shipped in 0.35.0 (repo on the line in 0.36.0); X15 writes from any tool shipped in 0.37.0; X16 incremental refresh shipped in 0.38.0; X17 symbol graph (Python) shipped in 0.39.0; X-ray tuned for the agent, with the lean X11 test ledger, shipped in 0.40.0; X3 scar tissue shipped in 0.41.0; X4 history + X6 blind spots shipped in 0.42.0 (X4 drift: board row 7); X22 docs map shipped in 0.45.0 (hook surfaces released in 0.49.0); X23 cross-repo links shipped in 0.46.0, in the hooks in 0.47.0; removed-key readers in the edit note shipped in 0.48.0; X21 symbols on the brain owed | 19 | Every sail since 2026-10-26 has gone here. A 21-part roadmap (X1-X21) in its section below |
-| 1a | **X7 edges beyond imports** - X7a env vars as edges released in 0.49.0 (#189): the file reading an env var and where it is set (`code_xray env`, the read hook and the edit note). X7c DB tables as edges released in 0.49.0 (#190): the file querying a table and the migration or schema that defines or drops it (`code_xray tables`, the read hook and the edit note). X7d attack-surface map released in 0.49.0: every entry point and the sinks it reaches through the call graph (`code_xray surface`); its routes, cross-file mounts and hook line released in 0.50.0 (#195). X7b HTTP routes as edges released in 0.51.0 (#196): served routes joined to the calls that reach them (`code_xray routes`, the read hook and the edit note). X22 hook surfaces released in 0.49.0 (#188). X7d route coverage released in 0.52.0 (#197): DRF routers, class views, flask-restx, Next.js app-router files, Koa, Go group closures. X8a dependency X-ray released in 0.61.0 (#229; `code_xray deps`, `gingugu xray deps`): third-party packages, where each is declared and who imports it. Next: X8b (lockfile depth: `uv.lock`, `package-lock.json`, pnpm-lock, `go.sum`), then X8c compromise reach, X8d hooks | 19 | X7 is split into slices, one PR each; env vars first: cheapest, and a rename on either side breaks silently |
+| 1a | **X7 edges beyond imports** - X7a env vars as edges released in 0.49.0 (#189): the file reading an env var and where it is set (`code_xray env`, the read hook and the edit note). X7c DB tables as edges released in 0.49.0 (#190): the file querying a table and the migration or schema that defines or drops it (`code_xray tables`, the read hook and the edit note). X7d attack-surface map released in 0.49.0: every entry point and the sinks it reaches through the call graph (`code_xray surface`); its routes, cross-file mounts and hook line released in 0.50.0 (#195). X7b HTTP routes as edges released in 0.51.0 (#196): served routes joined to the calls that reach them (`code_xray routes`, the read hook and the edit note). X22 hook surfaces released in 0.49.0 (#188). X7d route coverage released in 0.52.0 (#197): DRF routers, class views, flask-restx, Next.js app-router files, Koa, Go group closures. X8a dependency X-ray released in 0.61.0 (#229; `code_xray deps`, `gingugu xray deps`): third-party packages, where each is declared and who imports it. X8b (lockfile depth: `uv.lock`, `package-lock.json`, pnpm-lock, `go.sum`) is built on `feature/x8b-lockfile-depth` (unreleased). Next: X8c compromise reach, then X8d hooks | 19 | X7 is split into slices, one PR each; env vars first: cheapest, and a rename on either side breaks silently |
 | 2 | **A calibration ledger** - design approved 2026-12-03; takes migration 025 | 14 | New tables, so a migration. Follows X3: the lean X11 ledger (0.40.0) already records predictions, so it scores real data from day one |
 | 3 | Governance bands - approved for slice 1 only 2026-12-03: rank, pre-fill or hide pending decisions, never auto-apply | 6 | Standalone; 48 decided proposals to calibrate against |
 | 4 | **Paraphrase question set + lexical/semantic arbitration** - labels now recorded at write time (`query_acts`, migration 022, released in 0.43.0); the hook/MCP session-id mismatch that left the user's own prompts unlabelled is fixed (2026-12-03), so collect, then measure | 9, 5 | Built from the queries `query_log` has been recording since #89; arbitration needs this set to be measured on |
