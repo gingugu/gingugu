@@ -33,6 +33,11 @@ Usage:
                                            field of it, keychain secrets included.
                                            Asks you to type NAME back first, so it
                                            needs a terminal: input cannot be piped.
+  gingugu credential exec --env VAR=service/field [--env ...] -- CMD [ARGS...]
+                                           Run CMD with the named vault fields in
+                                           its environment only; values are never
+                                           printed. Exits 125 if a field cannot be
+                                           resolved, 127 if CMD is not found.
 """
 
 
