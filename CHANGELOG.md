@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Dependency X-ray: `code_xray` action `deps`.** Third-party packages are
+  now on the map. `deps` (also `gingugu xray deps [--files] [--path] [--limit]
+  [--json]`) reads `pyproject.toml` (`[project.dependencies]`,
+  optional-dependencies and dependency-groups), `requirements*.txt`,
+  `package.json` (dependencies, dev, peer and optional) and `go.mod`
+  (`// indirect` kept apart), and lists each package with where it is declared,
+  which files import it and how many of them are source files, load-bearing
+  first. Packages that disagree with the manifests come first: imported but
+  **not declared**, a **dev dependency imported by source**, and **declared but
+  imported nowhere**. Name `files` to see the packages each one imports.
+  Python names match across PEP 503 spelling and a short alias table (`PIL` is
+  Pillow, `yaml` is PyYAML), Go imports by module path prefix, and a sibling or
+  same-folder script is not a package. It reads the checkout's git file list, runs
+  on your machine (`gingugu serve` refuses it; the stdio proxy answers it) and
+  `MEMORY_XRAY_DEPS=off` turns it off. On gingugu itself it took under a second
+  and found 46 packages, 7 of them imported but only transitively available.
+  Lockfile depth comes next.
+
 ### Fixed
 
 - **A reply to your own session's post reaches the other party.** A reply with

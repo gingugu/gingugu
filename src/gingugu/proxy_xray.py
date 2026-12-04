@@ -44,6 +44,7 @@ from .proxy_vault import _refused, _reply
 from .xray import (
     brief,
     callers_tool,
+    dep_tool,
     docs_tool,
     env_tool,
     extract,
@@ -64,6 +65,7 @@ HISTORY = history_tool.ACTIONS  # likewise: X4 history, X6 blindspots
 DOCS = docs_tool.ACTIONS  # likewise: X22 docs
 ENV = env_tool.ACTIONS  # likewise: X7a env vars
 TABLES = table_tool.ACTIONS  # likewise: X7c DB tables
+DEPS = dep_tool.ACTIONS  # likewise: X8a third-party packages
 ROUTES = route_tool.ACTIONS  # likewise: X7b HTTP routes
 SURFACE = surface_tool.ACTIONS  # likewise: X7d attack-surface map
 LINKS = links_tool.ACTIONS  # likewise: X23 cross-repo links
@@ -77,7 +79,7 @@ def claims(msg) -> bool:
     params = msg.params or {}
     args = params.get("arguments") or {}
     if params.get("name") == NAME and args.get("action") in (
-        BRIEF, CALLERS, *HISTORY, *DOCS, *ENV, *TABLES, *ROUTES, *SURFACE, *LINKS, *VARIANTS,
+        BRIEF, CALLERS, *HISTORY, *DOCS, *ENV, *TABLES, *DEPS, *ROUTES, *SURFACE, *LINKS, *VARIANTS,
     ):  # fmt: skip
         return True
     return (
@@ -225,6 +227,10 @@ class XrayRelay:
         data = await _thread(table_tool.answer, args.get("path"), args.get("files"), _limit(args))
         return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, indent=2))])
 
+    async def _deps(self, args: dict) -> CallToolResult:
+        data = await _thread(dep_tool.answer, args.get("path"), args.get("files"), _limit(args))
+        return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, indent=2))])
+
     async def _routes(self, args: dict) -> CallToolResult:
         data = await _thread(route_tool.answer, args.get("path"), args.get("files"), _limit(args))
         return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, indent=2))])
@@ -256,6 +262,8 @@ class XrayRelay:
             return await self._env(args)
         if args.get("action") in TABLES:
             return await self._tables(args)
+        if args.get("action") in DEPS:
+            return await self._deps(args)
         if args.get("action") in ROUTES:
             return await self._routes(args)
         if args.get("action") in SURFACE:
