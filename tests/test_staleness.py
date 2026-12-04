@@ -237,7 +237,7 @@ def test_apostrophes_are_not_quote_delimiters() -> None:
     """Regression: possessives and contractions must not read as quoting.
 
     "NOT yet committed/PR'd - awaiting Mr. Smith's go" was silenced
-    because PR'd and Boomtastic's were paired up as if they delimited a quote.
+    because PR'd and Smith's were paired up as if they delimited a quote.
     """
     assert "waiting-on" in _signals("NOT yet committed/PR'd - awaiting Mr. Smith's go")
 

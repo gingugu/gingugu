@@ -1317,7 +1317,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   answer the same way. The `gingugu credential delete` CLI asks at a real
   terminal - it refuses a non-TTY stdin and has no `--yes`, stopping accidents and
   piping, not an agent with a shell.
-- **Local credential exec (board row 6, released in 0.62.0).** `gingugu credential exec --env
+- **Local credential exec (was board row 6, released in 0.62.0).** `gingugu credential exec --env
   VAR=service/field [--env ...] -- CMD [ARGS...]` (`credential_exec.py`, routed from
   `credential_cli.py`) is built in place of a network secrets broker (the 2026-12-03 review):
   each field is read from this machine's keychain (non-secret fields too) and handed only to

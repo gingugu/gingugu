@@ -112,7 +112,7 @@ def _is_quoted(content: str, match: re.Match[str]) -> bool:
     window = content[max(0, match.start() - _QUOTE_WINDOW) : match.end() + _QUOTE_WINDOW]
     literal = re.escape(match.group(0))
     # Only " and ` count as delimiters. A bare ' is far more often a possessive
-    # or contraction ("Boomtastic's", "PR'd") than a quote, and treating it as
+    # or contraction ("Smith's", "PR'd") than a quote, and treating it as
     # one makes ordinary prose look cited.
     return bool(
         re.search(

@@ -1057,7 +1057,7 @@ fixes every confirmed line in the same PR. Drift is fixed or it was not drift; i
 never reported as "noticed, not touched".
 
 **0.32.0 released (2026-10-29): X-ray map on arrival (#153), roadmap X14-X18 (#152).**
-Fleet: Pi and work-mbp on 0.32.0; the new hook installed by a plain `gingugu
+Fleet: the Pi and the other Mac on 0.32.0; the new hook installed by a plain `gingugu
 init` in every wired repo (gingugu and four others). Seen live: the map arrived in a running session on the first
 `Read` after `init` wired it.
 
@@ -3139,7 +3139,7 @@ Needs 12, so each consumer gets only the entries it names.
 **2026-12-03/04: not built as a network broker.** The 2026-12-03 secrets broker
 review chose the local form instead: board row 6, **Local credential exec**
 (`gingugu credential exec --env VAR=service/field -- cmd`), built 2026-12-04 on
-`feature/credential-exec` (unreleased). It resolves through this machine's
+`feature/credential-exec` and released in 0.62.0 (#232). It resolves through this machine's
 keychain into the child's environment only and adds no network surface.
 
 ### 17. A referee for rival memory tools
@@ -4638,7 +4638,7 @@ v0.2.0).
 
 - **Roll the new startup contract out to installed repos.** The template fix
   below only reaches a repo when `gingugu init --force` runs there. Seven repos
-  carry the hook; `ui-theme` and `ogre` are also still on a pre-v0.11.1
+  carry the hook; two other repos are also still on a pre-v0.11.1
   `stop.py`.
 
 - ~~**Spreading activation is blind to `relation_type`.**~~ **BUILT, shipped in
