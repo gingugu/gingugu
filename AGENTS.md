@@ -204,7 +204,8 @@ src/gingugu/
                        with it (and a note at zero: the vault is per machine)
   namespaces.py      → namespace CRUD
   credentials.py     → OS-keychain credential vault
-  credential_cli.py  → `gingugu credential list|delete`: the vault by hand, at a terminal
+  credential_cli.py  → `gingugu credential list|delete|exec`: the vault by hand, at a terminal
+  credential_exec.py → `gingugu credential exec`: vault fields into a child's environment only (local, no shell)
   confirm.py         → destructive tools take `confirm`: true is the caller's yes, false
                        refuses, omitted asks in a dialog (MCP elicitation) where the
                        client can show one (Claude Code's VS Code extension cannot)

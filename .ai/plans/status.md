@@ -3134,6 +3134,12 @@ host stores secrets in plaintext at rest, and `credential_get(into=...)` is
 already refused over HTTP because it is an arbitrary file write on the server.
 Needs 12, so each consumer gets only the entries it names.
 
+**2026-12-03/04: not built as a network broker.** The 2026-12-03 secrets broker
+review chose the local form instead: board row 6, **Local credential exec**
+(`gingugu credential exec --env VAR=service/field -- cmd`), built 2026-12-04 on
+`feature/credential-exec` (unreleased). It resolves through this machine's
+keychain into the child's environment only and adds no network surface.
+
 ### 17. A referee for rival memory tools
 
 `bench/probes.py` generates labelled questions from a real corpus, verified

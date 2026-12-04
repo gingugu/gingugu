@@ -109,8 +109,8 @@ def run(cmd: list[str], values: dict[str, str]) -> int:
     except FileNotFoundError:
         print(f"gingugu credential: command not found: {cmd[0]}", file=sys.stderr)
         return 127
-    except PermissionError:
-        print(f"gingugu credential: cannot execute: {cmd[0]}", file=sys.stderr)
+    except OSError as exc:  # not executable: permissions, exec format, a bad interpreter
+        print(f"gingugu credential: cannot execute {cmd[0]}: {exc.strerror}", file=sys.stderr)
         return 126
     rc = proc.returncode
     return 128 - rc if rc < 0 else rc

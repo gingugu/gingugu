@@ -279,3 +279,12 @@ def test_no_vault_on_this_machine_exits_125_and_creates_nothing(tmp_path, monkey
 def test_help_warns_that_the_command_can_print_what_it_gets(capsys):
     assert credential_cli.main(["--help"]) == 0
     assert "anything the command prints" in " ".join(capsys.readouterr().out.split())
+
+
+def test_a_file_the_os_cannot_execute_exits_126(db, tmp_path, capfd):
+    junk = tmp_path / "junk"
+    junk.write_bytes(b"\x00\x01not a program\n")
+    junk.chmod(0o755)
+    assert _exec("KRAKEN_TOKEN=kraken-api/api_token", cmd=[str(junk)]) == 126
+    err = capfd.readouterr().err
+    assert "Traceback" not in err and SECRET not in err
