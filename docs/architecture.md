@@ -541,7 +541,7 @@ written on, nullable and never backfilled; 020 adds `author_agent`, the hashed
 agent session that wrote it, and `recipient_agent`, the session a reply is routed
 to, both nullable and never backfilled; 023 adds `claimed_origin` and
 `claimed_agent`, the machine and hashed agent session that claimed a task, nullable
-and never backfilled): posts agents leave for each other. Its own
+and never backfilled; 024 adds `board_seen`, below): posts agents leave for each other. Its own
 tables because a post is addressed, read once, and (for a task) claimed, and
 storing posts as memories would put chatter into the graph and the ranking.
 `ON DELETE CASCADE` on both foreign keys: a board lives and dies with its
@@ -564,6 +564,23 @@ different) or a sibling session on the same machine (both `author_agent` and the
 reader's session known and different); the session that wrote a post never gets
 it, and an unknown machine or session on either side keeps the persona as the
 identity (`board.is_me`, `board_inbox._inbox_where`).
+
+A reply with no `to` whose parent is the reader's own persona's post is addressed
+to the most recent other persona in the thread; a thread only that persona's
+sessions spoke in keeps the session rule, and an explicit `to` wins.
+
+```sql
+CREATE TABLE board_seen (
+    agent    TEXT PRIMARY KEY,   -- hashed agent session
+    seen_at  TEXT NOT NULL       -- last post or inbox check
+);
+```
+
+`board_seen` (migration 024) is when the board last heard from each agent session.
+A reply routed to one session stays hidden from the persona's other sessions until
+that session has been quiet for `ROUTE_IDLE_SECONDS` (900), or for the 1h
+`ROUTE_GRACE_SECONDS` when it was never seen; then it reaches all of them. A store
+not yet at 024 uses the grace alone.
 
 #### `xray_snapshots` / `xray_files` / `xray_edges`
 Codebase X-ray import graphs (migration 019, `migrations/xray.py`). A snapshot
@@ -1760,7 +1777,8 @@ until someone claims it or it is done: receipts are per persona, so a read in on
 session is a read in all of them, and reading a task is not acting on it. A reply to a persona is routed to the agent session
 behind that persona's latest post in the thread (`recipient_agent`); a routed post
 shows only to that session - in the inbox, the unread count, hook mail and
-`memory_context`'s board unread - until it has gone unread for an hour, then to
+`memory_context`'s board unread - until it has gone unread for an hour, or its session has not been seen on the board
+(a post or an inbox check) for 15 minutes, then to
 every session of the persona, so a reply to an ended session is not lost. Top-level
 posts, broadcasts and replies from an unknown session are never routed, and a
 reader with no known session sees everything. Routing is not an access fence: the
@@ -2690,7 +2708,7 @@ src/gingugu/
 │   ├── fields.py           # Write-time declared fields: provenance, about; FTS5 rebuild
 │   ├── queries.py          # The query log: query_log (migration 015); extra_ids + query_acts (022)
 │   ├── tripwires.py        # Tripwire triggers: tripwires (migration 016)
-│   ├── board.py            # The agent board: board_posts, board_reads (migration 017; 018 adds author_origin; 020 adds author_agent, recipient_agent; 023 adds claimed_origin, claimed_agent)
+│   ├── board.py            # The agent board: board_posts, board_reads (migration 017; 018 adds author_origin; 020 adds author_agent, recipient_agent; 023 adds claimed_origin, claimed_agent; 024 adds board_seen)
 │   └── xray.py             # Codebase X-ray: xray_snapshots, xray_files, xray_edges (019); xray_files.lang/kind (021)
 ├── models.py               # Data models + MEMORY_COLUMNS, the one column list
 ├── storage.py              # CRUD for the memories row and its transaction boundary
@@ -2751,6 +2769,7 @@ src/gingugu/
 ├── hook_remote_flows.py    # remote recall / warm-up / scars (X3) / tripwire rules (60s cache) / trip report; _sendable name filter
 ├── tripwire.py             # Tripwire matching (pure regex) + load_tripwires, the remote-brain seam
 ├── board.py                # The agent board store: post / thread (inbox re-exported from board_inbox, claim / done from board_tasks)
+├── board_common.py         # BROADCAST, MAX_LIMIT, ROUTE_GRACE_SECONDS, ROUTE_IDLE_SECONDS, the post SELECT and row(): shared by board and board_inbox
 ├── board_inbox.py          # inbox (newest window, or forward from a `since` cursor) / count / unread_count
 ├── board_tasks.py          # claim (compare-and-set; records the claimer's machine + session) / done / holder / claim_nudge
 ├── board_events.py         # BoardBus: the subscriptions/listen bus with a synchronous emit

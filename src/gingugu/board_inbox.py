@@ -10,10 +10,52 @@ oldest first.
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 from datetime import UTC, datetime, timedelta
 
-from . import board, grants
+from . import board_common as board
+from . import grants
+
+logger = logging.getLogger(__name__)
+
+
+def _ago(seconds: int) -> str:
+    return (datetime.now(UTC) - timedelta(seconds=seconds)).isoformat()
+
+
+def _has_seen(conn: sqlite3.Connection) -> bool:
+    """Whether the store is at migration 024: a hook may read a brain not yet migrated."""
+    found = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'board_seen'"
+    ).fetchone()
+    return found is not None
+
+
+def stamp(conn: sqlite3.Connection, agent: str | None) -> None:
+    """Record that the board just heard from agent session ``agent``.
+
+    Best-effort bookkeeping: a read-only connection or a store not yet at
+    migration 024 skips it. Commits only a transaction it opened itself, so a
+    caller's pending writes stay the caller's to commit.
+    """
+    if not agent:
+        return
+    opened = not conn.in_transaction
+    try:
+        conn.execute(
+            "INSERT INTO board_seen(agent, seen_at) VALUES (?, ?) "
+            "ON CONFLICT(agent) DO UPDATE SET seen_at = excluded.seen_at",
+            (agent, datetime.now(UTC).isoformat()),
+        )
+        if opened:
+            conn.commit()
+    except sqlite3.Error as exc:
+        # A failed write still leaves the implicit BEGIN open on this connection,
+        # and an open read transaction there blocks every writer. End what we began.
+        if opened and conn.in_transaction:
+            conn.rollback()
+        logger.debug("board_seen stamp skipped: %s", exc)
 
 
 def _inbox_where(
@@ -23,6 +65,7 @@ def _inbox_where(
     agent: str | None = None,
     since: str | None = None,
     since_id: str | None = None,
+    idle: bool = True,
 ) -> tuple[str, list[object]]:
     # My own persona's post is mail only from a twin (another machine) or a sibling
     # (another session on this one) - each only when both sides are known.
@@ -36,13 +79,19 @@ def _inbox_where(
         # of the claimer's persona, when both sessions are known.
         "(p.status = 'open' OR (p.claimed_by = ? AND "
         "(p.claimed_agent IS NULL OR ? IS NULL OR p.claimed_agent = ?)))",
-        # A routed reply is for one session until it has sat unread for the grace.
-        "(p.recipient_agent IS NULL OR ? IS NULL OR p.recipient_agent = ? OR p.created_at <= ?)",
+        # A routed reply is for one session until it has sat unread for the grace,
+        # or until that session has gone quiet on the board for the idle window.
+        "(p.recipient_agent IS NULL OR ? IS NULL OR p.recipient_agent = ? OR p.created_at <= ? "
+        + (
+            "OR EXISTS (SELECT 1 FROM board_seen s WHERE s.agent = p.recipient_agent "
+            "AND s.seen_at <= ?))"
+            if idle
+            else "OR ? IS NULL)"  # a store before 024: the grace alone; keeps params aligned
+        ),
     ]
-    cutoff = (datetime.now(UTC) - timedelta(seconds=board.ROUTE_GRACE_SECONDS)).isoformat()
     params: list[object] = [reader, board.BROADCAST, reader, origin, origin, agent, agent]
     params += [reader, agent, agent]
-    params += [agent, agent, cutoff]
+    params += [agent, agent, _ago(board.ROUTE_GRACE_SECONDS), _ago(board.ROUTE_IDLE_SECONDS)]
     if not include_read:
         # Receipts are per persona, so one session's read is every twin's. An open
         # task stays unread until a claim or a done acts on it.
@@ -84,16 +133,19 @@ def inbox(
     """What is waiting for ``reader`` (machine ``origin``, agent session ``agent``, if
     known), oldest first. Without ``since``: the newest ``limit`` posts. With it: the
     oldest ``limit`` posts created at or after ``since`` (after post ``since_id``
-    among those at exactly ``since``) - a keyset cursor to page forward."""
-    where, params = _inbox_where(reader, include_read, origin, agent, since, since_id)
+    among those at exactly ``since``) - a keyset cursor to page forward. Checking the
+    inbox is a sign of life: it stamps ``agent`` as seen."""
+    stamp(conn, agent)
+    idle = _has_seen(conn)
+    where, params = _inbox_where(reader, include_read, origin, agent, since, since_id, idle)
     # Ties by insertion either way; the keyset resumes mid-tie after ``since_id``.
     order = "p.created_at DESC, p.rowid DESC" if since is None else "p.created_at, p.rowid"
     rows = conn.execute(
-        f"{board._SELECT} WHERE {where} ORDER BY {order} LIMIT ?",
+        f"{board.SELECT} WHERE {where} ORDER BY {order} LIMIT ?",
         [*params, min(max(1, int(limit)), board.MAX_LIMIT)],
     ).fetchall()
     rows = rows if since is not None else reversed(rows)  # the window, in reading order
-    return [board._row(r) for r in rows]
+    return [board.row(r) for r in rows]
 
 
 def count(
@@ -107,7 +159,8 @@ def count(
     since_id: str | None = None,
 ) -> int:
     """How many posts ``inbox`` would return with no limit."""
-    where, params = _inbox_where(reader, include_read, origin, agent, since, since_id)
+    idle = _has_seen(conn)
+    where, params = _inbox_where(reader, include_read, origin, agent, since, since_id, idle)
     return conn.execute(f"SELECT count(*) FROM board_posts p WHERE {where}", params).fetchone()[0]
 
 
