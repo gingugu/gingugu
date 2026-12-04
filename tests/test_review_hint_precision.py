@@ -55,7 +55,7 @@ def test_waiting_on_ignores_the_next_sentences_opening_word(content: str) -> Non
     "content",
     [
         "PR #947 still open, waiting on Joe to review it.",
-        "Complete and verified, AWAITING Mr. Boomtastic's go to commit.",
+        "Complete and verified, AWAITING Mr. Smith's go to commit.",
         "Blocked on Dr. Alvarez signing the form.",
         # A hard-wrapped line is still one sentence.
         "the whole sail ran inside a block, still awaiting\ncode-owner review from Baskar",

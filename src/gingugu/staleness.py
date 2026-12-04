@@ -86,7 +86,7 @@ _AGENT_WINDOW = 60
 
 # Where the agent window stops: a sentence end, or a blank line. Without it the
 # next sentence's opening word ("...waiting for a tool. Had I...") reads as a
-# proper noun. Honorifics are not sentence ends ("awaiting Mr. Boomtastic's go"),
+# proper noun. Honorifics are not sentence ends ("awaiting Mr. Smith's go"),
 # and a single newline is not either - memories are routinely hard-wrapped.
 _SENTENCE_END = re.compile(r"(?<!\bMr)(?<!\bMrs)(?<!\bMs)(?<!\bDr)[.!?](?=\s|\*)|\n[ \t]*\n")
 
@@ -112,7 +112,7 @@ def _is_quoted(content: str, match: re.Match[str]) -> bool:
     window = content[max(0, match.start() - _QUOTE_WINDOW) : match.end() + _QUOTE_WINDOW]
     literal = re.escape(match.group(0))
     # Only " and ` count as delimiters. A bare ' is far more often a possessive
-    # or contraction ("Boomtastic's", "PR'd") than a quote, and treating it as
+    # or contraction ("Smith's", "PR'd") than a quote, and treating it as
     # one makes ordinary prose look cited.
     return bool(
         re.search(

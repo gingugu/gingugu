@@ -57,7 +57,7 @@ def test_top_k_bounds_each_nodes_own_picks():
 
 
 def test_hub_tags_above_max_df_make_no_edges():
-    tags = {f"n{i}": ["mr-boomtastic"] for i in range(10)}
+    tags = {f"n{i}": ["my-name"] for i in range(10)}
     assert tag_edges(tags, top_k=5, max_df=5) == []
 
 

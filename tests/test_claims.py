@@ -224,7 +224,7 @@ def test_apostrophes_do_not_read_as_quotes() -> None:
     """A bare ' is a possessive far more often than a delimiter."""
     (claim,) = cm.extract_claims(
         "",
-        "PR #7 open - awaiting Mr. Boomtastic's go, not yet PR'd",
+        "PR #7 open - awaiting Mr. Smith's go, not yet PR'd",
         namespace_default="gingugu",
     )
     assert claim.state == cm.STATE_OPEN

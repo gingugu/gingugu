@@ -10,7 +10,7 @@ Three things keep this from wiring the whole brain into one hairball:
 * **Top-k per node.** Each memory keeps its ``top_k`` strongest pairs; the edge
   set is the union of every node's picks, so a node can end up with more than
   ``top_k`` edges (others picked it) but never fewer than it could have had.
-* **max_df.** A tag on more than ``max_df`` memories (``mr-boomtastic``,
+* **max_df.** A tag on more than ``max_df`` memories (a user's own name tag,
   ``reflection``) contributes no pairs at all. Its IDF is near zero anyway, and
   skipping it is what keeps the pair count bounded by ``max_df * N`` instead of
   ``N^2``.

@@ -1094,7 +1094,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   lines (a table defined nowhere here, only when the repo defines at least one; a
   definition other files use; a drop other files still use), on a 1s scan budget, silent
   while the map is incomplete. Switch `MEMORY_XRAY_TABLES`. No migration.
-- **Codebase X-ray: dependency X-ray (X8a, released in 0.61.0; X8b lockfile depth, unreleased).** Third-party packages never
+- **Codebase X-ray: dependency X-ray (X8a, released in 0.61.0; X8b lockfile depth, released in 0.62.0).** Third-party packages never
   appear in the import graph, so which ones the code leans on, and whether the manifests
   agree, was unanswered. `xray/dep_manifests.py` parses declarations (pyproject
   `[project.dependencies]`, optional-dependencies and dependency-groups;
@@ -1317,7 +1317,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   answer the same way. The `gingugu credential delete` CLI asks at a real
   terminal - it refuses a non-TTY stdin and has no `--yes`, stopping accidents and
   piping, not an agent with a shell.
-- **Local credential exec (board row 6, unreleased).** `gingugu credential exec --env
+- **Local credential exec (was board row 6, released in 0.62.0).** `gingugu credential exec --env
   VAR=service/field [--env ...] -- CMD [ARGS...]` (`credential_exec.py`, routed from
   `credential_cli.py`) is built in place of a network secrets broker (the 2026-12-03 review):
   each field is read from this machine's keychain (non-secret fields too) and handed only to

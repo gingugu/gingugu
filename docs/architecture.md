@@ -893,7 +893,7 @@ a mechanism rather than asserting a status:
 - **Nothing counts inside quotes or backticks.** A memory citing
   `"expire 2026-06-29"` is describing the phrase, not claiming the state.
   Only `"` and `` ` `` delimit - a bare `'` is far more often a possessive
-  ("Boomtastic's") or a contraction ("PR'd") than a quote. A match that
+  ("Smith's") or a contraction ("PR'd") than a quote. A match that
   crosses a quote mark (`open ... ("PR #154`) is half citation and counts as
   quoted too.
 - **Nothing counts inside a `[[wiki-link]]`.** A link cites another memory by

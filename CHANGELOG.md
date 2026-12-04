@@ -360,7 +360,7 @@ The X-ray extractor version is 10, so every graph cache rebuilds once.
   every 14 days forever, because any write only reset the clock. `waiting-on`
   now looks for who is being waited on only within the same sentence, so
   "waiting for a tool. Had I..." no longer reads "Had" as a person, while
-  "awaiting Mr. Boomtastic's go" still flags. Measured on a live 110-flag
+  "awaiting Mr. Smith's go" still flags. Measured on a live 110-flag
   backlog: `waiting-on` 40 -> 14.
 
 ---

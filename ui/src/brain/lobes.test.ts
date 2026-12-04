@@ -10,7 +10,7 @@ const NS = [
   { id: 'g', name: 'gingugu', count: 600 },
   { id: 'd', name: 'acme', count: 1400 },
   { id: 't', name: 'acme-ledger', count: 80 },
-  { id: 'p', name: 'playtronics', count: 26 },
+  { id: 'p', name: 'games', count: 26 },
 ]
 
 describe('lobeAnchors', () => {

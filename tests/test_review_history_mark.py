@@ -24,11 +24,11 @@ import pytest
 from gingugu.staleness import REVIEW_HINT_AFTER_DAYS, history_mark, review_signals
 
 _OLD = (datetime.now(UTC) - timedelta(days=REVIEW_HINT_AFTER_DAYS + 30)).isoformat()
-NARRATED = "Opened the fix. Awaiting Mr. Boomtastic's merge. (It merged 2026-07-07.)"
+NARRATED = "Opened the fix. Awaiting Mr. Smith's merge. (It merged 2026-07-07.)"
 # Expired after the fixture's _OLD confirmation, so the date is not already
 # reconciled (an expiry the memory was confirmed after stays quiet by design).
 _EXPIRY = (datetime.now(UTC) - timedelta(days=5)).date().isoformat()
-EXPIRED = f"Token rotation note. Awaiting Mr. Boomtastic's merge. Expires {_EXPIRY}."
+EXPIRED = f"Token rotation note. Awaiting Mr. Smith's merge. Expires {_EXPIRY}."
 
 
 # --- 1. the pure function -----------------------------------------------------
