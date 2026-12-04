@@ -215,7 +215,7 @@ deterministic, no LLM-as-judge). Committed synthetic fixture for CI regression;
 real-brain golden sets + baseline reports live in gitignored `bench/local/`.
 Run: `uv run python -m bench [--db <real-brain.db>]`.
 
-**`scripts/`** — `release.py` (cut a release, inside the `tui.run` show), `fleet.py`
+**`scripts/`** — `release.py` (cut a release, inside the `tui.run` show; stamps `status.md` In Flight entries "RELEASED in X.Y.Z" in the release commit), `fleet.py`
 (roll it out to every machine), `cli_demo.py` (plays every CLI effect and the loop with a
 canned sample: `--party N`, `--ladder`, `--capture FILE`) and `live_rig.py` (a throwaway Claude Code project that runs this
 checkout's doorway, hook and server on a scratch brain: `--headless PROMPT`,

@@ -41,8 +41,12 @@ publishes to PyPI, which cannot be taken back:
 uv run python scripts/release.py X.Y.Z --summary "<subject>" --body-file <file>
 ```
 
-It bumps, relocks, rolls the CHANGELOG, commits, tags, pushes, watches
-`release.yml`, and returns once PyPI's index serves the wheel.
+It bumps, relocks, rolls the CHANGELOG, stamps `.ai/plans/status.md` (every In
+Flight entry this release ships gets "RELEASED in X.Y.Z", newest first, stopping
+at the first one already stamped; the Last updated line takes the date), commits,
+tags, pushes, watches `release.yml`, and returns once PyPI's index serves the
+wheel. Board rows are prose: it prints any still saying "unreleased" - reword
+those in a follow-up PR (a shipped row comes off the board).
 
 ### 4. Roll out
 

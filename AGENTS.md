@@ -235,7 +235,7 @@ src/gingugu/
 ui/                  → Memory Explorer (React/Vite 3D frontend + vitest; api.py dev shim over webui; dump_static.py builds the static demo data)
 docs/                → architecture.md (mermaids = source of truth), roadmap.md, future-architecture.md
 tests/               → pytest suites (unit + integration MCP flows)
-scripts/             → release.py (cut a release), fleet.py (roll it out to every machine),
+scripts/             → release.py (cut a release; stamps status.md In Flight entries), fleet.py (roll it out to every machine),
                        cli_demo.py (plays every CLI effect and the loop),
                        live_rig.py (this checkout's doorway, hook and server live in a
                        throwaway Claude Code project on a scratch brain)
