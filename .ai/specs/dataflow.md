@@ -946,22 +946,29 @@ both        -> unread: files too big to read or cut at the 200-name cap (TableMa
 MEMORY_XRAY_TABLES=off -> ValueError; gingugu serve -> refused (the brain never reads a path)
 ```
 
-**Dependency X-ray (X8a, `xray/dep_tool.py`).** `code_xray` `deps` / `gingugu xray deps`
+**Dependency X-ray (X8a + X8b lockfile depth, `xray/dep_tool.py`).** `code_xray` `deps` / `gingugu xray deps`
 read the checkout's own git file list and answer locally; nothing is cached and no hook reads it yet:
 
 ```
 scan.read_sources(repo)  -> source files + manifests (pyproject, requirements*.txt,
                             package.json, go.mod; 1 MB per file, 64 MB in all)
 dep_manifests            -> Declared(eco, name, spec, path, line, dev, indirect)
+dep_locks                -> uv.lock, package-lock.json (v2/v3), pnpm-lock.yaml (v6/v9),
+                            go.sum (versions only): Index of versions, closure, depth;
+                            own 16 MB read cap (MAX_LOCK_BYTES)
 dep_imports              -> per source file, the import specs
 dep_scan.match           -> import -> package: PEP 503 name + alias table (python),
                             module-path prefix (go); stdlib, relative, sibling and
                             same-folder imports are not packages
 files given -> per file: the packages it imports, each with declared_in, importers,
                source_importers, flag
+lookup      -> python import -> distribution via the alias table; go import path ->
+               its module; row gets versions, transitive (None without a graph), via
+               (declared packages bringing in a locked undeclared import) and depth
+               (0 declared+locked; shortest hops from via otherwise; None without a graph)
 no files    -> every package, flagged ones first ('not declared', 'dev dependency, imported
                by source', 'declared, imported nowhere'), then by source importers; totals
-               {packages, not_declared, dev_in_source, imported_nowhere}; limit capped at
+               {packages, not_declared, dev_in_source, imported_nowhere, locked, lockfiles}; limit capped at
                200; text <= 8800 chars
 MEMORY_XRAY_DEPS=off -> ValueError; gingugu serve -> refused (the brain never reads a path)
 ```

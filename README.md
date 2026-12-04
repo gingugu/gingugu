@@ -174,7 +174,10 @@ Columns and ORM use through model classes are out of scope (the import graph cov
 `pyproject.toml`, `requirements*.txt`, `package.json` and `go.mod`, and lists each package with where
 it is declared and which files import it, load-bearing first, with the packages imported but not
 declared, dev dependencies that source imports, and packages declared but imported nowhere on top.
-With `files`, the packages each file imports. Direct imports only: lockfiles are not read yet.
+With `files`, the packages each file imports. It also reads the lockfiles (`uv.lock`,
+`package-lock.json`, `pnpm-lock.yaml`, `go.sum`): each package gets its locked versions and how many
+packages it pulls in, and an undeclared import the lock provides names the packages that bring it in
+and how deep.
 `action: "surface"` (or `gingugu xray surface`) is the attack-surface map: every entry point (an
 MCP tool, an HTTP route, a CLI command, a queued task, a script's `main`, an AWS Lambda handler) with the dangerous calls
 it reaches through the call graph - command execution, code evaluation, deserialisation, SQL built
@@ -1100,7 +1103,12 @@ It installs:
   nowhere" and listed one-sided first, then load-bearing first. Python names match by PEP 503
   spelling and a short alias table (`PIL` is Pillow), Go by module path prefix; a sibling or
   same-folder script is not a package. A package imported only dynamically, or used only as a CLI
-  or plugin, reads as imported nowhere. `MEMORY_XRAY_DEPS=off` disables it.
+  or plugin, reads as imported nowhere. Lockfiles (`uv.lock`, `package-lock.json` v2/v3,
+  `pnpm-lock.yaml` v6/v9, `go.sum`) add each package's locked `versions`, `transitive` (how many
+  packages it pulls in), and for an undeclared import the lock provides, `via` (the declared
+  packages that bring it in) and `depth` (shortest hops); it stays flagged "not declared", since
+  it breaks when that package drops it. `go.sum` has versions only, no graph.
+  `MEMORY_XRAY_DEPS=off` disables it.
   `code_xray routes` (and `gingugu xray routes`) joins the routes this repo serves to the
   calls that reach them, so a frontend's `fetch('/api/users')` and its handler meet. A first
   read adds `Routes: serves POST /api/users (called by web/api.ts:12); calls /api/orders
@@ -1468,7 +1476,7 @@ Environment variables (all optional):
 | `MEMORY_XRAY_DOCS` | `on` | Set `off` to drop the docs map: the `Docs citing the changed files:` and `Docs still citing a deleted or renamed file:` sections of the X-ray brief, the `code_xray` `docs` action, which then refuses, and the hook lines `Docs cite it` (a file's first read, the edit note, the Bash X-ray) and `Docs still cite it` (a file a command deleted). A doc cites a file only by a path that resolves to exactly one file; a sibling checkout's doc only by a repo-qualified path (`name/path` or `owner/name/path`), a GitHub link to this repo, or prose placing a path in it ("lives in owner/name, as path") |
 | `MEMORY_XRAY_ENV` | `on` | Set `off` to drop the env map: the `code_xray` `env` action, which then refuses, and the hook lines `Env: reads ...; sets ...` (a file's first read) and `Env: reads NAME, set nowhere in this repo` (the edit note). The map reads literal names in known read and set forms (Python, TS/JS, Go, shell, Dockerfile, YAML `env` blocks, Terraform `environment` blocks, `.env.example`-style templates), keeps names and line numbers only, and never opens a real dotenv file (`.env`, `.env.local`, `.envrc`, ...) |
 | `MEMORY_XRAY_TABLES` | `on` | Set `off` to drop the table map: the `code_xray` `tables` action, which then refuses, and the hook lines `Tables: defines ...; uses ...` (a file's first read) and the edit note's table lines (a table defined nowhere here, a definition other files use, a drop other files still use). The map reads `CREATE`/`DROP`/`ALTER TABLE`, SQLAlchemy `__tablename__`/`Table(...)`, Alembic `op.create_table`/`op.drop_table` and `FROM`/`JOIN`/`INTO`/`UPDATE` uses (UPPERCASE keywords in code files), and keeps names and line numbers only. The `db:<table>` sinks of `action: "surface"` come from the same map, so `off` drops those too |
-| `MEMORY_XRAY_DEPS` | `on` | Set `0`, `off` or `false` to drop the dependency map: the `code_xray` `deps` action, which then refuses. It reads `pyproject.toml`, `requirements*.txt`, `package.json` and `go.mod` and the imports of the checkout's tracked source files, and keeps names and line numbers only |
+| `MEMORY_XRAY_DEPS` | `on` | Set `0`, `off` or `false` to drop the dependency map: the `code_xray` `deps` action, which then refuses. It reads `pyproject.toml`, `requirements*.txt`, `package.json` and `go.mod`, the lockfiles (`uv.lock`, `package-lock.json`, `pnpm-lock.yaml`, `go.sum`) and the imports of the checkout's tracked source files, and keeps names and line numbers only |
 | `MEMORY_XRAY_SURFACE` | `on` | Set `off` to drop the hook lines of the attack-surface map: the read hook's `Surface: entry points here ...` and `Surface: sinks here reached from entry points ...`, and the edit note's reach lines. `code_xray` `surface` itself still answers |
 | `MEMORY_XRAY_ROUTES` | `on` | Set `off` to drop the route map: the `code_xray` `routes` action, which then refuses, the read hook's `Routes: serves ...; calls ...` line and the edit note's route lines (a call served nowhere here, a route no longer served that other files still call); the read line also marks a call served nowhere here, but only when the map is trustworthy. The map joins the routes the surface map finds to the calls that reach them; it keeps names and line numbers only |
 | `MEMORY_XRAY_LINKS` | `on` | Set `off` to drop cross-repo links: the `Other repos leaning on these files` and `Ripple across repos` sections of the X-ray brief, and the `code_xray` `links` action, which then refuses, and the hook lines `Other repos lean on this one` (map on arrival), `Other repos lean on it` (a file's first read) and the outside-repos line of the edit note. Nothing is declared in any repo; the other checkouts are the same siblings the docs map reads |

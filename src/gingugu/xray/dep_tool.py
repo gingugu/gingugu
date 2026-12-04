@@ -10,21 +10,21 @@ the checkout is, like ``table_tool``; switch ``MEMORY_XRAY_DEPS``.
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path, PurePosixPath
 
-from . import dep_imports, dep_manifests, dep_scan, local
+from . import dep_imports, dep_locks, dep_manifests, dep_scan, local
 from .brief import _safe
+from .dep_render import MAX_CHARS, render  # noqa: F401 - re-exported
 from .dep_scan import Declared
 from .env_hook import _is_test
-from .hook_common import _show
 from .scan import is_manifest, read_sources
 
 ACTIONS = ("deps",)
 MAX_LIMIT = 200
-MAX_CHARS = 8800
 MAX_FILE_BYTES = 1_000_000
 MAX_TOTAL_BYTES = 64_000_000
-SHOWN = 3
+MAX_LOCK_BYTES = 16_000_000  # X8b: a lockfile has its own cap; package-lock.json runs to MBs
 NOT_DECLARED = "not declared"
 DEV_IN_SOURCE = "dev dependency, imported by source"
 NOWHERE = "declared, imported nowhere"
@@ -37,16 +37,20 @@ CAVEAT = (
 )
 
 
+_BUILD_CONFIG = re.compile(
+    r"(?:vite|vitest|webpack|jest|eslint|rollup|postcss|tailwind|playwright)"
+    r"\.config\.(?:js|cjs|mjs|ts|cts|mts)$"
+)
+
+
 def enabled() -> bool:
     return os.environ.get("MEMORY_XRAY_DEPS", "on").lower() not in ("0", "off", "false")
 
 
-def _fit(lines: list[str]) -> str:
-    text = "\n".join(lines)
-    if len(text) <= MAX_CHARS:
-        return text
-    cut = text.rfind("\n", 0, MAX_CHARS)  # whole lines, never one cut mid-way
-    return text[: cut if cut > 0 else MAX_CHARS]
+def is_source(path: str) -> bool:
+    """Whether ``path`` makes a package load-bearing - not a test and not a build
+    tool's own config (``vite.config.ts``); an app's ``app.config.ts`` is source."""
+    return not _is_test(path) and not _BUILD_CONFIG.match(path.rsplit("/", 1)[-1])
 
 
 def _key(eco: str, name: str) -> tuple[str, str]:
@@ -136,7 +140,7 @@ def _rows(decls: list[Declared], imports: dict[str, list[tuple]]) -> tuple[list[
         files = sorted(set(g.get("files", [])))
         if g["decls"] and all(d.indirect for d in g["decls"]) and not files:
             continue  # a transitive require nobody imports is not a finding
-        source = sum(not _is_test(f) for f in files)
+        source = sum(is_source(f) for f in files)
         rows.append(
             {
                 "ecosystem": g["eco"],
@@ -161,56 +165,57 @@ def _rows(decls: list[Declared], imports: dict[str, list[tuple]]) -> tuple[list[
     return rows, per_file
 
 
-def _where(locs: list[dict]) -> str:
-    shown = ", ".join(f"{_show(w['path'])}:{w['line']}" for w in locs[:SHOWN])
-    return shown + (f" (+{len(locs) - SHOWN} more)" if len(locs) > SHOWN else "")
+def _lock_name(eco: str, name: str, idx: dep_locks.Index) -> str:
+    """The lockfile's spelling of a row: a Go import path climbs to its module, a
+    Python import name to its distribution."""
+    if eco == "python":
+        norm = dep_scan.normalize(name)
+        return dep_scan.ALIASES.get(norm, norm) if not idx.versions(eco, norm) else norm
+    while eco == "go" and "/" in name and not idx.versions(eco, name):
+        name = name.rsplit("/", 1)[0]
+    return name
 
 
-def _count(n: int, what: str) -> str:
-    return f"{n} {what} file" + ("" if n == 1 else "s")
-
-
-def _row_line(r: dict) -> str:
-    where = f"declared in {_where(r['declared_in'])}" if r["declared_in"] else ""
-    name = _show(r["name"])
-    if r["flag"] is None:
-        return f"- {name}: {where}, imported by {_count(r['source_importers'], 'source')}"
-    parts = [where] if where else []
-    if r["importers"]:
-        parts.append(f"imported by {r['importers']} {'file' if r['importers'] == 1 else 'files'}")
-    return f"- {name}: {r['flag']}" + (f" ({', '.join(parts)})" if parts else "")
-
-
-def render(data: dict, name: str) -> str:
-    """Compact text for an agent; every path and name is quoted by ``_show``."""
-    if "files" in data:
-        lines = [
-            f"GINGUGU X-RAY DEPS: {_show(name)} - packages of {len(data['files'])} named files"
-        ]
-        for f in data["files"]:
-            lines.append(f"- {_show(f['path'])}" + ("" if f["packages"] else ": none"))
-            lines.extend("  " + _row_line(r) for r in f["packages"])
-        return _fit(lines)
-    t = data["totals"]
-    lines = [
-        f"GINGUGU X-RAY DEPS: {_show(name)} - {t['packages']} packages, {t['not_declared']} "
-        f"imported but not declared, {t['dev_in_source']} dev dependencies imported by source, "
-        f"{t['imported_nowhere']} declared but imported nowhere. One-sided first:"
-    ]
-    lines.extend(_row_line(r) for r in data["packages"])
-    return _fit(lines)
+def _enrich(rows: list[dict], idx: dep_locks.Index) -> None:
+    """Versions, what each pulls in, who brings it, how deep: in place, from the lock."""
+    roots: dict[str, dict[str, set[str]]] = {}
+    for r in rows:
+        if r["declared_in"]:
+            roots.setdefault(r["ecosystem"], {})[r["name"]] = idx.closure(
+                r["ecosystem"], _lock_name(r["ecosystem"], r["name"], idx)
+            )
+    for r in rows:
+        eco = r["ecosystem"]
+        look = _lock_name(eco, r["name"], idx)
+        r["versions"] = idx.versions(eco, look)
+        graph = eco != "go" and bool(r["versions"])
+        r["transitive"] = len(idx.closure(eco, look)) if graph else None
+        via: list[str] = []
+        if not r["declared_in"] and r["versions"]:
+            via = sorted(n for n, c in roots.get(eco, {}).items() if look in c)
+        r["via"] = via
+        r["depth"] = (
+            0 if (graph and r["declared_in"]) else idx.depth(eco, via, look) if via else None
+        )
 
 
 def _public(row: dict) -> dict:
     return {k: v for k, v in row.items() if k != "_key"}
 
 
-def _read(repo: Path) -> tuple[dict[str, bytes], dict[str, bytes]]:
-    """Sources and manifests of the checkout's own file list (git-tracked, not ignored)."""
+def _read(repo: Path) -> tuple[dict[str, bytes], dict[str, bytes], dict[str, bytes]]:
+    """Sources, manifests and lockfiles of the checkout's own file list (git-tracked,
+    not ignored); a lockfile has its own, larger size cap."""
     sources, found, _ = read_sources(
         repo, MAX_FILE_BYTES, dep_imports.EXTENSIONS, dep_scan.MANIFESTS, MAX_TOTAL_BYTES
     )
-    return sources, {p: b for p, b in found.items() if is_manifest(p, dep_scan.MANIFESTS)}
+    _, locks, _ = read_sources(repo, MAX_LOCK_BYTES, (), dep_locks.LOCKFILES, MAX_LOCK_BYTES)
+    manifests = {p: b for p, b in found.items() if is_manifest(p, dep_scan.MANIFESTS)}
+    return (
+        sources,
+        manifests,
+        {p: b for p, b in locks.items() if is_manifest(p, dep_locks.LOCKFILES)},
+    )
 
 
 def answer(
@@ -226,8 +231,10 @@ def answer(
     repo = local.root(path)
     named = local.file_list(files)
     rel = [p for p in local.seeds(named, repo) if p] if named else None
-    sources, manifests = _read(repo)
+    sources, manifests, lockfiles = _read(repo)
     rows, per_file = _rows(dep_scan.declared(manifests), _imports(sources, manifests))
+    locks = dep_locks.locked(lockfiles)
+    _enrich(rows, dep_locks.Index(locks))
     if rel:
         by_key = {r["_key"]: _public(r) for r in rows}
         data = {
@@ -244,6 +251,13 @@ def answer(
                 "not_declared": sum(r["flag"] == NOT_DECLARED for r in rows),
                 "dev_in_source": sum(r["flag"] == DEV_IN_SOURCE for r in rows),
                 "imported_nowhere": sum(r["flag"] == NOWHERE for r in rows),
+                "locked": len(
+                    {
+                        (lk.eco, dep_scan.normalize(lk.name) if lk.eco == "python" else lk.name)
+                        for lk in locks
+                    }
+                ),
+                "lockfiles": sorted({lk.path for lk in locks}),
             },
         }
     return {"ok": True, **data, "text": render(data, repo.name), "caveat": CAVEAT}
