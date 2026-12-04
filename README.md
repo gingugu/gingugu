@@ -610,7 +610,7 @@ off the machine, while `into` keeps it in a local 0600 file. Set
 `credential_delete` is confirmed like every other delete (see **Deletes** below),
 and the vault checks it itself, on this machine.
 
-The vault also has a CLI, in remote mode too, to list and delete credentials by hand:
+The vault also has a CLI, in remote mode too, to list and delete credentials by hand, and to run a command with vault fields in its environment:
 
 ```bash
 gingugu credential list                        # names and fields, never a secret value
@@ -619,6 +619,24 @@ gingugu credential delete my-api --field token # one field only
 ```
 
 `delete` needs a real terminal: input cannot be piped, and there is no `--yes`.
+
+`exec` resolves each `VAR=service/field` from this machine's keychain and hands the values only to
+the child's environment: not argv, stdout, logs or the DB. The command runs as an argv list, never
+through a shell, with stdin, stdout and stderr inherited; a vault value wins over a parent variable
+of the same name.
+
+```bash
+gingugu credential exec --env API_TOKEN=my-api/token -- curl -H "Authorization: Bearer $API_TOKEN" ...
+```
+
+It is all or nothing: an unknown service or field, a locked keychain, any keychain error or no vault
+yet exits 125 before the command starts. Then 127 (not found), 126 (not executable), 128+N for a
+signal, else the command's own code; a usage error or `MEMORY_CREDENTIALS_ENABLED=false` exits 2.
+An expired service still resolves, with a warning on stderr. It is local only: no MCP tool, no HTTP
+path, and in remote mode it reads this machine's keychain. gingugu never prints a value, but anything
+the command itself prints is seen by whoever reads its output (an agent transcript, for one); the gate
+there is the agent's shell permission, the same as `credential_get(into=)` followed by reading the
+file. A value in a process environment is also readable by the same OS user (`ps e`).
 
 **Deletes.** Every destructive tool (hard `memory_forget`, cascading namespace
 delete, `memory_consolidate` with `keep_originals=false`, overwriting

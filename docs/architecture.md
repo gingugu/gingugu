@@ -2476,6 +2476,18 @@ Remove a service bundle or a specific field. Cleans up Keychain entries.
   by hand at a terminal (asks for the service name typed back; see `gingugu
   credential list` to find names; secret values are never printed).
 
+**Local credential exec.** `gingugu credential exec --env VAR=service/field [--env ...] --
+CMD [ARGS...]` (`credential_exec.py`, routed from `credential_cli.py`) resolves each field
+from this machine's OS keychain and passes the values only to the child's environment, never
+argv, stdout, logs or the DB. The command runs as an argv list, never through a shell; stdio
+is inherited; a vault value wins over a parent variable. All or nothing: an unknown service
+or field, a locked keychain, any backend error (named by type only), a NUL byte in a value, or
+no vault yet (no DB is created) exits 125 before the child starts; 127 not found, 126 not
+executable, 128+N for a signal, else the child's code; usage errors and a vault turned off exit
+2 before the vault is opened. An expired service still resolves, with a stderr warning. No MCP
+tool and no HTTP path: it is local only, also in remote mode. Built in place of a network
+secrets broker. Caveat: gingugu never prints a value, but anything the command itself prints is seen by whoever reads its output (an agent transcript, for one); the gate there is the agent's shell permission, the same as `credential_get(into=)` followed by reading the file. A value in a process environment is also readable by the same OS user (`ps e`).
+
 ### Expiry Behavior
 
 - `credential_list` with `check_expiry=true` computes status per service:
@@ -2665,7 +2677,8 @@ src/gingugu/
 ├── remote.py               # `gingugu remote`: local (default) or a remote brain, per machine
 ├── remote_args.py          # usage text + argparse for `gingugu remote`, mint ssh argv
 ├── remote_tls.py           # Client TLS: pins, verify_for, downgrade refusal, login's live check, diagnose/speaks_tls
-├── credential_cli.py       # `gingugu credential list|delete`: the vault by hand, at a terminal
+├── credential_cli.py       # `gingugu credential list|delete|exec`: the vault by hand, at a terminal; `exec` routes to credential_exec.py
+├── credential_exec.py      # `gingugu credential exec --env VAR=service/field -- CMD`: vault fields into a child's environment only
 ├── showable.py             # clean(): strips ESC sequences, C0/C1, zero-width and bidi from untrusted text before a terminal shows it
 ├── confirm.py              # Destructive tools take `confirm`; omitted, a dialog (MCP elicitation) where the client can show one; MEMORY_CONFIRM_DESTRUCTIVE opt-out
 ├── destructive.py          # The big-delete gate: what counts as big, the hook's single-use approvals, the per-session hard-delete count
