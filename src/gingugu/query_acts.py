@@ -37,12 +37,13 @@ def _ids(raw: object) -> list[str]:
     return [i for i in ids if isinstance(i, str)] if isinstance(ids, list) else []
 
 
-def _surfaced(conn: sqlite3.Connection, session_id: str) -> list[tuple[str, list, list]]:
-    """The session's newest queries, newest first: (id, ranked hits, extras)."""
+def _surfaced(conn: sqlite3.Connection, sessions: list[str]) -> list[tuple[str, list, list]]:
+    """The sessions' newest queries, newest first: (id, ranked hits, extras)."""
+    marks = ", ".join("?" for _ in sessions)
     rows = conn.execute(
-        "SELECT id, result_ids, extra_ids FROM query_log WHERE session_id = ? "
+        f"SELECT id, result_ids, extra_ids FROM query_log WHERE session_id IN ({marks}) "
         "ORDER BY created_at DESC, rowid DESC LIMIT ?",
-        (session_id, LOOKBACK_QUERIES),
+        (*sessions, LOOKBACK_QUERIES),
     ).fetchall()
     return [(qid, _ids(hits), _ids(extras)) for qid, hits, extras in rows]
 
@@ -57,11 +58,19 @@ def _attribute(queries: list, memory_id: str) -> tuple[str | None, int | None]:
 
 
 def record(
-    conn: sqlite3.Connection, *, act: str, memory_ids: list[str], session_id: str | None
+    conn: sqlite3.Connection,
+    *,
+    act: str,
+    memory_ids: list[str],
+    session_id: str | None,
+    agent_session: str | None = None,
 ) -> int:
     """Log one act on each distinct memory. Returns the rows written.
 
-    Without a session there is no query to tie it to; the act is still kept.
+    The query is looked for under the MCP ``session_id`` and the
+    ``agent_session`` key both: the prompt hook logs the user's own words under
+    the agent session, the one name it shares with a tool call. With neither
+    there is no query to tie the act to; it is still kept.
     """
     if act not in ACTS:
         raise ValueError(f"unknown act {act!r}; expected one of {ACTS}")
@@ -69,7 +78,8 @@ def record(
     if not ids:
         return 0
     try:
-        queries = _surfaced(conn, session_id) if session_id else []
+        sessions = list(dict.fromkeys(s for s in (session_id, agent_session) if s))
+        queries = _surfaced(conn, sessions) if sessions else []
         now = utcnow_iso()
         rows = [
             (str(uuid.uuid4()), session_id, act, mid, *_attribute(queries, mid), now) for mid in ids

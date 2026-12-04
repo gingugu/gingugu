@@ -14,7 +14,7 @@ import sqlite3
 
 import pytest
 
-from gingugu import prompt_hook, tool_hook, tripwire
+from gingugu import agent_session, prompt_hook, tool_hook, tripwire
 from gingugu.database import Database
 from gingugu.models import MemoryType
 from gingugu.namespaces import NamespaceManager
@@ -99,7 +99,7 @@ def test_a_trip_is_logged_and_a_miss_is_not(brain, capsys):
     assert tool == "tripwire"
     assert query == MERGE["command"]
     assert json.loads(result_ids) == [mem_id]
-    assert session == "cc-1"
+    assert session == agent_session.key("cc-1")
 
 
 def test_a_non_matching_call_is_silent(brain, capsys):

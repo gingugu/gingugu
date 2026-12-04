@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Your own prompts can now be labelled with what came of them.** The prompt
+  hook logged Claude Code's session id while every tool call carried the MCP
+  session id, so a fetch or update after a prompt never tied back to it. The
+  prompt hook and the tripwire now log the hashed agent session instead, and
+  the act log looks for a query under both session names, newest wins. The raw
+  Claude Code session id is no longer stored in the query log. No migration;
+  rows logged before this keep their old id and stay unjoined.
+
 - **`credential_get` no longer reveals a secret over HTTP.** Under
   `gingugu serve`, `reveal=true` now returns an error that names `gingugu serve`,
   even for the owner token: an inline secret leaves the serve host unlogged, and

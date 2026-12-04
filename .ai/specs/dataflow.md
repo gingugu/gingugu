@@ -393,7 +393,8 @@ copy of what was asked. `query_acts` (migration 022) is never pruned either:
 ```
 memory_search ids | memory_excerpt | memory_update | memory_relate | memory_forget
   → on success: store.log_act(act, ids) → query_acts.record
-    → the same MCP session's last 200 query_log rows, newest first; the first
+    → the same MCP session's, or the same agent session's (`agent_session.current()`,
+      the key hook rows carry), last 200 query_log rows, newest first; the first
       that returned the memory claims it: in its result_ids → query_id + rank
       (1-based); in its extra_ids → query_id, rank NULL; none → both NULL
     → no session: no lookup, the row is still written (session_id NULL)
@@ -532,8 +533,9 @@ UserPromptSubmit event  →  .claude/hooks/user_prompt_recall.py (pure stdlib)
     surfaced nothing is still a row. The sweep stays read-only; this opens its
     own short write connection (mode=rw, never creates a file, 0.5s busy
     timeout), swallows every exception, and skips a store not yet at
-    migration 015. Rows carry Claude Code's session id, so they do not join
-    to access_log
+    migration 015. Rows carry the hashed agent session (`agent_session.key` of
+    Claude Code's session id), never the raw id: they do not join to
+    access_log, but `query_acts` finds them through the agent session
   → hookSpecificOutput.additionalContext: mail and memories in ONE block,
     systemMessage "gingugu: N memories surfaced, M board posts" (each part
     only when nonzero); or silence

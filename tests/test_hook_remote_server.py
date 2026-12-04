@@ -16,7 +16,7 @@ import anyio
 import httpx2
 import pytest
 
-from gingugu import prompt_hook, tripwire
+from gingugu import agent_session, prompt_hook, tripwire
 from gingugu.database import Database
 from gingugu.grants import Grant
 from gingugu.models import MemoryType
@@ -104,7 +104,7 @@ async def test_recall_ranks_on_the_brain_and_logs_the_prompt(brain, served):
     assert "Proxy replays initialize after a restart" in body["context"]
     assert MARKER not in json.dumps(body)  # hidden-ns was never asked for
     ((tool, query, ids, session),) = _log(brain)
-    assert tool == "hook" and session == "cc-9"
+    assert tool == "hook" and session == agent_session.key("cc-9")
     assert "proxy come back" in query and json.loads(ids) == [brain.mem_id]
 
 
@@ -176,7 +176,8 @@ async def test_a_trip_is_logged_on_the_brain(brain, served):
     r = await _post(served, "/hook/trip", {**body, "namespaces": ["crow"]}, brain.machine)
     assert r.status_code == 200
     ((tool, query, ids, session),) = _log(brain)
-    assert tool == "tripwire" and query.startswith("gh pr merge") and session == "cc-9"
+    assert tool == "tripwire" and query.startswith("gh pr merge")
+    assert session == agent_session.key("cc-9")
 
 
 @pytest.mark.parametrize("body", [{"ids": "x"}, {"text": 1}, {"namespaces": [None]}])

@@ -76,6 +76,7 @@ def _log_trip(db_path: Path, session_id: str, text: str, ids: list[str], ns: lis
     every tool call, and a row per call would bury the trips in noise."""
     import sqlite3
 
+    from . import agent_session
     from .query_log import record
     from .recall_sweep import sqlite_uri
 
@@ -85,7 +86,12 @@ def _log_trip(db_path: Path, session_id: str, text: str, ids: list[str], ns: lis
         return
     try:
         if record(
-            conn, tool="tripwire", query=text, result_ids=ids, namespaces=ns, session_id=session_id
+            conn,
+            tool="tripwire",
+            query=text,
+            result_ids=ids,
+            namespaces=ns,
+            session_id=agent_session.key(session_id),
         ):
             conn.commit()
     except Exception:  # noqa: BLE001
