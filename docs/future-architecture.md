@@ -321,7 +321,7 @@ governance fixes that don't require a full architectural shift.
 ## Acknowledgments
 
 The reframing in this document was sharpened by an external review by
-Mr. Boomtastic's GPT *Tyrone* on 2026-06-14. The full transcript was
+the user's GPT *Tyrone* on 2026-06-14. The full transcript was
 preserved in the project memory store. Several specific framings —
 *"persistent cognitive runtime for agents"*, the brainstem analogy,
 the proposal-flow JSON structure, and the convergence-with-action-

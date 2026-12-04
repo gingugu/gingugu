@@ -1,10 +1,12 @@
 # Project Status
 
-_Last updated: 2026-12-04 (local credential exec built on feature/credential-exec, unreleased; X8b lockfile depth built on feature/x8b-lockfile-depth, unreleased; 0.61.0 released: X8a dependency X-ray, board reply delivery + schema v24, hook rows join to acts through the agent session, credential_get reveal refused outside stdio; board resynced)_
+_Last updated: 2026-12-04 (0.62.0 released: X8b lockfile depth (#231) and local credential exec (#232), board row 6 off; public-repo hygiene scrub; 0.61.0 released earlier the same day)_
 
 ## In Flight
 
-**Local credential exec (2026-12-04, feature/credential-exec; board row 6).** New CLI
+**Public-repo hygiene (2026-12-04, fix/public-repo-hygiene).** Machine and host names, private repo names and the user's nickname replaced in `status.md`, `CHANGELOG.md`, `docs/future-architecture.md`, two code comments and test fixtures with generic stand-ins ("two Macs and the Pi", "Mr. Smith", `studio-mac-2`, `billing_svc`). `promote.PERSONAL_TAGS` keeps its tag: it is a working filter. Git history still holds the old text.
+
+**Local credential exec (2026-12-04, feature/credential-exec, #232; board row 6; RELEASED in 0.62.0).** New CLI
 `gingugu credential exec --env VAR=service/field [--env ...] -- CMD [ARGS...]` (`credential_exec.py`,
 routed from `credential_cli.py`): resolves each field from this machine's OS keychain (non-secret
 fields too) and passes the values only to the child's environment, not argv, stdout, logs or the DB.
@@ -20,7 +22,7 @@ environment is readable by the same OS user (`ps e`). Not built: `--env-file`; a
 resolved refs (deferred). No migration, no brain change. Tests: `tests/test_credential_exec.py`,
 `tests/test_credential_exec_parse.py`. `dataflow.md` untouched (no store/recall flow changes).
 
-**X8b lockfile depth (2026-12-04, feature/x8b-lockfile-depth).** `code_xray deps` / `gingugu xray deps`
+**X8b lockfile depth (2026-12-04, feature/x8b-lockfile-depth, #231; RELEASED in 0.62.0).** `code_xray deps` / `gingugu xray deps`
 now read `uv.lock`, `package-lock.json` (v2/v3; v1 unsupported), `pnpm-lock.yaml` (v6/v9, a
 hand-written reader, no YAML dependency) and `go.sum` (versions only, no graph). Rows gain
 `versions`, `transitive`, `via` (the declared packages that bring in an undeclared import the lock
@@ -306,7 +308,7 @@ before the `already` substring, so the repo-rules `removed` line (whose note say
 is tagged `[ OK ]`, not `[SKIP]`; `adopted` joins the OK verbs. Spec:
 `tests/test_tui_render.py::test_classify_verb_wins_over_an_already_in_the_note`.
 
-**0.54.0 rolled out (2026-11-17).** Fleet (mr-boomtastic-2, dronesense-mbp, pi) on 0.54.0. `gingugu harness` run on this Mac's repos (playtronics with `--adopt`, pill_manager, bspeagle, gingugu.com, and this repo): the user-level delegation block adopted, duplicate repo protocol blocks removed. This repo's `CLAUDE.md` loses its 117-line protocol copy and `.claude/settings.json` gains the force-push denies harness ships (branch `chore/harness-dogfood`).
+**0.54.0 rolled out (2026-11-17).** Fleet (two Macs and the Pi) on 0.54.0. `gingugu harness` run on this Mac's repos (one with `--adopt`, three more, gingugu.com, and this repo): the user-level delegation block adopted, duplicate repo protocol blocks removed. This repo's `CLAUDE.md` loses its 117-line protocol copy and `.claude/settings.json` gains the force-push denies harness ships (branch `chore/harness-dogfood`).
 
 **Deterministic TUI byte-identity test (2026-11-17, branch `fix/deterministic-tui-test`).** `test_hooks_are_byte_identical_on_a_fancy_terminal[read]` failed on macOS CI: the cold first run's env scan ran out of its 1s budget and dropped the `Env:` line the second run printed. Reproduced with a 1ms budget; the test now switches off the time-budgeted X-ray sections (env, docs, routes) so it compares terminal handling only.
 
@@ -1056,8 +1058,7 @@ never reported as "noticed, not touched".
 
 **0.32.0 released (2026-10-29): X-ray map on arrival (#153), roadmap X14-X18 (#152).**
 Fleet: Pi and work-mbp on 0.32.0; the new hook installed by a plain `gingugu
-init` in every wired repo (gingugu, pill_manager, playtronics, mega-city-legends and
-one more). Seen live: the map arrived in a running session on the first
+init` in every wired repo (gingugu and four others). Seen live: the map arrived in a running session on the first
 `Read` after `init` wired it.
 
 **Confirmations under Claude Code's VS Code extension (fix/vscode-elicitation).**
@@ -1530,7 +1531,7 @@ passed; proxy suites green on 3.11.
 
 **Released 0.21.3 to PyPI (2026-10-04): preflight retries a slow brain
 (#107).** A session opened with gingugu down: the proxy's one 3s
-`/healthz` probe missed because `beepboop.local` did not resolve after hours
+`/healthz` probe missed because the brain's `.local` hostname did not resolve after hours
 idle, and Claude Code never retries a server that exits at startup. Cause, measured on the
 Pi: it is on WiFi (`brcmfmac`) with power saving on by default - pings with 4s
 gaps averaged 156 ms (max 392) against 9 ms back to back. `preflight` now
@@ -2501,16 +2502,17 @@ every row moved up one.
 
 **2026-12-04 (credential exec):** row 6, local credential exec, is built on `feature/credential-exec` (unreleased), stacked on the X8b branch. Not built: `--env-file` and an audit log of resolved refs. No reorder.
 
+**2026-12-04 (0.62.0):** X8b (row 1a) and local credential exec (row 6) released in 0.62.0 (#231, #232). Row 6 comes off, so X4 drift moves up from row 7 to row 6 and row 1's X4 drift cross-reference now says row 6. Row 1a keeps X8c compromise reach and X8d hooks.
+
 | # | Item | Old # | Why this position |
 |---|---|---|---|
-| 1 | **Codebase X-ray, as an MCP tool** - X1 blast radius and X2 tripwire on edit shipped in 0.29.0; X14 map on arrival shipped in 0.32.0; X19 X-ray brief shipped in 0.34.0; X20 brief on the board shipped in 0.35.0 (repo on the line in 0.36.0); X15 writes from any tool shipped in 0.37.0; X16 incremental refresh shipped in 0.38.0; X17 symbol graph (Python) shipped in 0.39.0; X-ray tuned for the agent, with the lean X11 test ledger, shipped in 0.40.0; X3 scar tissue shipped in 0.41.0; X4 history + X6 blind spots shipped in 0.42.0 (X4 drift: board row 7); X22 docs map shipped in 0.45.0 (hook surfaces released in 0.49.0); X23 cross-repo links shipped in 0.46.0, in the hooks in 0.47.0; removed-key readers in the edit note shipped in 0.48.0; X21 symbols on the brain owed | 19 | Every sail since 2026-10-26 has gone here. A 21-part roadmap (X1-X21) in its section below |
-| 1a | **X7 edges beyond imports** - X7a env vars as edges released in 0.49.0 (#189): the file reading an env var and where it is set (`code_xray env`, the read hook and the edit note). X7c DB tables as edges released in 0.49.0 (#190): the file querying a table and the migration or schema that defines or drops it (`code_xray tables`, the read hook and the edit note). X7d attack-surface map released in 0.49.0: every entry point and the sinks it reaches through the call graph (`code_xray surface`); its routes, cross-file mounts and hook line released in 0.50.0 (#195). X7b HTTP routes as edges released in 0.51.0 (#196): served routes joined to the calls that reach them (`code_xray routes`, the read hook and the edit note). X22 hook surfaces released in 0.49.0 (#188). X7d route coverage released in 0.52.0 (#197): DRF routers, class views, flask-restx, Next.js app-router files, Koa, Go group closures. X8a dependency X-ray released in 0.61.0 (#229; `code_xray deps`, `gingugu xray deps`): third-party packages, where each is declared and who imports it. X8b (lockfile depth: `uv.lock`, `package-lock.json`, pnpm-lock, `go.sum`) is built on `feature/x8b-lockfile-depth` (unreleased). Next: X8c compromise reach, then X8d hooks | 19 | X7 is split into slices, one PR each; env vars first: cheapest, and a rename on either side breaks silently |
+| 1 | **Codebase X-ray, as an MCP tool** - X1 blast radius and X2 tripwire on edit shipped in 0.29.0; X14 map on arrival shipped in 0.32.0; X19 X-ray brief shipped in 0.34.0; X20 brief on the board shipped in 0.35.0 (repo on the line in 0.36.0); X15 writes from any tool shipped in 0.37.0; X16 incremental refresh shipped in 0.38.0; X17 symbol graph (Python) shipped in 0.39.0; X-ray tuned for the agent, with the lean X11 test ledger, shipped in 0.40.0; X3 scar tissue shipped in 0.41.0; X4 history + X6 blind spots shipped in 0.42.0 (X4 drift: board row 6); X22 docs map shipped in 0.45.0 (hook surfaces released in 0.49.0); X23 cross-repo links shipped in 0.46.0, in the hooks in 0.47.0; removed-key readers in the edit note shipped in 0.48.0; X21 symbols on the brain owed | 19 | Every sail since 2026-10-26 has gone here. A 21-part roadmap (X1-X21) in its section below |
+| 1a | **X7 edges beyond imports** - X7a env vars as edges released in 0.49.0 (#189): the file reading an env var and where it is set (`code_xray env`, the read hook and the edit note). X7c DB tables as edges released in 0.49.0 (#190): the file querying a table and the migration or schema that defines or drops it (`code_xray tables`, the read hook and the edit note). X7d attack-surface map released in 0.49.0: every entry point and the sinks it reaches through the call graph (`code_xray surface`); its routes, cross-file mounts and hook line released in 0.50.0 (#195). X7b HTTP routes as edges released in 0.51.0 (#196): served routes joined to the calls that reach them (`code_xray routes`, the read hook and the edit note). X22 hook surfaces released in 0.49.0 (#188). X7d route coverage released in 0.52.0 (#197): DRF routers, class views, flask-restx, Next.js app-router files, Koa, Go group closures. X8a dependency X-ray released in 0.61.0 (#229; `code_xray deps`, `gingugu xray deps`): third-party packages, where each is declared and who imports it. X8b (lockfile depth: `uv.lock`, `package-lock.json`, pnpm-lock, `go.sum`) released in 0.62.0 (#231). Next: X8c compromise reach, then X8d hooks | 19 | X7 is split into slices, one PR each; env vars first: cheapest, and a rename on either side breaks silently |
 | 2 | **A calibration ledger** - design approved 2026-12-03; takes migration 025 | 14 | New tables, so a migration. Follows X3: the lean X11 ledger (0.40.0) already records predictions, so it scores real data from day one |
 | 3 | Governance bands - approved for slice 1 only 2026-12-03: rank, pre-fill or hide pending decisions, never auto-apply | 6 | Standalone; 48 decided proposals to calibrate against |
 | 4 | **Paraphrase question set + lexical/semantic arbitration** - labels now recorded at write time (`query_acts`, migration 022, released in 0.43.0); the hook/MCP session-id mismatch that left the user's own prompts unlabelled is fixed (2026-12-03), so collect, then measure | 9, 5 | Built from the queries `query_log` has been recording since #89; arbitration needs this set to be measured on |
 | 5 | **A referee for rival memory tools** | 17 | Only a fair comparison once 4 exists |
-| 6 | **Local credential exec** - BUILT on `feature/credential-exec` (unreleased): `gingugu credential exec --env VAR=svc/field -- cmd` resolves through this machine's keychain and passes values only to the child process environment. Built in place of a network broker | 16 | Scoped tokens are in; the 2026-12-03 secrets broker review chose the local form, which needs no new network surface |
-| 7 | **X4 drift** - architectural drift across commits (per-commit X-ray diffs). Design approved 2026-12-03: client-only, past trees read through `git ls-tree` + `git cat-file` and fed to the existing parsers | 19 | Moved down from row 1, not dropped (2026-11-09): it needs the import graph of past trees, and extraction reads only the working tree |
+| 6 | **X4 drift** - architectural drift across commits (per-commit X-ray diffs). Design approved 2026-12-03: client-only, past trees read through `git ls-tree` + `git cat-file` and fed to the existing parsers | 19 | Moved down from row 1, not dropped (2026-11-09): it needs the import graph of past trees, and extraction reads only the working tree |
 | - | **Template/sibling noise in retrieval - PARKED** | 1 | Ten dead fixes and no live hypothesis; see below |
 
 ### Previous board (2026-09-28), kept for its numbering
@@ -3165,7 +3167,7 @@ Entered 2026-11-24 from the brain-hygiene sweep (0.55.1, 0.55.2). After both
 detector passes, two classes of gated hint still have no permanent
 reconciliation:
 
-- **A wait narrated with its outcome.** "awaiting Mr. Boomtastic's merge.
+- **A wait narrated with its outcome.** "awaiting Mr. Smith's merge.
   (It merged 2026-07-07.)" names a person, so `waiting-on` fires; the outcome
   is in the next sentence, which no regex can safely read as a resolution.
 - **Refs the ledger cannot hold.** Persona namespaces (`beepboop`, 20 flags)
@@ -3260,7 +3262,7 @@ slices alongside them. IDs are stable references, not the order.
 | X5 | **Module boundaries** - communities that hold up on import graphs | dream clusters | Label propagation fails as-is (see above); needs a decided approach, not a knob |
 | X6 | **Blind-spot map (SHIPPED in 0.42.0, #170)** - centrality x low churn x no tests x single author: where a change would reach furthest with the least review | X1, X4 | The attacker's target list, run first by the defender. `code_xray` `blindspots`, `gingugu xray blindspots`: imported untested source (no direct test importer, no test named for it) by rank over authors, fewest commits on a tie, `single_author` flagged |
 | X7 | **Edges beyond imports** (split 2026-11-09: X7a env vars RELEASED in 0.49.0, X7c DB tables RELEASED in 0.49.0, X7d entry-point-to-sink paths RELEASED (0.49.0; routes, cross-file mounts and the hook line in 0.50.0), X7b HTTP routes RELEASED in 0.51.0; X7d route coverage RELEASED in 0.52.0 (#197)) - env vars, config keys, HTTP routes, DB tables, IaC resources, MCP tool names; entry-point-to-sensitive-sink paths as an attack-surface map | X1 | Where it becomes a security instrument; the largest piece of work |
-| X8 | **Dependency X-ray** (X8a package map RELEASED in 0.61.0, #229; X8b lockfile depth built, unreleased; X8c compromise reach and X8d hooks not built) - third-party packages on the graph: which are load-bearing, how deep, what a compromised package could reach | X1, X7 | Upgrade priority, pinning, incident-day exposure |
+| X8 | **Dependency X-ray** (X8a package map RELEASED in 0.61.0, #229; X8b lockfile depth RELEASED in 0.62.0, #231; X8c compromise reach and X8d hooks not built) - third-party packages on the graph: which are load-bearing, how deep, what a compromised package could reach | X1, X7 | Upgrade priority, pinning, incident-day exposure |
 | X9 | **Fleet X-ray** - every repo into one central brain; cross-repo callers and cross-repo blast radius | central brain, scoped tokens | |
 | X10 | **Graph-aware fences** - approval scales with blast radius: leaf edits free, edits reaching top-ranked files need the user's go | X1, hooks, minion grants | |
 | X11 | **Predict, then score** - the agent predicts failing tests and broken files before a change; the calibration ledger scores it after | X1, calibration ledger (#2) | Lean version SHIPPED in 0.40.0 (#166): X-ray's own test predictions (by call, by import) vs test-runner failures (pytest first; vitest, jest, npm/pnpm/yarn/bun test, go test and gotestsum since `feature/x17-ts-go`) in a local ledger, `gingugu xray score`. The agent's own predictions and the brain-side calibration ledger are still to do |
@@ -5076,7 +5078,7 @@ measurements and blast-radius notes that are not recorded anywhere else.
   `memory_stats` carries a `claims` backlog; `memory_update(resolve_claims=…)`
   reconciles with the body left byte-identical. No new MCP tool — the loop reuses
   the v0.8.0 fetch-by-ids sweep.
-  **Origin:** Mr. Boomtastic rejected a plan to hand-edit 16 memories with
+  **Origin:** the user rejected a plan to hand-edit 16 memories with
   `=== STATUS ===` banners as "a manual half ass workaround to make the header
   look a certain way." He was right — the corpus had 160 distinct banner styles
   across 37 memories precisely because the primitive was missing.

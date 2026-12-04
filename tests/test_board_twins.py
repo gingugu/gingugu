@@ -122,7 +122,7 @@ def test_a_reply_to_my_own_machines_post_still_goes_to_the_other_party(conn, ns)
     "name, expected",
     [
         ("macbookpro", "macbookpro"),
-        ("mr-boomtastic-2", "mr-boomtastic-2"),
+        ("studio-mac-2", "studio-mac-2"),
         ("full", None),  # the shared serve token's grant: every machine, not one
         ("", None),
         (None, None),

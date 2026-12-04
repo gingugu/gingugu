@@ -389,8 +389,8 @@ def test_an_env_file_names_no_repos():
 
 
 def test_underscore_names_only_in_docs():
-    files = {"README.md": "Clone pill_manager first.\n", "src/a.py": "pill_manager = 1\n"}
-    assert {(k, p) for k, _d, p in _named(files)} == {("pill_manager", "README.md")}
+    files = {"README.md": "Clone billing_svc first.\n", "src/a.py": "billing_svc = 1\n"}
+    assert {(k, p) for k, _d, p in _named(files)} == {("billing_svc", "README.md")}
 
 
 def test_double_backtick_code_spans_in_comments_are_literals():
