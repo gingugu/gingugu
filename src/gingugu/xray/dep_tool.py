@@ -24,6 +24,7 @@ MAX_LIMIT = 200
 MAX_CHARS = 8800
 MAX_FILE_BYTES = 1_000_000
 MAX_TOTAL_BYTES = 64_000_000
+MAX_LOCK_BYTES = 16_000_000  # X8b: a lockfile has its own cap; package-lock.json runs to MBs
 SHOWN = 3
 NOT_DECLARED = "not declared"
 DEV_IN_SOURCE = "dev dependency, imported by source"
@@ -39,6 +40,12 @@ CAVEAT = (
 
 def enabled() -> bool:
     return os.environ.get("MEMORY_XRAY_DEPS", "on").lower() not in ("0", "off", "false")
+
+
+def is_source(path: str) -> bool:
+    """X8b STUB: whether ``path`` makes a package load-bearing - not a test and not a
+    build tool's own config (``vite.config.ts``); an app's ``app.config.ts`` is source."""
+    raise NotImplementedError("X8b: dep_tool.is_source")
 
 
 def _fit(lines: list[str]) -> str:
