@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`credential_get` no longer reveals a secret over HTTP.** Under
+  `gingugu serve`, `reveal=true` now returns an error that names `gingugu serve`,
+  even for the owner token: an inline secret leaves the serve host unlogged, and
+  no token makes that safe. It is the rule `into` already followed, and the
+  remote proxy already refused `reveal`. A redacted `credential_get` still works
+  over HTTP, and a stdio server is unchanged. Read secrets through a stdio
+  server on the machine that holds them.
+
 ---
 
 ## [0.60.0] - 2026-12-03

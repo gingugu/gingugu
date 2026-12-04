@@ -1609,6 +1609,7 @@ credential_get(service, fields=<one>, into=<abs path>)
   → secret_file.write_private: O_NOFOLLOW, fchmod 0600, then write
   → response: path, bytes, mode - never the value
 credential_get(service, reveal=true)
+  → handler: refused unless ctx.transport == "stdio" (error names `gingugu serve`; the owner token included)
   → the value inline, as a deliberate act
 ```
 

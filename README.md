@@ -596,7 +596,7 @@ remote brain cannot serve them. With credentials on (the default, and only
 without `MEMORY_GRANT`), the proxy serves the `credential_*` tools itself from
 the local database's vault tables, so they keep working - `into` included - and
 a credential call never reaches the brain, even while it is down. `reveal` is
-refused there: every other tool is relayed, so an inline secret could be carried
+refused there (and by `gingugu serve` itself, for any token): every other tool is relayed, so an inline secret could be carried
 off the machine, while `into` keeps it in a local 0600 file. Set
 `MEMORY_CREDENTIALS_ENABLED=false` and they are hidden and refused. A
 `credential_delete` is confirmed like every other delete (see **Deletes** below),
@@ -1519,7 +1519,7 @@ Once configured, the MCP server exposes these tools to your AI assistant:
 | `memory_search` | Advanced filtered search (type, tags, confidence, dates; one or many namespaces; optional compact mode; fetch by exact `ids`; `claims` to work the reconciliation backlog or read refs the prose never resolved, `orphans` to work the graph backlog, `pinned` to enumerate the always-present tier; `explain` for a per-hit score breakdown) |
 | `memory_excerpt` | Read inside ONE memory: find literal matches with their character offsets, line numbers and surrounding context, and/or slice an exact character range |
 | `credential_store` | Store/update a service credential bundle |
-| `credential_get` | Retrieve a credential bundle - secrets redacted; `into` writes one to a 0600 file, `reveal` shows it inline |
+| `credential_get` | Retrieve a credential bundle - secrets redacted; `into` writes one to a 0600 file, `reveal` shows it inline; both refused under `gingugu serve` |
 | `credential_list` | List services + expiry status (no secrets shown) |
 | `credential_delete` | Remove a service or specific credential field (a big delete: `confirm=true` plus your approval) |
 

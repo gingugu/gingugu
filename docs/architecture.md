@@ -2397,7 +2397,9 @@ log, where no later discipline can take it back.
   `0600`. **Refused under `gingugu serve`**, where the path would name the
   server's disk: useless to a remote caller, and an arbitrary file write for
   anyone holding the token.
-- `reveal` (optional, default `false`) - return secret values inline. Cannot be
+- `reveal` (optional, default `false`) - return secret values inline. **Refused
+  under `gingugu serve`**, the owner token included: the error names `gingugu serve`.
+  Cannot be
   combined with `into`.
 
 **Returns:** service metadata + the requested fields. A secret field is
