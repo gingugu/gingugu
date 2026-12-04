@@ -11,9 +11,10 @@ Usage:
   gingugu serve                Run over streamable HTTP for a remote/central brain.
   gingugu token add|list|revoke  Manage scoped tokens for `gingugu serve`.
   gingugu remote status|on|off|login  Choose which brain this machine talks to.
-  gingugu credential list|delete  This machine's credential vault by hand; delete
-                               asks you to type the name back, at a terminal.
+  gingugu credential list|delete|exec  This machine's credential vault by hand;
+                               delete asks you to type the name back, at a terminal.
                                For a client that cannot show the confirmation.
+                               exec runs a command with vault fields in its env only.
   gingugu promote [options]    Promote local gold memories up to a central brain;
                                --to-crew sends this machine's to its crew;
                                --ids picks. Mid-session: memory_promote.

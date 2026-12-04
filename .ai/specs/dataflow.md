@@ -1625,7 +1625,9 @@ credential_store / credential_list / credential_delete
   (credential_delete: always a big delete; `confirm` is optional, default omitted:
    confirm=false refuses outright, confirm=true needs the hook's approval; on the
    remote proxy the local vault checks it; a person at a terminal can run
-   `gingugu credential list|delete NAME` - the same vault, secret values never printed)
+   `gingugu credential list|delete NAME` - the same vault, secret values never printed;
+   `gingugu credential exec --env VAR=svc/field -- CMD` resolves fields through the same keychain
+   into the child's environment only, no MCP tool)
   → credentials.py reads/writes secret values in the OS keychain
   → only non-secret metadata is listed; secret values never touch the DB or logs
 

@@ -33,6 +33,13 @@ Usage:
                                            field of it, keychain secrets included.
                                            Asks you to type NAME back first, so it
                                            needs a terminal: input cannot be piped.
+  gingugu credential exec --env VAR=service/field [--env ...] -- CMD [ARGS...]
+                                           Run CMD with the named vault fields in
+                                           its environment only; gingugu never
+                                           prints a value, but anything the command
+                                           prints is seen by whoever reads its
+                                           output. Exits 125 if a field cannot be
+                                           resolved, 127 if CMD is not found.
 """
 
 
@@ -108,6 +115,11 @@ def _delete(vault, name: str, field: str | None) -> int:
 
 def main(argv: list[str]) -> int:
     """Entry point for ``gingugu credential``; returns the process exit code."""
+    if argv[:1] == ["exec"]:
+        # Its own parser: everything after ``--`` is the child's argv, untouched.
+        from .credential_exec import main as exec_main
+
+        return exec_main(argv[1:])
     try:
         args = _build_parser().parse_args(argv)
     except _UsageError as exc:

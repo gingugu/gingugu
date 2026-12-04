@@ -1,8 +1,24 @@
 # Project Status
 
-_Last updated: 2026-12-04 (X8b lockfile depth built on feature/x8b-lockfile-depth, unreleased; 0.61.0 released: X8a dependency X-ray, board reply delivery + schema v24, hook rows join to acts through the agent session, credential_get reveal refused outside stdio; board resynced)_
+_Last updated: 2026-12-04 (local credential exec built on feature/credential-exec, unreleased; X8b lockfile depth built on feature/x8b-lockfile-depth, unreleased; 0.61.0 released: X8a dependency X-ray, board reply delivery + schema v24, hook rows join to acts through the agent session, credential_get reveal refused outside stdio; board resynced)_
 
 ## In Flight
+
+**Local credential exec (2026-12-04, feature/credential-exec; board row 6).** New CLI
+`gingugu credential exec --env VAR=service/field [--env ...] -- CMD [ARGS...]` (`credential_exec.py`,
+routed from `credential_cli.py`): resolves each field from this machine's OS keychain (non-secret
+fields too) and passes the values only to the child's environment, not argv, stdout, logs or the DB.
+Argv list, never a shell; stdio inherited; a vault value wins over a parent variable. All or nothing,
+fail closed: unknown service or field, locked keychain, any backend error (named by type), a NUL byte
+or no vault yet (no DB created) exit 125 before the child starts; 127 not found, 126 not executable,
+128+N for a signal, else the child's code; usage errors and a vault turned off exit 2. An expired
+service resolves with a stderr warning. No MCP tool, no HTTP path, also in remote mode. Built in place
+of a network secrets broker, per the 2026-12-03 secrets broker review. Caveat documented plainly:
+gingugu never prints a value, but anything the command prints is seen by whoever reads its output; the
+gate is the agent's shell permission, as with `credential_get(into=)` then reading the file; the
+environment is readable by the same OS user (`ps e`). Not built: `--env-file`; an audit log of
+resolved refs (deferred). No migration, no brain change. Tests: `tests/test_credential_exec.py`,
+`tests/test_credential_exec_parse.py`. `dataflow.md` untouched (no store/recall flow changes).
 
 **X8b lockfile depth (2026-12-04, feature/x8b-lockfile-depth).** `code_xray deps` / `gingugu xray deps`
 now read `uv.lock`, `package-lock.json` (v2/v3; v1 unsupported), `pnpm-lock.yaml` (v6/v9, a
@@ -2483,6 +2499,8 @@ every row moved up one.
 
 **2026-12-04 (X8b):** row 1a: X8b, lockfile depth for `code_xray deps`, is built on `feature/x8b-lockfile-depth` (unreleased); X8c compromise reach is next, then X8d hooks. No reorder.
 
+**2026-12-04 (credential exec):** row 6, local credential exec, is built on `feature/credential-exec` (unreleased), stacked on the X8b branch. Not built: `--env-file` and an audit log of resolved refs. No reorder.
+
 | # | Item | Old # | Why this position |
 |---|---|---|---|
 | 1 | **Codebase X-ray, as an MCP tool** - X1 blast radius and X2 tripwire on edit shipped in 0.29.0; X14 map on arrival shipped in 0.32.0; X19 X-ray brief shipped in 0.34.0; X20 brief on the board shipped in 0.35.0 (repo on the line in 0.36.0); X15 writes from any tool shipped in 0.37.0; X16 incremental refresh shipped in 0.38.0; X17 symbol graph (Python) shipped in 0.39.0; X-ray tuned for the agent, with the lean X11 test ledger, shipped in 0.40.0; X3 scar tissue shipped in 0.41.0; X4 history + X6 blind spots shipped in 0.42.0 (X4 drift: board row 7); X22 docs map shipped in 0.45.0 (hook surfaces released in 0.49.0); X23 cross-repo links shipped in 0.46.0, in the hooks in 0.47.0; removed-key readers in the edit note shipped in 0.48.0; X21 symbols on the brain owed | 19 | Every sail since 2026-10-26 has gone here. A 21-part roadmap (X1-X21) in its section below |
@@ -2491,7 +2509,7 @@ every row moved up one.
 | 3 | Governance bands - approved for slice 1 only 2026-12-03: rank, pre-fill or hide pending decisions, never auto-apply | 6 | Standalone; 48 decided proposals to calibrate against |
 | 4 | **Paraphrase question set + lexical/semantic arbitration** - labels now recorded at write time (`query_acts`, migration 022, released in 0.43.0); the hook/MCP session-id mismatch that left the user's own prompts unlabelled is fixed (2026-12-03), so collect, then measure | 9, 5 | Built from the queries `query_log` has been recording since #89; arbitration needs this set to be measured on |
 | 5 | **A referee for rival memory tools** | 17 | Only a fair comparison once 4 exists |
-| 6 | **Local credential exec** - `gingugu credential exec --env VAR=svc/field -- cmd`: resolve through this machine's keychain, pass values only to the child process environment. Built in place of a network broker | 16 | Scoped tokens are in; the 2026-12-03 secrets broker review chose the local form, which needs no new network surface |
+| 6 | **Local credential exec** - BUILT on `feature/credential-exec` (unreleased): `gingugu credential exec --env VAR=svc/field -- cmd` resolves through this machine's keychain and passes values only to the child process environment. Built in place of a network broker | 16 | Scoped tokens are in; the 2026-12-03 secrets broker review chose the local form, which needs no new network surface |
 | 7 | **X4 drift** - architectural drift across commits (per-commit X-ray diffs). Design approved 2026-12-03: client-only, past trees read through `git ls-tree` + `git cat-file` and fed to the existing parsers | 19 | Moved down from row 1, not dropped (2026-11-09): it needs the import graph of past trees, and extraction reads only the working tree |
 | - | **Template/sibling noise in retrieval - PARKED** | 1 | Ten dead fixes and no live hypothesis; see below |
 
@@ -3115,6 +3133,12 @@ build:** an unattended server cannot unlock an encrypted keyring, so a headless
 host stores secrets in plaintext at rest, and `credential_get(into=...)` is
 already refused over HTTP because it is an arbitrary file write on the server.
 Needs 12, so each consumer gets only the entries it names.
+
+**2026-12-03/04: not built as a network broker.** The 2026-12-03 secrets broker
+review chose the local form instead: board row 6, **Local credential exec**
+(`gingugu credential exec --env VAR=service/field -- cmd`), built 2026-12-04 on
+`feature/credential-exec` (unreleased). It resolves through this machine's
+keychain into the child's environment only and adds no network surface.
 
 ### 17. A referee for rival memory tools
 

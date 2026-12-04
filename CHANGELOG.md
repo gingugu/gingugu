@@ -11,6 +11,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`gingugu credential exec`: vault fields into a child's environment only.**
+  `gingugu credential exec --env VAR=service/field [--env ...] -- CMD [ARGS...]`
+  (`credential_exec.py`, routed from `credential_cli.py`) reads each field from this
+  machine's OS keychain (non-secret fields too) and passes the values only to the child
+  process's environment: not argv, stdout, logs or the DB. The command runs as an argv
+  list, never through a shell; stdin, stdout and stderr are inherited; a vault value wins
+  over a parent variable of the same name and the rest of the environment is inherited.
+  All or nothing: an unknown service or field, a locked keychain, any keychain backend
+  error (named by type only), a NUL byte in a value, or no vault on this machine yet
+  (no DB is created) exits 125 before the child starts. Exit codes: 127 command not
+  found, 126 not executable, 128+N for a child killed by signal N, otherwise the child's
+  own; a usage error or a vault turned off (`MEMORY_CREDENTIALS_ENABLED=false`) exits 2
+  before the vault is opened. An expired service still resolves, with a stderr warning
+  naming it. No MCP tool and no HTTP path: local only, also in remote mode, where it
+  reads this machine's keychain. Built in place of a network secrets broker. gingugu never prints a value, but anything the command itself prints is seen by whoever reads its output (an agent transcript, for one); the gate there is the agent's shell permission, the same as `credential_get(into=)` followed by reading the file. A value in a process environment is also readable by the same OS user (`ps e`).
+  Not built: `--env-file`, and an audit log of resolved refs (deferred).
+
 - **`code_xray deps` reads lockfiles (X8b).** `deps` (and `gingugu xray deps`) now
   reads `uv.lock`, `package-lock.json` (v2 and v3; v1 is unsupported), `pnpm-lock.yaml`
   (v6 and v9, a hand-written reader, no YAML dependency) and `go.sum` (versions only; it

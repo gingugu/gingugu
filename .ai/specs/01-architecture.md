@@ -69,7 +69,7 @@ AI client (Claude Code / Cursor / Windsurf / …)
    `recall_pick` (the recall pipeline the local hook and `/hook/recall` share),
    `hook_remote` + `hook_remote_flows` and `serve_hooks` (see Remote mode; `serve_hooks` also serves `POST /hook/scars` for X3, owner-only, answered by `xray/scar_query`), `hook_grant`
    (the client's `MEMORY_GRANT` as the hooks apply it), `credential_cli` (`gingugu
-   credential list|delete`: the vault by hand, for a person at a terminal), `confirm` (the confirmation
+   credential list|delete|exec`: the vault by hand, for a person at a terminal; `exec` is `credential_exec`), `confirm` (the confirmation
    for destructive tools; see Key Decisions), `destructive` (the big-delete gate,
    used by `tool_hook`, the handlers (`gate`), `confirm` (`take`) and `proxy_gate`), `proxy_gate` (the same gate at the remote-mode proxy),
    `proxy_vault_link`
@@ -1317,6 +1317,22 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   answer the same way. The `gingugu credential delete` CLI asks at a real
   terminal - it refuses a non-TTY stdin and has no `--yes`, stopping accidents and
   piping, not an agent with a shell.
+- **Local credential exec (board row 6, unreleased).** `gingugu credential exec --env
+  VAR=service/field [--env ...] -- CMD [ARGS...]` (`credential_exec.py`, routed from
+  `credential_cli.py`) is built in place of a network secrets broker (the 2026-12-03 review):
+  each field is read from this machine's keychain (non-secret fields too) and handed only to
+  the child's environment - not argv, stdout, logs or the DB - so nothing is exposed that
+  `credential_get(into=)` did not already expose. The command runs as an argv list, never
+  through a shell, with stdio inherited; a vault value wins over a parent variable. It fails
+  closed and all or nothing: an unknown service or field, a locked keychain, any backend
+  error (named by type only), a NUL byte or no vault yet (no DB created) exits 125 before the
+  child starts; 127 not found, 126 not executable, 128+N on a signal; usage errors and
+  `MEMORY_CREDENTIALS_ENABLED=false` exit 2 before the vault opens. An expired service still
+  resolves, with a stderr warning. No MCP tool and no HTTP path, also in remote mode.
+  Residual risk, stated plainly: gingugu never prints a value, but anything the command
+  prints is seen by whoever reads its output; the gate is the agent's shell permission, as
+  with `credential_get(into=)` then reading the file. A process environment is readable by
+  the same OS user (`ps e`). Not built: `--env-file`, an audit log of resolved refs.
   *The env opt-out sits on the server that
   executes the tool*: `MEMORY_CONFIRM_DESTRUCTIVE=off` (also `false`/`0`/`no`)
   is read straight from the environment, so in remote mode it is the brain for
