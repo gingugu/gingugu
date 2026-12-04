@@ -36,6 +36,7 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 from typing import NamedTuple
 
 _VAR = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -85,13 +86,18 @@ def resolve(vault, refs: list[EnvRef]) -> dict[str, str]:
                 f"gingugu credential: warning: service {ref.service} has expired", file=sys.stderr
             )
         if not field["is_secret"]:
-            values[ref.var] = field["plain_value"] or ""
-            continue
-        value, available = CredentialVault._safe_keyring_get(ref.service, ref.field)
-        if not available:
-            raise RuntimeError(f"keychain unavailable for {name}")
-        if value is None:
-            raise RuntimeError(f"keychain holds no value for {name}")
+            value = field["plain_value"] or ""
+        else:
+            try:
+                value, available = CredentialVault._safe_keyring_get(ref.service, ref.field)
+            except Exception as exc:  # noqa: BLE001 - a backend's own error; its text may echo
+                raise RuntimeError(f"keychain error ({type(exc).__name__}) for {name}") from None
+            if not available:
+                raise RuntimeError(f"keychain unavailable for {name}")
+            if value is None:
+                raise RuntimeError(f"keychain holds no value for {name}")
+        if "\x00" in value:
+            raise RuntimeError(f"value for {name} holds a NUL byte; no environment can carry it")
         values[ref.var] = value
     return values
 
@@ -162,6 +168,9 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return 2
+    if not Path(config.db_path).exists():  # never create a DB just to say "not found"
+        print("gingugu credential: no vault on this machine yet", file=sys.stderr)
+        return 125
     db = Database(config.db_path)
     try:
         values = resolve(CredentialVault(db.connect()), refs)

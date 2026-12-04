@@ -239,3 +239,43 @@ async def test_exec_has_no_mcp_tool(tmp_path, monkeypatch, transport):
 def test_help_names_exec(capsys):
     assert credential_cli.main(["--help"]) == 0
     assert "exec" in capsys.readouterr().out
+
+
+def test_an_unexpected_keychain_error_exits_125_naming_only_its_type(db, child, capfd, monkeypatch):
+    import keyring
+
+    class BackendBoom(Exception):
+        pass
+
+    def boom(*_a, **_k):
+        raise BackendBoom(f"backend dump: {SECRET}")  # a backend that echoes too much
+
+    monkeypatch.setattr(keyring, "get_password", boom)
+    assert _exec("KRAKEN_TOKEN=kraken-api/api_token", cmd=child()) == 125
+    assert not child.report.exists()
+    err = capfd.readouterr().err
+    assert "BackendBoom" in err and "kraken-api/api_token" in err
+    assert SECRET not in err and "Traceback" not in err
+
+
+def test_a_value_holding_a_nul_byte_exits_125_before_the_child_runs(db, child, capfd):
+    vault = CredentialVault(Database(db).connect())
+    vault.store(service_name="nul-svc", fields={"tok": {"value": "a\x00b", "is_secret": True}})
+    assert _exec("TOK=nul-svc/tok", cmd=child()) == 125
+    assert not child.report.exists()
+    err = capfd.readouterr().err
+    assert "nul-svc/tok" in err and "Traceback" not in err
+
+
+def test_no_vault_on_this_machine_exits_125_and_creates_nothing(tmp_path, monkeypatch, capfd):
+    fresh = tmp_path / "none" / "vault.db"
+    monkeypatch.setenv("MEMORY_DB_PATH", str(fresh))
+    monkeypatch.delenv("MEMORY_CREDENTIALS_ENABLED", raising=False)
+    assert credential_cli.main(["exec", "--env", "A=svc/f", "--", "true"]) == 125
+    assert not fresh.exists() and not fresh.parent.exists()
+    assert "no vault" in capfd.readouterr().err
+
+
+def test_help_warns_that_the_command_can_print_what_it_gets(capsys):
+    assert credential_cli.main(["--help"]) == 0
+    assert "anything the command prints" in " ".join(capsys.readouterr().out.split())

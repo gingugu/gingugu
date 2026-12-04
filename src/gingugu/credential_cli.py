@@ -35,8 +35,10 @@ Usage:
                                            needs a terminal: input cannot be piped.
   gingugu credential exec --env VAR=service/field [--env ...] -- CMD [ARGS...]
                                            Run CMD with the named vault fields in
-                                           its environment only; values are never
-                                           printed. Exits 125 if a field cannot be
+                                           its environment only; gingugu never
+                                           prints a value, but anything the command
+                                           prints is seen by whoever reads its
+                                           output. Exits 125 if a field cannot be
                                            resolved, 127 if CMD is not found.
 """
 
