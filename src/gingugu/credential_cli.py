@@ -108,6 +108,11 @@ def _delete(vault, name: str, field: str | None) -> int:
 
 def main(argv: list[str]) -> int:
     """Entry point for ``gingugu credential``; returns the process exit code."""
+    if argv[:1] == ["exec"]:
+        # Its own parser: everything after ``--`` is the child's argv, untouched.
+        from .credential_exec import main as exec_main
+
+        return exec_main(argv[1:])
     try:
         args = _build_parser().parse_args(argv)
     except _UsageError as exc:
