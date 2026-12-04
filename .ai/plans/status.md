@@ -4,6 +4,8 @@ _Last updated: 2026-12-04 (0.62.0 released: X8b lockfile depth (#231) and local 
 
 ## In Flight
 
+**Release script stamps status.md (2026-12-04, chore/release-stamps-status).** `scripts/release.py` `stamp_status` marks every In Flight entry a release ships "RELEASED in X.Y.Z" in the release commit, newest first, stopping at the first entry already stamped so older ones are never claimed; it dates the Last updated line and prints board rows still saying "unreleased" for a person to reword. Three releases in a row (0.60.0-0.62.0) had left status.md calling shipped work in flight. Tests: `tests/test_release_status.py` (8). Dev tooling only, so no CHANGELOG entry.
+
 **Public-repo hygiene (2026-12-04, fix/public-repo-hygiene).** Machine and host names, private repo names and the user's nickname replaced in `status.md`, `CHANGELOG.md`, `docs/future-architecture.md`, two code comments and test fixtures with generic stand-ins ("two Macs and the Pi", "Mr. Smith", `studio-mac-2`, `billing_svc`). `promote.PERSONAL_TAGS` keeps its tag: it is a working filter. Git history still holds the old text.
 
 **Local credential exec (2026-12-04, feature/credential-exec, #232; board row 6; RELEASED in 0.62.0).** New CLI

@@ -14,7 +14,9 @@ Everything else is mechanical and done here, in this order:
    UI build, a wheel that bundles the UI. CI never builds the UI, so a broken UI
    would otherwise surface only after the tag is pushed.
 3. Bump ``pyproject.toml``, ``uv lock``, move ``[Unreleased]`` under the new
-   version, commit, annotated tag.
+   version, stamp ``.ai/plans/status.md`` (each In Flight entry this release
+   ships says "RELEASED in X.Y.Z"; board rows still saying "unreleased" are
+   printed for a person to reword), commit, annotated tag.
 4. Push ``main`` and the tag (the irreversible step; ``--dry-run`` stops
    before it), watch ``release.yml``, then wait until PyPI serves the version
    to installers - its simple index lags the JSON API by minutes.
@@ -84,6 +86,58 @@ def roll_changelog(changelog: str, version: str, date: str) -> str:
     return changelog[:start] + rolled + changelog[end:]
 
 
+_HEADER = re.compile(r"^\*\*(?P<title>.+?)\.\*\*", re.M)
+_STAMPED = re.compile(r"\b(?:RELEASED|released) in \d+\.\d+")
+
+
+def _section(text: str, heading: str) -> tuple[int, int]:
+    start = text.find(f"\n{heading}\n")
+    if start == -1:
+        return -1, -1
+    nxt = text.find("\n## ", start + len(heading) + 2)
+    return start, len(text) if nxt == -1 else nxt
+
+
+def _stamp_header(title: str, version: str) -> str:
+    if title.endswith(")"):
+        return f"{title[:-1]}; RELEASED in {version})"
+    return f"{title} (RELEASED in {version})"
+
+
+def stamp_status(status: str, version: str, date: str) -> tuple[str, list[str], list[str]]:
+    """Stamp the In Flight entries this release ships; date the Last updated line.
+
+    Walks In Flight headers newest first and stops at the first one already
+    naming a release, so an older unstamped entry is never claimed. Returns the
+    text, the stamped titles, and the board rows still saying "unreleased" -
+    rows are a person's wording, so they are listed, never rewritten.
+    """
+    start, end = _section(status, "## In Flight")
+    if start == -1:
+        raise ReleaseError(".ai/plans/status.md has no `## In Flight` section")
+    flight, hits = status[start:end], []
+    for m in _HEADER.finditer(flight):
+        if _STAMPED.search(m.group("title")):
+            break
+        hits.append(m)
+    for m in reversed(hits):  # back to front, so earlier offsets stay valid
+        new = f"**{_stamp_header(m.group('title'), version)}.**"
+        flight = flight[: m.start()] + new + flight[m.end() :]
+    text = status[:start] + flight + status[end:]
+    text = re.sub(
+        r"^_Last updated: \d{4}-\d{2}-\d{2} \(",
+        f"_Last updated: {date} ({version} released; ",
+        text,
+        count=1,
+        flags=re.M,
+    )
+    board = re.search(r"^## The Board.*?(?=^## |\Z)", text, re.M | re.S)
+    lines = board.group(0).splitlines() if board else []
+    rows = [ln for ln in lines if ln.startswith("| ") and "unreleased" in ln]
+    stamped = [m.group("title").split(" (", 1)[0] for m in hits]
+    return text, stamped, rows
+
+
 def check_release_state(memory_md: str, version: str) -> None:
     if f"**{version}**" not in memory_md:
         raise ReleaseError(
@@ -146,7 +200,13 @@ def write_release(version: str, summary: str, body: str) -> None:
     changelog = ROOT / "CHANGELOG.md"
     today = dt.date.today().isoformat()
     changelog.write_text(roll_changelog(changelog.read_text(), version, today))
-    run(["git", "add", "pyproject.toml", "uv.lock", "CHANGELOG.md", ".ai/memory.md"])
+    status = ROOT / ".ai" / "plans" / "status.md"
+    text, stamped, rows = stamp_status(status.read_text(), version, today)
+    status.write_text(text)
+    print(f"status.md: stamped {len(stamped)} In Flight entries: {', '.join(stamped) or '-'}")
+    for row in rows:
+        print(f"status.md: board row still says unreleased - reword it: {row[:120]}")
+    run(["git", "add", "pyproject.toml", "uv.lock", "CHANGELOG.md", ".ai/memory.md", str(status)])
     message = f"chore(release): {version} - {summary}\n\n{body}".rstrip() + "\n"
     run(["git", "commit", "-q", "-m", message])
     run(["git", "tag", "-a", f"v{version}", "-m", f"v{version}"])
