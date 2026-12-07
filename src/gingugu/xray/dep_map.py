@@ -24,7 +24,8 @@ MAX_FILE_BYTES = (
 )
 MAX_NAMES = 5000  # per file, packages
 MAX_NAME = 300
-SCAN_VERSION = 1
+SCAN_VERSION = 2  # 2: names checked on scan, the self marker no longer the path
+SELF = "file"  # the 'self' key's one fact: the file's own entry, whatever its name
 
 
 class ImportMap(NamedTuple):
@@ -55,9 +56,9 @@ def _scan(rel: str, text: str) -> tuple:
     seen: dict[str, None] = {}
     for spec in dep_imports.specs(rel, text.encode("utf-8", errors="replace")):
         pkg = dep_scan.import_package(lang, spec)
-        if pkg is not None:
+        if pkg is not None and _valid(pkg):  # a fresh scan holds the cached scan's rule
             seen[pkg] = None
-    return ([(p, i) for i, p in enumerate(seen, 1)], [(rel, 1)])
+    return ([(p, i) for i, p in enumerate(seen, 1)], [(SELF, 1)])
 
 
 def _spec() -> file_facts.Spec:

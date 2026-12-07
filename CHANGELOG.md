@@ -25,7 +25,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pointing at `code_xray deps symbol=`); the text before the edit is rebuilt by undoing it,
   or taken from the committed file for a rewrite. Adding a dependency and lockfile edits
   are quiet. The read line costs about 70 ms on gingugu (one file scanned, manifests and
-  lockfiles read fresh). `MEMORY_XRAY_DEPS=off` silences it all.
+  lockfiles read fresh). A hook stays quiet rather than parse a lockfile past 4 MB, and
+  reads a manifest only as a regular file inside the checkout, whole (one past 256 KB is
+  skipped, since a cut-off tail would read as dropped dependencies). The import scanner's
+  regexes are linear on crafted input (a run of whitespace after `import` took 29 s for
+  80 KB before), and a specifier with whitespace or a control character is no package.
+  `MEMORY_XRAY_DEPS=off` silences it all.
 
 - **`code_xray deps` with `symbol=<package>`: compromise reach (X8c).** "If this package
   is compromised, what can it reach here?" `deps` with `symbol` (and

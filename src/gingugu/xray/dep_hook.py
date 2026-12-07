@@ -24,6 +24,7 @@ SHOWN = 4  # packages in a read-hook line
 VIA = 3  # packages named as the carrier of an undeclared one
 MAX_EDIT = 3
 BUDGET_S = 1.0  # a hook's import scan; the cache keeps what it reached
+HOOK_LOCK_BYTES = 4_000_000  # past this a lockfile is not parsed in a hook: the hook is quiet
 enabled = dep_map.enabled
 
 
@@ -33,11 +34,19 @@ class Context(NamedTuple):
     idx: dep_locks.Index
 
 
-def context(root: Path) -> Context:
-    manifests, lockfiles = dep_facts._read(root)
+def context(root: Path) -> Context | None:
+    """Manifests, declarations and the lock index; None when a lockfile is too big
+    to parse in a hook."""
+    read = dep_facts.read_for_hook(root, HOOK_LOCK_BYTES)
+    if read is None:
+        return None
+    manifests, lockfiles = read
     return Context(
         manifests, dep_scan.declared(manifests), dep_locks.Index(dep_locks.locked(lockfiles))
     )
+
+
+clip = dep_facts.clip
 
 
 def _group(ctx: Context, lang: str, pkg: str) -> tuple[list[dep_scan.Declared], str]:
@@ -66,19 +75,19 @@ def _item(ctx: Context, lang: str, pkg: str, rel: str) -> tuple[int, str] | None
     """(rank, text) of one imported package; rank 0 not declared, 1 dev in source, 2 the rest."""
     eco = dep_scan.eco_of(lang)
     decls, look = _group(ctx, lang, pkg)
-    versions = "/".join(ctx.idx.versions(eco, look))
+    versions = "/".join(v for v in ctx.idx.versions(eco, look) if dep_map._valid(v))
     if not decls:
         if not versions:
             return 0, f"{_show(pkg)} (not declared)"
         via = _via(ctx, eco, look)
         carried = f"; locked via {', '.join(_show(v) for v in via[:VIA])}" if via else ""
-        return 0, f"{_show(pkg)} {_show(versions)} (not declared{carried})"
+        return 0, f"{_show(pkg)} {clip(versions)} (not declared{carried})"
     if not dep_facts.is_source(rel):
         return None  # a test or build config: only what is declared nowhere is news
     if all(d.dev for d in decls):
         return 1, f"{_show(decls[0].name)} (dev dependency, imported by source)"
     first = decls[0]
-    name = _show(first.name) + (f" {_show(versions)}" if versions else "")
+    name = _show(first.name) + (f" {clip(versions)}" if versions else "")
     return 2, f"{name} ({_show(first.path)}:{first.line})"
 
 
@@ -87,8 +96,13 @@ def file_line(root: Path, rel: str, state_dir: Path) -> str | None:
     try:
         if not enabled() or dep_imports.lang_of(rel) is None:
             return None
+        one = dep_map.of_file(root, rel)
+        if not one.raw:
+            return None  # no import a package could be: nothing to look up
         ctx = context(root)
-        imports = dep_map.third_party(dep_map.of_file(root, rel), ctx.manifests, only=rel)
+        if ctx is None:
+            return None
+        imports = dep_map.third_party(one, ctx.manifests, only=rel)
         items = [i for lang, pkg in imports.get(rel, []) if (i := _item(ctx, lang, pkg, rel))]
         if not items:
             return None
@@ -154,6 +168,8 @@ def _code_lines(payload: dict, root: Path, rel: str, state_dir: Path, session_id
     raw = {p: [(rel, i)] for i, p in enumerate(fresh, 1)}
     imap = dep_map.ImportMap(dep_map.listing(root), raw)
     ctx = context(root)
+    if ctx is None:
+        return []
     found = dep_map.third_party(imap, ctx.manifests, only=rel).get(rel, [])
     out: list[str] = []
     for lang, pkg in found:
@@ -174,7 +190,9 @@ def edit_lines(payload: dict, root: Path, rel: str, state_dir: Path, session_id:
         if not enabled():
             return []
         if is_manifest(rel, dep_scan.MANIFESTS):
-            return dep_manifest_hook.lines(payload, root, rel, state_dir, session_id, BUDGET_S)
+            return dep_manifest_hook.lines(
+                payload, root, rel, state_dir, session_id, BUDGET_S, HOOK_LOCK_BYTES
+            )
         if dep_imports.lang_of(rel) is None:
             return []
         return _code_lines(payload, root, rel, state_dir, session_id)

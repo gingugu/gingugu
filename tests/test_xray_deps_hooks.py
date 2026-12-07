@@ -233,4 +233,4 @@ def test_a_hostile_package_name_is_quoted(tmp_path, state):
     text = edit_note.check(out, state) or ""
     assert "\u202e" not in text
     assert not any(ln.startswith("INJECTED") for ln in text.splitlines())
-    assert len(_dep_lines(text)) == 1  # still said, quoted
+    assert _dep_lines(text) == []  # not a package name at all: dropped, never rendered

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import dep_facts, dep_map, dep_scan, hook_common, scan
+from . import dep_facts, dep_map, dep_scan, docs_map, hook_common, scan
 from .hook_common import _claim, _show
 from .table_hook import _files
 
@@ -67,18 +67,29 @@ def _importers(imports: dict[str, list[tuple]], before: list[dep_scan.Declared],
 
 
 def lines(
-    payload: dict, root: Path, rel: str, state_dir: Path, session_id: str, budget_s: float
+    payload: dict,
+    root: Path,
+    rel: str,
+    state_dir: Path,
+    session_id: str,
+    budget_s: float,
+    lock_cap: int,
 ) -> list[str]:
     """Lines for dependencies this edit of manifest ``rel`` drops or re-constrains."""
     try:
-        full = root / rel
-        after_text = full.read_text(encoding="utf-8", errors="replace")
+        full = docs_map._inside(root, rel)  # a regular file in the checkout, no link
+        if full is None or full.stat().st_size > docs_map.MAX_DOC_BYTES:
+            return []  # cut short, its tail would read as dropped
+        after_text = docs_map._read_text(full)
         before_text = _before(payload, root, rel, after_text)
         if before_text is None:
             return []
         old = _by_key(dep_scan.declared({rel: before_text.encode()}))
         new = _by_key(dep_scan.declared({rel: after_text.encode()}))
-        manifests, _ = dep_facts._read(root)
+        read = dep_facts.read_for_hook(root, lock_cap)
+        if read is None:
+            return []
+        manifests, _ = read
         manifests[rel] = after_text.encode()
         everywhere = _by_key(dep_scan.declared(manifests))
         gone = [k for k in old if k not in everywhere]
@@ -102,7 +113,9 @@ def lines(
                     n = len({f for f in files if dep_facts.is_source(f)})
                     if kind == "drops" or not n:
                         continue
-                    was, now = _show(d.spec or "any"), _show(new[key].spec or "any")
+                    was, now = dep_facts.clip(d.spec or "any"), dep_facts.clip(
+                        new[key].spec or "any"
+                    )
                     line = (
                         f"- Packages: {name} {was} -> {now}, imported by {n} source "
                         f"file{'' if n == 1 else 's'} (code_xray deps symbol={name} for its reach)."
