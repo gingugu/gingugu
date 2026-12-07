@@ -87,6 +87,10 @@ graph LR
         S[cron · launchd · Task Scheduler<br/>gingugu dream --if-idle]
     end
 
+    subgraph Remote client CLI
+        DC[gingugu dream<br/>on a machine with a remote brain]
+    end
+
     subgraph Storage
         H[(SQLite DB)]
         I[FTS5 Index]
@@ -161,6 +165,8 @@ graph LR
     S -->|run only if idle| Q
     S -->|one runner at a time| R
     S --> L
+    DC -->|owner token, once; released at exit| V
+    DC <-->|MCP over HTTP, derived token: memory_dream| B
 ```
 
 The scheduler edge is the whole of the "runs while nobody is there" design:
@@ -168,7 +174,10 @@ there is no daemon in the server process. The OS timer supplies recurrence, the
 `activity` heartbeat supplies the judgment about whether now is the moment, and
 `dream_lock` keeps a scheduled run from colliding with a hand-run. Note the
 direction of the two dotted concerns - the handlers only ever *write* the
-heartbeat, and the scheduler only ever *reads* it.
+heartbeat, and the scheduler only ever *reads* it. The scheduler belongs on the
+machine that holds the brain: on a client whose brain is remote, `gingugu dream`
+never touches a local file and instead calls the brain's `memory_dream` over
+HTTP with a derived token (the `DC` edges), and it refuses `--if-idle`.
 
 The `PreToolUse` path is the other client-side entry: Claude Code runs
 `gingugu hook tool` before every tool call, it reads `tripwires` and, on a
@@ -1527,7 +1536,10 @@ the call goes over `/mcp` with the brain's TLS pin (`SessionTokens` +
 missing token or a bad setting exits 1 - and `--if-idle` on a client exits 2:
 the idle signal lives on the brain host, so that is where the timer goes.
 Brain-supplied text is shown through `told()`: one line, no escape, control
-or bidi characters, at most 500 characters.
+or bidi characters, at most 500 characters. The derive carries the machine's
+`MEMORY_GRANT` when one is set, and `memory_dream` is closed to any scoped
+grant, so a client running under a grant gets the brain's refusal and exit 1:
+the dream pass spans the whole brain, and a narrowed client cannot run it.
 
 "Quiet" means **nobody used the brain** - not "no process is running". Your
 editor keeps the MCP server alive all day whether or not you store anything,
