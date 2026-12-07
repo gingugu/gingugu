@@ -246,3 +246,15 @@ def test_the_switch_still_turns_reach_off(repo, env, monkeypatch):
 def test_symbol_and_files_together_are_refused(repo, env):
     with pytest.raises(ValueError, match="not both"):
         dep_tool.answer(str(repo), files="app/client.py", symbol="requests")
+
+
+def test_a_symbol_graph_that_cannot_build_leaves_the_list_standing(repo, env, monkeypatch):
+    from gingugu.xray import dep_reach_tool
+    from gingugu.xray.scan import XrayError
+
+    def boom(repo, session_id):
+        raise XrayError("a graph build for this checkout did not finish this session")
+
+    monkeypatch.setattr(dep_reach_tool, "symbols_of", boom)
+    rows = _rows(dep_tool.answer(str(repo)))  # X8a/X8b still answer
+    assert rows[("python", "requests")]["exposed_entries"] is None

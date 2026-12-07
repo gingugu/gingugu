@@ -18,7 +18,7 @@ from .brief import _safe
 from .dep_render import MAX_CHARS, render  # noqa: F401 - re-exported
 from .dep_scan import Declared
 from .env_hook import _is_test
-from .scan import is_manifest, read_sources
+from .scan import XrayError, is_manifest, read_sources
 
 ACTIONS = ("deps",)
 MAX_LIMIT = 200
@@ -244,7 +244,12 @@ def answer(
     _enrich(rows, idx)
     if symbol is not None:
         return dep_reach_tool.answer(repo, symbol, rows, idx, is_source, session_id)
-    dep_reach.exposed_entries(rows, dep_reach_tool.symbols_of(repo, session_id)[1], is_source)
+    try:
+        sym = dep_reach_tool.symbols_of(repo, session_id)[1]
+        dep_reach.exposed_entries(rows, sym, is_source)
+    except XrayError:  # no call graph: the package list still stands, the count is unknown
+        for r in rows:
+            r["exposed_entries"] = None
     if rel:
         by_key = {r["_key"]: _public(r) for r in rows}
         data = {
