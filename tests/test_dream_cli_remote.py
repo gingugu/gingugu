@@ -166,3 +166,85 @@ async def test_remote_off_keeps_the_local_brain(tmp_path, monkeypatch, capsys):
     assert await _cli() == 0
     assert "graph:" in capsys.readouterr().out
     assert local_db.exists()
+
+
+# --- what the brain says reaches the terminal cleaned ----------------------------
+
+
+async def test_brain_text_reaches_the_terminal_without_escapes(
+    tmp_path, monkeypatch, capsys, client_db
+):
+    """The brain's error echoes the namespace it was given; a terminal escape in
+    it (or in anything a compromised brain sends) must not reach the terminal."""
+    brain = make_brain(tmp_path, monkeypatch)
+    async with serving(brain.app()) as served:
+        _point_client_at(monkeypatch, served.url, brain.machine, client_db)
+        code = await _cli("evil\x1b]0;pwned\x07\x1b[31mns")
+
+    err = capsys.readouterr().err
+    assert code == 1
+    assert "\x1b" not in err and "\x07" not in err
+    assert "evil" in err
+
+
+async def test_a_long_brain_error_is_capped(tmp_path, monkeypatch, capsys, client_db):
+    brain = make_brain(tmp_path, monkeypatch)
+    async with serving(brain.app()) as served:
+        _point_client_at(monkeypatch, served.url, brain.machine, client_db)
+        code = await _cli("n" * 5000)
+
+    # Only the CLI's own line: the in-process test brain logs to stderr too.
+    err = capsys.readouterr().err
+    mine = [ln for ln in err.splitlines() if ln.startswith("gingugu dream:")]
+    assert code == 1
+    assert len(mine) == 1
+    assert len(mine[0]) < 700 and mine[0].endswith("…")
+
+
+async def test_a_keychain_failure_is_reported_not_a_traceback(monkeypatch, capsys, client_db):
+    url = f"http://127.0.0.1:{free_port()}"
+    monkeypatch.setenv("MEMORY_DB_PATH", str(client_db))
+    monkeypatch.setenv("MEMORY_REMOTE_URL", url)
+
+    def locked(_url):
+        raise RuntimeError("keychain is locked")
+
+    monkeypatch.setattr(remote, "token_for", locked)
+
+    code = await _cli()
+
+    err = capsys.readouterr().err
+    assert code == 1
+    assert "keychain is locked" in err
+    assert "Traceback" not in err
+    assert not client_db.exists()
+
+
+def test_the_derived_token_lives_minutes_not_an_hour():
+    """serve authenticates each request as it starts, so the token only has to
+    outlive derive -> initialize -> call; a lost derive reply then pins a brain
+    slot for minutes, not an hour (security review, 2026-12-07)."""
+    from gingugu import dream_remote
+
+    assert 60 <= dream_remote.DERIVE_TTL <= 600
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "bad \x1b[31mred\x1b[0m",
+        "title \x1b]0;pwned\x07 set",
+        "bidi ‮esrever‬",
+        "multi\nline\rtext",
+        "x" * 5000,
+    ],
+)
+def test_told_makes_brain_text_terminal_safe(raw):
+    """What a brain - possibly a compromised one - sends is shown on one line,
+    with no escape, control or bidi character, and capped."""
+    from gingugu.dream_remote import TOLD_LIMIT, told
+
+    out = told(raw)
+    assert out.isprintable()
+    assert "‮" not in out
+    assert len(out) <= TOLD_LIMIT

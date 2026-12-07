@@ -16,7 +16,21 @@ from __future__ import annotations
 
 import json
 
-DERIVE_TTL = 3600  # long enough for a full pass over a large brain; released at exit
+from .showable import clean
+
+# serve authenticates each request as it starts, so the token only has to outlive
+# derive -> initialize -> call, not the pass itself. Released at exit; this bounds
+# the leak when it cannot be (a lost derive reply, a second Ctrl-C at teardown).
+DERIVE_TTL = 300
+TOLD_LIMIT = 500  # characters of brain-supplied text shown on the terminal
+
+
+def told(text: object) -> str:
+    """Brain-supplied text as the terminal may show it: one line, no escape,
+    control or bidi character, capped. A compromised brain gets no say over
+    the operator's terminal."""
+    flat = " ".join(clean(text).split())
+    return flat if len(flat) <= TOLD_LIMIT else flat[: TOLD_LIMIT - 1] + "\u2026"
 
 
 class RemoteDreamError(Exception):
@@ -76,5 +90,5 @@ def _reason(exc: BaseException) -> str:
     seen = 0
     while isinstance(exc, BaseExceptionGroup) and exc.exceptions and seen < 10:
         exc, seen = exc.exceptions[0], seen + 1
-    text = str(exc).strip()
+    text = told(exc)
     return f"{type(exc).__name__}: {text}" if text else type(exc).__name__

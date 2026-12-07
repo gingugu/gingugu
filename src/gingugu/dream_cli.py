@@ -125,7 +125,11 @@ def _run_remote(
             file=sys.stderr,
         )
         return 2
-    token = remote.token_for(url)
+    try:
+        token = remote.token_for(url)
+    except Exception as exc:  # a locked or missing keychain: report it, no traceback
+        print(f"gingugu dream: could not read the token for {url}: {exc}", file=sys.stderr)
+        return 1
     if not token:
         print(
             f"gingugu dream: no token for {url}. Run: gingugu remote login {url}", file=sys.stderr
@@ -146,7 +150,7 @@ def _run_remote(
         print(f"gingugu dream: the brain at {url} failed: {exc}", file=sys.stderr)
         return 1
     if not payload.get("ok"):
-        error = payload.get("error", "unknown error")
+        error = dream_remote.told(payload.get("error", "unknown error"))
         print(f"gingugu dream: the brain at {url} refused: {error}", file=sys.stderr)
         return 1
     report = {k: v for k, v in payload.items() if k not in ("ok", "namespace")}
