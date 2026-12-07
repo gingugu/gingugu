@@ -20,6 +20,9 @@ from __future__ import annotations
 import json
 import sys
 
+import anyio
+
+from . import dream_remote, remote
 from .config import load_config, setup_logging
 from .database import Database
 from .dream_schedule import SKIPPED_ACTIVE, SKIPPED_LOCKED, guarded_run
@@ -109,6 +112,48 @@ def _summary(report: dict) -> str:
     return "\n".join(lines)
 
 
+def _run_remote(
+    url: str, config, namespace: str | None, idle_seconds: float | None, as_json: bool
+) -> int:
+    """The pass on the remote brain, through its ``memory_dream`` tool."""
+    if idle_seconds is not None:
+        # Idleness is measured where the brain lives; a client cannot see it, and
+        # a client timer that quietly never runs is the failure this refuses.
+        print(
+            f"gingugu dream: --if-idle schedules the pass, and this machine's brain is "
+            f"remote ({url}). Schedule it on the brain host, where idleness is measured.",
+            file=sys.stderr,
+        )
+        return 2
+    token = remote.token_for(url)
+    if not token:
+        print(
+            f"gingugu dream: no token for {url}. Run: gingugu remote login {url}", file=sys.stderr
+        )
+        return 1
+    arguments = {"action": "run", **({"namespace": namespace} if namespace else {})}
+    try:
+        payload = anyio.run(
+            lambda: dream_remote.call(
+                url,
+                token,
+                arguments,
+                grant=config.grant or None,
+                home=config.resolved_namespace,
+            )
+        )
+    except dream_remote.RemoteDreamError as exc:
+        print(f"gingugu dream: the brain at {url} failed: {exc}", file=sys.stderr)
+        return 1
+    if not payload.get("ok"):
+        error = payload.get("error", "unknown error")
+        print(f"gingugu dream: the brain at {url} refused: {error}", file=sys.stderr)
+        return 1
+    report = {k: v for k, v in payload.items() if k not in ("ok", "namespace")}
+    print(json.dumps(report, indent=2) if as_json else _summary(report))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if "-h" in args or "--help" in args:
@@ -133,6 +178,16 @@ def main(argv: list[str] | None = None) -> int:
         print(USAGE, file=sys.stderr)
         return 2
     namespace = args[0] if args else None
+
+    # The brain this machine uses, never a guess: a bad remote setting raises
+    # rather than falling back to a local file that is a stale leftover here.
+    try:
+        target = remote.active()
+    except ValueError as exc:
+        print(f"gingugu dream: {exc}", file=sys.stderr)
+        return 1
+    if target is not None:
+        return _run_remote(target.url, config, namespace, idle_seconds, as_json)
 
     conn = Database(config.db_path).connect()
 
