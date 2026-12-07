@@ -19,7 +19,9 @@ from typing import NamedTuple
 
 from . import dep_imports, dep_manifests, dep_scan, docs_map, file_facts, scan
 
-MAX_FILE_BYTES = 262_144  # a source past this is not read (what the shared text reader returns)
+MAX_FILE_BYTES = (
+    1_000_000  # a source past this is skipped; the shared reader scans its first 256 KB
+)
 MAX_NAMES = 5000  # per file, packages
 MAX_NAME = 300
 SCAN_VERSION = 1
@@ -39,8 +41,8 @@ def _valid(name: object) -> bool:
     return (
         isinstance(name, str)
         and 0 < len(name) <= MAX_NAME
-        and "\n" not in name
-        and "\r" not in name
+        and name.isprintable()
+        and not any(c.isspace() for c in name)
     )
 
 

@@ -77,3 +77,26 @@ def test_a_poisoned_cache_entry_is_dropped_and_rescanned(repo, env, scans, tmp_p
     out = dep_tool.answer(str(repo))
     assert all("\n" not in r["name"] for r in out["packages"])
     assert any(r["name"] == "requests" for r in out["packages"])
+
+
+def test_a_source_file_past_256_kb_still_counts(repo, env, tmp_path):
+    from tests.test_xray_edit_hook import _repo as make
+
+    big = "import requests\n" + "x = 1\n" * 60_000  # ~360 KB, under the 1 MB source cap
+    other = make(tmp_path / "big", FILES | {"app/big.py": big})
+    (row,) = [r for r in dep_tool.answer(str(other))["packages"] if r["name"] == "requests"]
+    assert row["importers"] == 4  # client, other, the test, and big.py
+
+
+def test_a_poisoned_name_with_a_control_character_is_dropped(repo, env, tmp_path):
+    import json
+
+    dep_tool.answer(str(repo))
+    (cache,) = (tmp_path / "hook-sessions").glob("xray-deps-*.json")
+    data = json.loads(cache.read_text())
+    for entry in data["files"].values():
+        if entry.get("imports"):
+            entry["imports"] = [["evil‮pkg", 1]]
+    cache.write_text(json.dumps(data))
+    names = [r["name"] for r in dep_tool.answer(str(repo))["packages"]]
+    assert not any("‮" in n for n in names) and "requests" in names
