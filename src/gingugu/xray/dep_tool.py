@@ -18,7 +18,7 @@ from .brief import _safe
 from .dep_render import MAX_CHARS, render  # noqa: F401 - re-exported
 from .dep_scan import Declared
 from .env_hook import _is_test
-from .scan import XrayError, is_manifest, read_sources
+from .scan import is_manifest, read_sources
 
 ACTIONS = ("deps",)
 MAX_LIMIT = 200
@@ -234,6 +234,8 @@ def answer(
         raise ValueError("the dependency map is off (MEMORY_XRAY_DEPS)")
     if symbol is not None and files:
         raise ValueError("pass symbol or files, not both")
+    if symbol is not None:
+        dep_reach.parse(symbol)  # a bad name is refused before the checkout is read
     repo = local.root(path)
     named = local.file_list(files)
     rel = [p for p in local.seeds(named, repo) if p] if named else None
@@ -247,7 +249,7 @@ def answer(
     try:
         sym = dep_reach_tool.symbols_of(repo, session_id)[1]
         dep_reach.exposed_entries(rows, sym, is_source)
-    except XrayError:  # no call graph: the package list still stands, the count is unknown
+    except Exception:  # noqa: BLE001 - no call graph: the package list stands, the count is unknown
         for r in rows:
             r["exposed_entries"] = None
     if rel:

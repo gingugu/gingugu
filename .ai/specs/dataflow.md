@@ -968,7 +968,9 @@ MEMORY_XRAY_TABLES=off -> ValueError; gingugu serve -> refused (the brain never 
 ```
 
 **Dependency X-ray (X8a + X8b lockfile depth + X8c compromise reach, `xray/dep_tool.py`).** `code_xray` `deps` / `gingugu xray deps`
-read the checkout's own git file list and answer locally; nothing is cached and no hook reads it yet:
+read the checkout's own git file list and answer locally; the package map is not cached and no hook reads it
+yet, but since X8c every call loads (or builds and caches) the shared symbol graph through
+`hook_common.symbols` to count `exposed_entries` and walk the entry points:
 
 ```
 scan.read_sources(repo)  -> source files + manifests (pyproject, requirements*.txt,
@@ -982,7 +984,7 @@ dep_scan.match           -> import -> package: PEP 503 name + alias table (pytho
                             module-path prefix (go); stdlib, relative, sibling and
                             same-folder imports are not packages
 files given -> per file: the packages it imports, each with declared_in, importers,
-               source_importers, flag
+               source_importers, flag, exposed_entries
 lookup      -> python import -> distribution via the alias table; go import path ->
                its module; row gets versions, transitive (None without a graph), via
                (declared packages bringing in a locked undeclared import) and depth

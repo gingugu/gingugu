@@ -248,11 +248,14 @@ def test_symbol_and_files_together_are_refused(repo, env):
         dep_tool.answer(str(repo), files="app/client.py", symbol="requests")
 
 
-def test_a_symbol_graph_that_cannot_build_leaves_the_list_standing(repo, env, monkeypatch):
+@pytest.mark.parametrize("exc", ["xray", "oserror"])
+def test_a_symbol_graph_that_cannot_build_leaves_the_list_standing(repo, env, monkeypatch, exc):
     from gingugu.xray import dep_reach_tool
     from gingugu.xray.scan import XrayError
 
     def boom(repo, session_id):
+        if exc == "oserror":
+            raise OSError("cannot write the hook-sessions cache")
         raise XrayError("a graph build for this checkout did not finish this session")
 
     monkeypatch.setattr(dep_reach_tool, "symbols_of", boom)
