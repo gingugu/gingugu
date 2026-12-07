@@ -20,6 +20,7 @@ from pathlib import Path
 
 from . import (
     bash_state,
+    dep_hook,
     docs_hook,
     env_hook,
     extract,
@@ -276,6 +277,7 @@ def check(payload: dict, state_dir: Path) -> str | None:
                 + _docs_file(root, rel, state_dir)
                 + [ln for ln in [env_hook.file_line(root, rel, state_dir)] if ln]
                 + [ln for ln in [table_hook.file_line(root, rel, state_dir)] if ln]
+                + [ln for ln in [dep_hook.file_line(root, rel, state_dir)] if ln]  # X8d
                 + [
                     ln for ln in [route_hook.file_line(root, rel, state_dir, session_id, fp)] if ln
                 ]  # X7b

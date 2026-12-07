@@ -9,22 +9,23 @@ the checkout is, like ``table_tool``; switch ``MEMORY_XRAY_DEPS``.
 
 from __future__ import annotations
 
-import os
-import re
-from pathlib import Path, PurePosixPath
-
-from . import dep_imports, dep_locks, dep_manifests, dep_reach, dep_reach_tool, dep_scan, local
+from ..config import load_config
+from . import dep_locks, dep_map, dep_reach, dep_reach_tool, dep_scan, local
 from .brief import _safe
+from .dep_facts import (  # noqa: F401 - re-exported
+    MAX_FILE_BYTES,
+    MAX_LOCK_BYTES,
+    _key,
+    _lock_name,
+    _read,
+    enabled,
+    is_source,
+)
 from .dep_render import MAX_CHARS, render  # noqa: F401 - re-exported
 from .dep_scan import Declared
-from .env_hook import _is_test
-from .scan import is_manifest, read_sources
 
 ACTIONS = ("deps",)
 MAX_LIMIT = 200
-MAX_FILE_BYTES = 1_000_000
-MAX_TOTAL_BYTES = 64_000_000
-MAX_LOCK_BYTES = 16_000_000  # X8b: a lockfile has its own cap; package-lock.json runs to MBs
 NOT_DECLARED = "not declared"
 DEV_IN_SOURCE = "dev dependency, imported by source"
 NOWHERE = "declared, imported nowhere"
@@ -35,81 +36,6 @@ CAVEAT = (
     "its ecosystem, not only the nearest one. A package imported only dynamically, or "
     "used only as a CLI or plugin, shows as 'imported nowhere'. Names and line numbers only."
 )
-
-
-_BUILD_CONFIG = re.compile(
-    r"(?:vite|vitest|webpack|jest|eslint|rollup|postcss|tailwind|playwright)"
-    r"\.config\.(?:js|cjs|mjs|ts|cts|mts)$"
-)
-
-
-def enabled() -> bool:
-    return os.environ.get("MEMORY_XRAY_DEPS", "on").lower() not in ("0", "off", "false")
-
-
-def is_source(path: str) -> bool:
-    """Whether ``path`` makes a package load-bearing - not a test and not a build
-    tool's own config (``vite.config.ts``); an app's ``app.config.ts`` is source."""
-    return not _is_test(path) and not _BUILD_CONFIG.match(path.rsplit("/", 1)[-1])
-
-
-def _key(eco: str, name: str) -> tuple[str, str]:
-    return (eco, dep_scan.normalize(name) if eco == "python" else name)
-
-
-def _py_names(sources: dict[str, bytes]) -> dict[str, set[str]]:
-    """directory -> the module names that live in it (files and packages)."""
-    names: dict[str, set[str]] = {}
-    for rel in sources:
-        if not rel.endswith(".py"):
-            continue
-        parts = PurePosixPath(rel).parts
-        for i, part in enumerate(parts):
-            parent = "/".join(parts[:i])
-            stem = part[:-3] if i == len(parts) - 1 else part
-            if stem != "__init__":
-                names.setdefault(parent, set()).add(stem)
-    return names
-
-
-def _local_names(rel: str, names: dict[str, set[str]]) -> set[str]:
-    """What ``rel`` can import without a package: the repo root, ``src/`` and every
-    folder from its own up (a script beside its helper, a source root below the root)."""
-    out = set(names.get("", ())) | set(names.get("src", ()))
-    parts = PurePosixPath(rel).parts[:-1]
-    for i in range(1, len(parts) + 1):
-        out |= names.get("/".join(parts[:i]), set())
-    return out
-
-
-def _go_modules(manifests: dict[str, bytes]) -> list[str]:
-    out = []
-    for rel, data in manifests.items():
-        if rel.rsplit("/", 1)[-1] == "go.mod":
-            mod = dep_manifests.module_path(data.decode("utf-8", errors="replace"))
-            if mod:
-                out.append(mod)
-    return out
-
-
-def _imports(sources: dict[str, bytes], manifests: dict[str, bytes]) -> dict[str, list[tuple]]:
-    """file -> [(lang, package)], third-party only, each once, in order of mention."""
-    py, mods = _py_names(sources), _go_modules(manifests)
-    out: dict[str, list[tuple]] = {}
-    for rel in sorted(sources):
-        lang = dep_imports.lang_of(rel) or ""
-        local_py = _local_names(rel, py) if lang == "python" else set()
-        seen: dict[tuple, None] = {}
-        for spec in dep_imports.specs(rel, sources[rel]):
-            pkg = dep_scan.import_package(lang, spec)
-            if pkg is None or (lang == "python" and pkg in local_py):
-                continue
-            if lang == "go" and any(pkg == m or pkg.startswith(m + "/") for m in mods):
-                continue  # the repo's own module
-            seen[(lang, pkg)] = None
-        if seen:
-            out[rel] = list(seen)
-    return out
 
 
 def _flag(decls: list[Declared], importers: int, source: int) -> str | None:
@@ -166,17 +92,6 @@ def _rows(decls: list[Declared], imports: dict[str, list[tuple]]) -> tuple[list[
     return rows, per_file
 
 
-def _lock_name(eco: str, name: str, idx: dep_locks.Index) -> str:
-    """The lockfile's spelling of a row: a Go import path climbs to its module, a
-    Python import name to its distribution."""
-    if eco == "python":
-        norm = dep_scan.normalize(name)
-        return dep_scan.ALIASES.get(norm, norm) if not idx.versions(eco, norm) else norm
-    while eco == "go" and "/" in name and not idx.versions(eco, name):
-        name = name.rsplit("/", 1)[0]
-    return name
-
-
 def _enrich(rows: list[dict], idx: dep_locks.Index) -> None:
     """Versions, what each pulls in, who brings it, how deep: in place, from the lock."""
     roots: dict[str, dict[str, set[str]]] = {}
@@ -205,21 +120,6 @@ def _public(row: dict) -> dict:
     return {k: v for k, v in row.items() if not k.startswith("_")}
 
 
-def _read(repo: Path) -> tuple[dict[str, bytes], dict[str, bytes], dict[str, bytes]]:
-    """Sources, manifests and lockfiles of the checkout's own file list (git-tracked,
-    not ignored); a lockfile has its own, larger size cap."""
-    sources, found, _ = read_sources(
-        repo, MAX_FILE_BYTES, dep_imports.EXTENSIONS, dep_scan.MANIFESTS, MAX_TOTAL_BYTES
-    )
-    _, locks, _ = read_sources(repo, MAX_LOCK_BYTES, (), dep_locks.LOCKFILES, MAX_LOCK_BYTES)
-    manifests = {p: b for p, b in found.items() if is_manifest(p, dep_scan.MANIFESTS)}
-    return (
-        sources,
-        manifests,
-        {p: b for p, b in locks.items() if is_manifest(p, dep_locks.LOCKFILES)},
-    )
-
-
 def answer(
     path: str | None = None,
     files=None,
@@ -239,8 +139,9 @@ def answer(
     repo = local.root(path)
     named = local.file_list(files)
     rel = [p for p in local.seeds(named, repo) if p] if named else None
-    sources, manifests, lockfiles = _read(repo)
-    rows, per_file = _rows(dep_scan.declared(manifests), _imports(sources, manifests))
+    manifests, lockfiles = _read(repo)
+    imap = dep_map.read(repo, load_config().db_path.parent / "hook-sessions")
+    rows, per_file = _rows(dep_scan.declared(manifests), dep_map.third_party(imap, manifests))
     locks = dep_locks.locked(lockfiles)
     idx = dep_locks.Index(locks)
     _enrich(rows, idx)
