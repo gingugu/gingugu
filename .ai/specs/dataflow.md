@@ -781,6 +781,27 @@ code_xray history | blindspots (stdio handler, or the proxy; serve refuses)
   → lists paged by limit (default 50, cap 100), totals whole; `text` <= 8800 chars
 ```
 
+`drift` (X4) compares two commits' graphs, locally:
+
+```
+code_xray drift (stdio handler, or the proxy; serve refuses) | gingugu xray drift --range R
+  → drift_tool._sides(range): brief._check_range, <= 200 chars, no side starting with "-";
+    A..B / A...B (an empty side = HEAD), or one ref (tip = the working tree)
+  → scan.resolve_commit(ref): check_ref, rev-parse --verify -q --end-of-options <ref>,
+    then <oid>^{commit}; from here only the commit id travels
+  → A..B: git merge-base base tip → the fork point is "old", the tip is "new"
+  → drift.snapshot(root, sha | None, union cache file)
+       sha:  scan.read_tree: ls-tree -r -z -l (caps from sizes) → one cat-file --batch
+       None: the working tree (read_sources), dirty edits included
+     → extract(ref=..., retain=union(cap)): the unchanged parsers; past parses kept in
+       <data dir>/hook-sessions/xray-drift-parse-<digest>.json, LRU-evicted past the cap;
+       the hook's parse cache is never read or written
+  → drift.diff(old, new): drift_diff over load-time edges (lazy, TYPE_CHECKING and implicit
+    package edges out): cycles new / broken / grown (Tarjan SCC), top-10 by PageRank
+    entered / left, first cross-area edges (depth 2), importer growth, edge + file deltas
+  → drift_tool._page(limit <= 100) + totals; render() → text (<= 8800 chars)
+```
+
 `variants` reads sibling checkouts that are flavours of this repo, locally:
 
 ```

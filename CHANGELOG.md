@@ -11,6 +11,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`code_xray` action `drift` (and `gingugu xray drift --range`): what a change
+  did to the architecture (X4 drift, slice 1).** `A..B` compares the merge-base
+  of A and B with B; a single ref compares it with the working tree. The answer
+  names new, broken and grown load-time import cycles (lazy and
+  `TYPE_CHECKING` imports excluded), files entering or leaving the top 10 by
+  PageRank, the first dependencies between areas (top two path segments), the
+  files whose importer count grew, and edge and file deltas, with full totals
+  and lists paged by `limit` (up to 100). A past commit is read straight from
+  git objects (`git ls-tree` + one `git cat-file --batch`, size caps applied
+  from the listing before a byte is read) and fed to the unchanged parsers;
+  nothing is checked out. Past parses live in their own size-capped cache, so
+  the hook cache is never touched. A ref is refused before git sees it if it
+  starts with `-`, holds whitespace or control characters, or runs past 200
+  characters, and it reaches git only after `--end-of-options`. Local only:
+  stdio, the proxy and the CLI answer it; `gingugu serve` refuses it.
+
 - **Governance bands, slice 1: the band table, read-only.** Every dream
   proposal now belongs to a *class* - its kind plus a few countable
   discriminators (whether both titles share a template such as

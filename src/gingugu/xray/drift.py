@@ -11,7 +11,7 @@ prunes to today's sources on every save, so history kept there would be evicted
 by the next hook build. The union file is capped at ``UNION_MAX_BYTES`` by
 evicting the least recently used slots.
 
-Design: .ai/plans/status.md board row 7 (X4 drift), approved 2026-12-03.
+Design: .ai/plans/status.md board row 6 (X4 drift), approved 2026-12-03.
 """
 
 from __future__ import annotations
