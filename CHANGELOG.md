@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`gingugu dream` acts on the brain this machine uses.** On a machine switched
+  to a remote brain (`gingugu remote`), the command opened the local database
+  anyway - a stale leftover there - so a hand-run reported success against
+  nothing and a scheduled `--if-idle` tick dreamed over it forever. It now
+  resolves the brain first (`remote.active()`): on a remote brain it calls that
+  brain's `memory_dream` tool (`dream_remote.py`), trading the machine's owner
+  token for a session token named for the persona, as the proxy does, over the
+  brain's TLS pin, and handing the token back as it exits (it lives 5 minutes
+  at most). The output is the same summary or `--json` report. Nothing falls
+  back to the local file: an unreachable brain, a missing token, a refusing
+  brain or a bad remote setting exits 1 and says why, and `--if-idle` on a
+  client exits 2 and says to schedule it on the brain host, where idleness is
+  measured. Text the brain sends is shown on one line with no escape, control
+  or bidi characters and capped at 500 characters. `MEMORY_REMOTE_URL=off`
+  still runs locally.
+
 ---
 
 ## [0.62.0] - 2026-12-04

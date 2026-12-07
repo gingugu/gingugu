@@ -1443,6 +1443,22 @@ gingugu dream --if-idle[=MINUTES]        <- cron/launchd/Task Scheduler fires th
   -> dream_lock.release(token)                       <- token identifies the LEASE
 ```
 
+**Which brain:** `gingugu dream` resolves `remote.active()` before any of the
+above. On a remote brain none of the local guards run here:
+
+```
+gingugu dream [namespace] [--json]               <- on a remote client
+  -> remote.active()            bad setting -> exit 1 (never a local fallback)
+  -> --if-idle given?           -> exit 2: schedule it on the brain host
+  -> dream_remote.fetch(url, config, {"action": "run", namespace})
+       remote.token_for(url)    none / keychain error -> exit 1
+       SessionTokens.current()  POST /token/derive, ttl 300, name = persona
+       brain_client + MCP Client -> call_tool("memory_dream", ...)
+       finally: tokens.release()                  <- no slot left on the brain
+       RemoteDreamError / ok:false -> told(text) on stderr, exit 1
+  -> the same _summary / --json report as a local run
+```
+
 The hand-run paths (`memory_dream(action="run")`, bare `gingugu dream`) skip the
 idle gate entirely - asking for a run in a session _is_ the intent - but still
 take the lock, because two passes computing the same PageRank is waste whoever

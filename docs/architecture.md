@@ -1517,6 +1517,18 @@ row and exits in about 0.42s unless the brain has actually gone quiet.
 */15 * * * * gingugu dream --if-idle     # or a launchd / Task Scheduler trigger
 ```
 
+**The command acts on the brain the machine uses.** `dream_cli` resolves
+`remote.active()` before opening anything. On a remote brain it calls that
+brain's `memory_dream` tool (`dream_remote.fetch`): the owner token from the
+keychain is traded for a persona-named session token with a 5-minute TTL,
+the call goes over `/mcp` with the brain's TLS pin (`SessionTokens` +
+`brain_client`, the board watcher's path), and the token is released in a
+`finally`. There is no local fallback - an unreachable or refusing brain, a
+missing token or a bad setting exits 1 - and `--if-idle` on a client exits 2:
+the idle signal lives on the brain host, so that is where the timer goes.
+Brain-supplied text is shown through `told()`: one line, no escape, control
+or bidi characters, at most 500 characters.
+
 "Quiet" means **nobody used the brain** - not "no process is running". Your
 editor keeps the MCP server alive all day whether or not you store anything,
 which is precisely when the pass should get its turn, so a one-row `activity`
@@ -2792,7 +2804,8 @@ src/gingugu/
 │   ├── clusters.py         # Label propagation, deliberately not Louvain
 │   └── orphans.py          # Reconnection candidates for memories no edge touches
 ├── proposals.py            # The pass's queue; owns that table and nothing else
-├── dream_cli.py            # gingugu dream [--if-idle]
+├── dream_cli.py            # gingugu dream [--if-idle]; resolves the brain first
+├── dream_remote.py         # fetch(): memory_dream on a remote brain, token released
 ├── dream_schedule.py       # guarded_run(): the idle gate + the lock
 ├── dream_lock.py           # Single-instance lock; a row, not a lockfile
 ├── activity.py             # Heartbeat: when the brain was last USED, not last alive
