@@ -20,8 +20,6 @@ from __future__ import annotations
 import json
 import sys
 
-import anyio
-
 from . import dream_remote, remote
 from .config import load_config, setup_logging
 from .database import Database
@@ -125,33 +123,9 @@ def _run_remote(
             file=sys.stderr,
         )
         return 2
-    try:
-        token = remote.token_for(url)
-    except Exception as exc:  # a locked or missing keychain: report it, no traceback
-        print(f"gingugu dream: could not read the token for {url}: {exc}", file=sys.stderr)
-        return 1
-    if not token:
-        print(
-            f"gingugu dream: no token for {url}. Run: gingugu remote login {url}", file=sys.stderr
-        )
-        return 1
     arguments = {"action": "run", **({"namespace": namespace} if namespace else {})}
-    try:
-        payload = anyio.run(
-            lambda: dream_remote.call(
-                url,
-                token,
-                arguments,
-                grant=config.grant or None,
-                home=config.resolved_namespace,
-            )
-        )
-    except dream_remote.RemoteDreamError as exc:
-        print(f"gingugu dream: the brain at {url} failed: {exc}", file=sys.stderr)
-        return 1
-    if not payload.get("ok"):
-        error = dream_remote.told(payload.get("error", "unknown error"))
-        print(f"gingugu dream: the brain at {url} refused: {error}", file=sys.stderr)
+    payload = dream_remote.fetch(url, config, arguments)
+    if payload is None:
         return 1
     report = {k: v for k, v in payload.items() if k not in ("ok", "namespace")}
     print(json.dumps(report, indent=2) if as_json else _summary(report))

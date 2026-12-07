@@ -15,7 +15,11 @@ in the caller - ``remote.active()`` already refuses to guess.
 from __future__ import annotations
 
 import json
+import sys
 
+import anyio
+
+from . import remote
 from .showable import clean
 
 # serve authenticates each request as it starts, so the token only has to outlive
@@ -31,6 +35,33 @@ def told(text: object) -> str:
     the operator's terminal."""
     flat = " ".join(clean(text).split())
     return flat if len(flat) <= TOLD_LIMIT else flat[: TOLD_LIMIT - 1] + "\u2026"
+
+
+def fetch(url: str, config, arguments: dict, *, prog: str = "gingugu dream") -> dict | None:
+    """The brain's ``memory_dream`` payload for a CLI, or None once the reason
+    is on stderr: no token, an unreachable or refusing brain, an ``ok: false``
+    answer. Every ``gingugu dream`` subcommand reaches a remote brain here."""
+    try:
+        token = remote.token_for(url)
+    except Exception as exc:  # a locked or missing keychain: report it, no traceback
+        print(f"{prog}: could not read the token for {url}: {told(exc)}", file=sys.stderr)
+        return None
+    if not token:
+        print(f"{prog}: no token for {url}. Run: gingugu remote login {url}", file=sys.stderr)
+        return None
+    home = config.resolved_namespace
+    try:
+        payload = anyio.run(
+            lambda: call(url, token, arguments, grant=config.grant or None, home=home)
+        )
+    except RemoteDreamError as exc:
+        print(f"{prog}: the brain at {url} failed: {exc}", file=sys.stderr)
+        return None
+    if not payload.get("ok"):
+        error = told(payload.get("error", "unknown error"))
+        print(f"{prog}: the brain at {url} refused: {error}", file=sys.stderr)
+        return None
+    return payload
 
 
 class RemoteDreamError(Exception):
