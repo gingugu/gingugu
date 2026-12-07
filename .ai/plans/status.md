@@ -2416,7 +2416,7 @@ the board was clear; with the board down to two non-urgent items and the fix
 tranche soaked locally for a full week, the release was cut ahead of them.
 692 tests green, `ruff` + `black` clean.
 
-## The Board (current: 2026-12-04)
+## The Board (current: 2026-12-07)
 
 **Resequenced 2026-09-29 into build order.** The table below is the order the
 work gets done in, top first; `#` is that position. Item numbers used to be
@@ -2509,6 +2509,8 @@ every row moved up one.
 **2026-12-04 (credential exec):** row 6, local credential exec, is built on `feature/credential-exec` (unreleased), stacked on the X8b branch. Not built: `--env-file` and an audit log of resolved refs. No reorder.
 
 **2026-12-04 (0.62.0):** X8b (row 1a) and local credential exec (row 6) released in 0.62.0 (#231, #232). Row 6 comes off, so X4 drift moves up from row 7 to row 6 and row 1's X4 drift cross-reference now says row 6. Row 1a keeps X8c compromise reach and X8d hooks.
+
+**2026-12-07 (governance bands):** row 3, slice 1 of governance bands (the read-only band table: `memory_dream` `bands`, `gingugu dream bands`), is built on `feature/governance-bands` (unreleased, local), stacked on `fix/dream-cli-remote`, the bug fix that makes `gingugu dream` act on a remote brain. Next for row 3: slice 2, `list` sorted by band. No reorder.
 
 | # | Item | Old # | Why this position |
 |---|---|---|---|
