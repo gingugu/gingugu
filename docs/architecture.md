@@ -1485,7 +1485,7 @@ carries the numbers that produced it, because a finding a reader cannot
 recheck is an opinion, and an opinion is what this pass is forbidden to have.
 
 **Parameters:**
-- `action` - `run` | `list` | `accept` | `reject` | `stats` (default `list`)
+- `action` - `run` | `list` | `accept` | `reject` | `stats` | `bands` (default `list`)
 - `namespace` (optional) - scope a run or a listing. An edge counts toward a
   namespace's structure only when both its endpoints are inside it, so a
   namespace's ranks cannot be inflated by how much another one leans on it.
@@ -1511,6 +1511,30 @@ That refusal is the feature: if an untyped pair were quietly written as
 computation run tomorrow on the same graph reaches the same conclusion, and
 the record is what stops it being raised again - a nightly job that re-proposed
 everything you declined would be a nagging machine.
+
+**The decisions are counted: governance bands (slice 1, read-only).** Each
+proposal belongs to a *class*, a key built only from evidence already on the
+row - `edge:tpl=<0|1>:xns=<0|1>:sim=<lo|mid|hi>` (both titles share a leading
+template; the pair spans namespaces; similarity below 0.8, below 0.9, or
+above), `cluster:size=<s|m|l>:xns=<0|1>`, and `<kind>:crow=<0|1>:rank=<top|mid>`
+for core and the other kinds. `action="bands"` returns one row per class:
+decided, accepted, rejected, pending, the streak of accepts since the last
+reject, the 90% Wilson interval of the accept rate, and the band:
+
+| Band | Earned by |
+|---|---|
+| `B0` review | the default, and every class under 10 decided |
+| `B1` ranked | 5 straight accepts since the last reject (and 10+ decided) |
+| `B2` pre-fill | 10 straight accepts since the last reject (and 10+ decided) |
+| `S` suppress | 6+ decided, the latest a reject, Wilson-90 upper bound <= 0.25 |
+
+One reject drops a `B2` class straight to `B0`, and one accept takes a class
+out of `S`. Bands are derived when read from the decided rows (`bands.py`), so
+there is no migration and no stored band to drift from the record.
+`gingugu dream bands [namespace] [--json]` prints the table from a shell - from
+the remote brain when the machine uses one. Slice 1 only shows the table: it
+does not reorder `list`, suppress a staged row or pre-fill a relation type,
+and no band ever applies a proposal.
 
 Run it unattended with `gingugu dream --if-idle`, which is the case the design
 was actually about. It is safe to schedule for a structural reason rather than
@@ -2816,6 +2840,8 @@ src/gingugu/
 │   ├── clusters.py         # Label propagation, deliberately not Louvain
 │   └── orphans.py          # Reconnection candidates for memories no edge touches
 ├── proposals.py            # The pass's queue; owns that table and nothing else
+├── bands.py                # Governance bands: proposal classes + bands, derived on read
+├── dream_bands_cli.py      # gingugu dream bands [namespace] [--json]
 ├── dream_cli.py            # gingugu dream [--if-idle]; resolves the brain first
 ├── dream_remote.py         # fetch(): memory_dream on a remote brain, token released
 ├── dream_schedule.py       # guarded_run(): the idle gate + the lock

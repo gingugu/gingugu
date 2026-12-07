@@ -1510,6 +1510,25 @@ The write happens in the handler, through the ordinary managers - never from
 inside the queue. So there is no path by which a staged row reaches the brain
 without a person passing through the accept step first.
 
+**Governance bands (slice 1, read-only):**
+
+```
+memory_dream(action="bands", [namespace])  |  gingugu dream bands [ns] [--json]
+  -> bands.compute(conn, namespace_id)     <- remote client: dream_remote.fetch
+       ONE SELECT: proposals LEFT JOIN namespaces, memories (subject, object)
+       status pending/accepted/rejected only
+  -> classify(row) per row                  <- evidence only, no model
+       edge:    tpl (shared title template) : xns (spans namespaces) : sim bucket
+       cluster: size bucket : xns           other kinds: crow : rank bucket
+  -> per class, decisions sorted by (decided_at, id)
+       streak = accepts since the last reject
+       wilson_bounds(accepted, decided, z=1.645)
+       band: S  if decided >= 6, streak 0, upper <= 0.25
+             B0 if decided < 10
+             else (B0, B1, B2)[min(2, streak // 5)]
+  -> {ok, classes: [...], params}           <- writes nothing; list unchanged
+```
+
 ## Lifecycle
 
 - `memory_update` — mutate an existing memory (re-runs hint checks on title/content

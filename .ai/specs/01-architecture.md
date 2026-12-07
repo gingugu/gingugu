@@ -1400,6 +1400,17 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   identical runs cannot be audited, and auditability is the entire licence to
   run unattended.
 
+- **Governance bands are derived on read, never stored (2026-12-07, slice 1).**
+  A proposal's class comes only from countable evidence already on its row,
+  and a class's band only from its accept/reject record, so `bands.compute`
+  recomputes both from the decided rows on every read: no migration, no
+  stored band that could drift from the record, and nothing judged by a
+  model. Freezing the class at stage time (a `class_key` column) stays an
+  optional later slice, for when titles change under decided rows. Slice 1 is
+  read-only on purpose: it shows the table (`memory_dream(action="bands")`,
+  `gingugu dream bands`) before ranking, suppress or pre-fill act on it, and
+  no slice ever applies a proposal.
+
 - **The dream pass is scheduled by the OS, not by a daemon we wrote.** Running
   unattended needs a timer, and every platform already ships one with
   restart-on-boot and no supervision to write. What none of them can do is
