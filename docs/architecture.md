@@ -2020,8 +2020,8 @@ authors, fewest commits first on a tie. `code_xray` `history` and `blindspots`
 (`xray/history_tool.py`) answer locally like `brief`: `gingugu serve` refuses them and
 the proxy answers them on the caller's machine. The read neighbourhood's `Changes with
 (no import):` line is `hotspots.partners` for the file read (switch
-`MEMORY_XRAY_HISTORY`). Per-commit architectural drift is not built: it needs the
-import graph of past trees, and extraction reads only the working tree.
+`MEMORY_XRAY_HISTORY`). Per-commit architectural drift is its own action, `drift`
+(below): it reads past trees from git objects.
 
 **Docs map (X22).** A runbook names the scripts and configs it describes, so a change to
 one should name the runbooks to re-read. `xray/docs_map.py` builds a reverse index from a
