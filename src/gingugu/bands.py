@@ -26,6 +26,9 @@ streak, so a ``B2`` class drops straight to ``B0``.
 
 from __future__ import annotations
 
+import json
+import math
+import re
 import sqlite3
 
 # Consecutive accepts (since the last reject) per positive band step.
@@ -58,6 +61,9 @@ PARAMS = {
 }
 
 
+_FIRST_DIGIT = re.compile(r"\d")
+
+
 def title_template(title: str | None) -> str | None:
     """The leading template of a title, or None when it has none.
 
@@ -66,7 +72,28 @@ def title_template(title: str | None) -> str | None:
     "SESSION END 2026-12-03 (...)" -> "SESSION END". A title with no digit, or
     one that starts with a digit (nothing before it), has no template.
     """
-    raise NotImplementedError("bands.title_template: slice 1, not implemented yet")
+    if not title:
+        return None
+    match = _FIRST_DIGIT.search(title)
+    if match is None:
+        return None
+    return title[: match.start()].strip() or None
+
+
+def _sim_bucket(similarity: float) -> str:
+    if similarity < LO_SIM:
+        return "lo"
+    return "mid" if similarity < HI_SIM else "hi"
+
+
+def _classify_edge(row: dict, evidence: dict) -> str:
+    a = evidence.get("orphan_title") or row.get("subject_title")
+    b = evidence.get("candidate_title") or row.get("object_title")
+    ta, tb = title_template(a), title_template(b)
+    tpl = int(ta is not None and ta == tb)
+    xns = int(row.get("subject_namespace_id") != row.get("object_namespace_id"))
+    sim = _sim_bucket(float(evidence.get("similarity") or 0.0))
+    return f"edge:tpl={tpl}:xns={xns}:sim={sim}"
 
 
 def classify(row: dict) -> str:
@@ -89,7 +116,19 @@ def classify(row: dict) -> str:
       namespace is ``crow``. ``top`` is ``evidence.rank_position`` 1-3, ``mid``
       anything else.
     """
-    raise NotImplementedError("bands.classify: slice 1, not implemented yet")
+    kind = row["kind"]
+    evidence = row.get("evidence") or {}
+    if kind == "edge":
+        return _classify_edge(row, evidence)
+    if kind == "cluster":
+        size = int(evidence.get("size") or len(evidence.get("members") or []))
+        bucket = "s" if size <= 4 else "m" if size <= 6 else "l"
+        xns = int(len(evidence.get("namespaces") or []) > 1)
+        return f"cluster:size={bucket}:xns={xns}"
+    crow = int(row.get("namespace") == "crow")
+    rank = evidence.get("rank_position")
+    top = isinstance(rank, int) and 1 <= rank <= 3
+    return f"{kind}:crow={crow}:rank={'top' if top else 'mid'}"
 
 
 def wilson_bounds(accepts: int, n: int, z: float = Z90) -> tuple[float, float]:
@@ -97,7 +136,72 @@ def wilson_bounds(accepts: int, n: int, z: float = Z90) -> tuple[float, float]:
 
     ``n == 0`` is (0.0, 1.0): no record, no knowledge.
     """
-    raise NotImplementedError("bands.wilson_bounds: slice 1, not implemented yet")
+    if n == 0:
+        return (0.0, 1.0)
+    p = accepts / n
+    z2 = z * z
+    denom = 1 + z2 / n
+    centre = (p + z2 / (2 * n)) / denom
+    half = z * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / denom
+    return (max(0.0, centre - half), min(1.0, centre + half))
+
+
+def _band_of(decided: int, streak: int, upper: float) -> str:
+    if decided >= SUPPRESS_N_MIN and streak == 0 and upper <= SUPPRESS_UPPER:
+        return SUPPRESS
+    if decided < N_MIN:
+        return B0
+    return (B0, B1, B2)[min(2, streak // N_UP)]
+
+
+_QUERY = """
+SELECT p.id, p.kind, p.status, p.evidence, p.decided_at, n.name AS namespace,
+       s.namespace_id AS subject_namespace_id, o.namespace_id AS object_namespace_id,
+       s.title AS subject_title, o.title AS object_title
+FROM proposals p
+LEFT JOIN namespaces n ON n.id = p.namespace_id
+LEFT JOIN memories s ON s.id = p.subject_id
+LEFT JOIN memories o ON o.id = p.object_id
+{where}
+"""
+
+
+def _group(rows: list) -> dict[str, dict]:
+    groups: dict[str, dict] = {}
+    for r in rows:
+        if r["status"] not in ("accepted", "rejected", "pending"):
+            continue
+        row = dict(r)
+        row["evidence"] = json.loads(row["evidence"] or "{}")
+        g = groups.setdefault(classify(row), {"kind": row["kind"], "decisions": [], "pending": 0})
+        if row["status"] == "pending":
+            g["pending"] += 1
+        else:
+            g["decisions"].append((row["decided_at"] or "", row["id"], row["status"]))
+    return groups
+
+
+def _summarise(key: str, g: dict) -> dict:
+    statuses = [d[2] for d in sorted(g["decisions"])]
+    accepted = statuses.count("accepted")
+    streak = 0
+    for status in reversed(statuses):
+        if status != "accepted":
+            break
+        streak += 1
+    lower, upper = wilson_bounds(accepted, len(statuses))
+    return {
+        "class": key,
+        "kind": g["kind"],
+        "decided": len(statuses),
+        "accepted": accepted,
+        "rejected": len(statuses) - accepted,
+        "pending": g["pending"],
+        "streak": streak,
+        "band": _band_of(len(statuses), streak, upper),
+        "wilson_lower": lower,
+        "wilson_upper": upper,
+    }
 
 
 def compute(conn: sqlite3.Connection, *, namespace_id: str | None = None) -> list[dict]:
@@ -114,4 +218,7 @@ def compute(conn: sqlite3.Connection, *, namespace_id: str | None = None) -> lis
     ``streak`` is the run of accepts at the end of the class's decisions,
     ordered by ``decided_at`` then ``id``. An empty table returns ``[]``.
     """
-    raise NotImplementedError("bands.compute: slice 1, not implemented yet")
+    where, params = ("WHERE p.namespace_id = ?", (namespace_id,)) if namespace_id else ("", ())
+    rows = conn.execute(_QUERY.format(where=where), params).fetchall()
+    groups = _group(rows)
+    return [_summarise(key, groups[key]) for key in sorted(groups)]
