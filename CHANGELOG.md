@@ -11,6 +11,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The dependency X-ray in the hooks (X8d).** A file's first read gets a `Packages:`
+  line: its third-party packages with where each is declared and the locked version,
+  undeclared ones first (`rich 13.7.1 (not declared; locked via typer)`), then dev
+  dependencies imported by source, at most four (a test file names only its undeclared
+  ones). An edit to a code file says so, once per package per session and at most three
+  lines, when it adds an import declared in no manifest and no lockfile, one that rides on
+  another package's dependency ("declare it, or it breaks when typer drops it"), or a dev
+  dependency imported from source; it stays quiet in a repo with no manifest for that
+  language. An edit to a manifest (`pyproject.toml`, `requirements*.txt`, `package.json`,
+  `go.mod`) says so when it drops a dependency the code still imports (naming the
+  importers) or changes one's version constraint (with how many source files import it,
+  pointing at `code_xray deps symbol=`); the text before the edit is rebuilt by undoing it,
+  or taken from the committed file for a rewrite. Adding a dependency and lockfile edits
+  are quiet. The read line costs about 70 ms on gingugu (one file scanned, manifests and
+  lockfiles read fresh). `MEMORY_XRAY_DEPS=off` silences it all.
+
 - **`code_xray deps` with `symbol=<package>`: compromise reach (X8c).** "If this package
   is compromised, what can it reach here?" `deps` with `symbol` (and
   `gingugu xray deps --package NAME`; not together with `files`) answers from the graph,
@@ -83,6 +99,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   measured. Text the brain sends is shown on one line with no escape, control
   or bidi characters and capped at 500 characters. `MEMORY_REMOTE_URL=off`
   still runs locally.
+
+### Changed
+
+- **`code_xray deps` caches each file's imports.** Scanning every file's imports was most
+  of a `deps` call (0.7 s of 0.85 s on gingugu). The new `xray/dep_map.py` keeps them in
+  the per-file fact cache the env and table maps use (`xray-deps-*.json` under the hook
+  state dir), so a call re-scans only changed files: a warm call on gingugu went from
+  1.5 s to 0.25 s, call graph included. Answers are unchanged. A source file between
+  256 KB and 1 MB is scanned in its first 256 KB. A cached entry with a name that is not
+  printable is dropped and the file re-scanned. Helpers moved out of `dep_tool.py` into
+  `xray/dep_facts.py` (breaking an import cycle with the hooks); new `xray/dep_hook.py`
+  and `xray/dep_manifest_hook.py`.
 
 ---
 
