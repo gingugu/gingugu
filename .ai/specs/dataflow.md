@@ -967,7 +967,7 @@ both        -> unread: files too big to read or cut at the 200-name cap (TableMa
 MEMORY_XRAY_TABLES=off -> ValueError; gingugu serve -> refused (the brain never reads a path)
 ```
 
-**Dependency X-ray (X8a + X8b lockfile depth, `xray/dep_tool.py`).** `code_xray` `deps` / `gingugu xray deps`
+**Dependency X-ray (X8a + X8b lockfile depth + X8c compromise reach, `xray/dep_tool.py`).** `code_xray` `deps` / `gingugu xray deps`
 read the checkout's own git file list and answer locally; nothing is cached and no hook reads it yet:
 
 ```
@@ -990,7 +990,16 @@ lookup      -> python import -> distribution via the alias table; go import path
 no files    -> every package, flagged ones first ('not declared', 'dev dependency, imported
                by source', 'declared, imported nowhere'), then by source importers; totals
                {packages, not_declared, dev_in_source, imported_nowhere, locked, lockfiles}; limit capped at
-               200; text <= 8800 chars
+               200; text <= 8800 chars; each row + exposed_entries (entries whose call-graph
+               reach touches its source importers; null when the symbol graph cannot build)
+symbol=P    -> (X8c; not with files) dep_reach.parse (optional python:/npm:/go: prefix,
+               registry-legal name) -> resolve across ecosystems (ambiguous -> ValueError;
+               absent -> found false) -> carriers: P's own rows (depth 0) + declared rows
+               whose lock closure holds P (lock depth) -> importers / test_importers ->
+               hook_common.symbols -> exposed: per non-test entry, BFS over the call graph
+               to the first node in an importer file (surface.reach hop rules) -> in_hand:
+               sinks (+ X7c db sinks), env reads, table uses inside the importers -> lists
+               capped at 200, totals whole
 MEMORY_XRAY_DEPS=off -> ValueError; gingugu serve -> refused (the brain never reads a path)
 ```
 

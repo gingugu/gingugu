@@ -11,6 +11,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`code_xray deps` with `symbol=<package>`: compromise reach (X8c).** "If this package
+  is compromised, what can it reach here?" `deps` with `symbol` (and
+  `gingugu xray deps --package NAME`; not together with `files`) answers from the graph,
+  file by file, because the symbol graph records no call into a package: `carriers` (the
+  package itself, plus every declared package whose lockfile closure pulls it in, with its
+  depth), `importers` (the source files importing it or a carrier; `test_importers`
+  apart), `exposed` (the entry points of the attack-surface map whose call graph reaches an
+  importer file, nearest first, with the shortest path) and `in_hand` (the sinks, env-var
+  reads and table uses inside those files). The name may carry an ecosystem prefix
+  (`python:`, `npm:`, `go:`); a bare name found in two ecosystems is refused with the
+  prefixed forms, a name no registry allows (whitespace, `..`, an unknown prefix) is
+  refused, and a package the repo never mentions answers `found: false`. Python names
+  match PEP 503-normalised. Without `symbol`, every package row gains `exposed_entries`:
+  how many entry points reach its source importers (null when the call graph cannot be
+  built, so the package list still answers). The caveat says it plainly: code a package
+  runs at import has the whole process's reach, so this is graph position, not a bound.
+  Each list is capped at 200; totals stay whole. New `xray/dep_reach.py`,
+  `dep_reach_hand.py`, `dep_reach_render.py` and `dep_reach_tool.py`. Measured on gingugu
+  itself: `anyio` rides in on four declared packages (`fastembed` at depth 3) and 25 entry
+  points reach its importers. No migration, no brain change.
+
 - **`code_xray` action `drift` (and `gingugu xray drift --range`): what a change
   did to the architecture (X4 drift, slice 1).** `A..B` compares the merge-base
   of A and B with B; a single ref compares it with the working tree. The answer
