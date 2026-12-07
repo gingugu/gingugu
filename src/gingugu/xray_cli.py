@@ -58,6 +58,7 @@ def _parser() -> argparse.ArgumentParser:
     d.add_argument(
         "--files", help="comma-separated files (default: every package, one-sided first)"
     )
+    d.add_argument("--package", help="a package: what it reaches if compromised (not with --files)")
     r = sub.add_parser("routes", help="HTTP routes a file serves or calls, and the other side")
     r.add_argument("--files", help="comma-separated files (default: every route, by its callers)")
     u = sub.add_parser("surface", help="entry points and the dangerous calls they reach")
@@ -105,9 +106,15 @@ def _docs(args: argparse.Namespace) -> int:
         .get(args.cmd, links_tool)
         .answer
     )
+    package = getattr(args, "package", None)
+    if package is not None and args.files:
+        print("gingugu xray deps: pass --package or --files, not both", file=sys.stderr)
+        return 2
     try:
         if getattr(args, "warm", False):
             data = links_tool.warm(args.path)
+        elif args.cmd == "deps":
+            data = answer(args.path, args.files, args.limit, package)
         else:
             data = answer(args.path, args.files, args.limit)
     except Exception as exc:  # noqa: BLE001 - a message and exit 1, never a traceback

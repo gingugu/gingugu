@@ -151,7 +151,10 @@ def register(mcp, ctx: ServerContext) -> None:
         used but defined nowhere here or dropped but still used first; computed locally),
         "deps" (files: the third-party packages each file imports and where each is declared;
         no files: every package, the ones imported but declared nowhere, dev dependencies
-        that source imports, and declared-but-never-imported first; computed locally),
+        that source imports, and declared-but-never-imported first; with symbol=<package>
+        (optionally python:/npm:/go: prefixed; not with files): what that package reaches if
+        compromised - its carriers, importing files, the entry points that reach them and the
+        sinks, env reads and tables inside; computed locally),
         "routes" (files: the HTTP routes each file serves with who in this repo calls each,
         and the calls it makes with what serves each; no files: every route by its callers,
         calls served nowhere here first; computed locally),
@@ -205,7 +208,7 @@ def register(mcp, ctx: ServerContext) -> None:
             if action in dep_tool.ACTIONS:
                 if ctx.transport != "stdio":
                     return _err(_NO_DISK)
-                return dep_tool.answer(path, files, limit)
+                return dep_tool.answer(path, files, limit, symbol)
             if action in route_tool.ACTIONS:
                 if ctx.transport != "stdio":
                     return _err(_NO_DISK)

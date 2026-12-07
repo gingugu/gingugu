@@ -13,7 +13,7 @@ import os
 import re
 from pathlib import Path, PurePosixPath
 
-from . import dep_imports, dep_locks, dep_manifests, dep_scan, local
+from . import dep_imports, dep_locks, dep_manifests, dep_reach, dep_reach_tool, dep_scan, local
 from .brief import _safe
 from .dep_render import MAX_CHARS, render  # noqa: F401 - re-exported
 from .dep_scan import Declared
@@ -151,6 +151,7 @@ def _rows(decls: list[Declared], imports: dict[str, list[tuple]]) -> tuple[list[
                 "source_importers": source,
                 "flag": _flag(g["decls"], len(files), source),
                 "_key": key,
+                "_files": files,
             }
         )
     rows.sort(
@@ -187,6 +188,7 @@ def _enrich(rows: list[dict], idx: dep_locks.Index) -> None:
     for r in rows:
         eco = r["ecosystem"]
         look = _lock_name(eco, r["name"], idx)
+        r["_lock"] = look
         r["versions"] = idx.versions(eco, look)
         graph = eco != "go" and bool(r["versions"])
         r["transitive"] = len(idx.closure(eco, look)) if graph else None
@@ -200,7 +202,7 @@ def _enrich(rows: list[dict], idx: dep_locks.Index) -> None:
 
 
 def _public(row: dict) -> dict:
-    return {k: v for k, v in row.items() if k != "_key"}
+    return {k: v for k, v in row.items() if not k.startswith("_")}
 
 
 def _read(repo: Path) -> tuple[dict[str, bytes], dict[str, bytes], dict[str, bytes]]:
@@ -222,19 +224,27 @@ def answer(
     path: str | None = None,
     files=None,
     limit: int = 50,
+    symbol: str | None = None,
     *,
     session_id: str | None = None,
 ) -> dict:
-    """The packages the named files import, or (no files) every package in the repo."""
+    """The packages the named files import, or (no files) every package in the repo;
+    with ``symbol``, what that package reaches if compromised (X8c)."""
     if not enabled():
         raise ValueError("the dependency map is off (MEMORY_XRAY_DEPS)")
+    if symbol is not None and files:
+        raise ValueError("pass symbol or files, not both")
     repo = local.root(path)
     named = local.file_list(files)
     rel = [p for p in local.seeds(named, repo) if p] if named else None
     sources, manifests, lockfiles = _read(repo)
     rows, per_file = _rows(dep_scan.declared(manifests), _imports(sources, manifests))
     locks = dep_locks.locked(lockfiles)
-    _enrich(rows, dep_locks.Index(locks))
+    idx = dep_locks.Index(locks)
+    _enrich(rows, idx)
+    if symbol is not None:
+        return dep_reach_tool.answer(repo, symbol, rows, idx, is_source, session_id)
+    dep_reach.exposed_entries(rows, dep_reach_tool.symbols_of(repo, session_id)[1], is_source)
     if rel:
         by_key = {r["_key"]: _public(r) for r in rows}
         data = {
