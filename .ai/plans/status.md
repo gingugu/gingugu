@@ -33,7 +33,7 @@ process's reach - graph position, not a bound. Lists capped at 200, totals whole
 `xray/dep_reach.py`, `dep_reach_hand.py`, `dep_reach_render.py`, `dep_reach_tool.py`. Cost: plain
 `deps` now builds (or loads the cached) symbol graph: 4.4s cold, 1.5s warm on gingugu. No migration,
 no brain change. Tests: `tests/test_xray_deps_reach.py`, `tests/test_xray_deps_reach_wiring.py`.
-Next: X8d hooks.
+X8d hooks are built on top (entry above).
 
 **X4 drift slice 1 (2026-12-07, feature/x4-drift, stacked on feature/governance-bands; local, not pushed; board row 6).** New `code_xray` action `drift` (+ proxy local answer, `gingugu xray drift --range R [--path] [--limit] [--json]`; serve refuses): `A..B` = merge-base vs B, one ref = vs the working tree. `scan.read_tree` reads a commit from git objects (`ls-tree -r -z -l` then one `cat-file --batch`, `read_sources`' refusals and caps from the listing, 60 s timeouts) and `extract(ref=, retain=)` feeds the unchanged parsers; past parses live in a separate LRU-capped union cache, never the hook cache. `xray/drift_diff.py`: Tarjan load-time cycles (lazy, `TYPE_CHECKING` and implicit package edges excluded) new/broken/grown, top-10 enter/leave, first cross-area edges (depth 2), importer growth, edge/file deltas. Refs checked before git (no leading `-`, whitespace, control chars; <= 200) and passed after `--end-of-options`. Smoke on this repo: v0.60.0..v0.62.0 in 4.2 s finds the `board.py` <-> `board_inbox.py` cycle broken. Specs first (fork, 2026-12-04), Sonnet minion implementation, zero test edits, reviewed on the main thread. `proxy_xray.py` is at 297 lines: the next addition there splits it. Tests: `tests/test_xray_drift_{tree,snapshot,diff,tool,mcp}.py` (61).
 

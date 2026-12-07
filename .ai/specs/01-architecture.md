@@ -1107,8 +1107,8 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   imports) and `match` joins it to a declaration across PEP 503 spelling, an alias table
   (`PIL` -> Pillow, `yaml` -> PyYAML) and Go module-path prefixes; a sibling or same-folder
   script is not a package. `xray/dep_tool.py` is `code_xray` `deps` (local only, like `env`
-  and `tables`): it reads the checkout's git file list (`scan.read_sources`, 1 MB per file,
-  64 MB in all), flags "not declared", "dev dependency, imported by source" and "declared,
+  and `tables`): it reads the manifests and lockfiles fresh (`dep_facts._read`) and each
+  source file's imports from the X8d per-file cache (`dep_map`, 1 MB per file), flags "not declared", "dev dependency, imported by source" and "declared,
   imported nowhere" (a Go `// indirect` module is never "imported nowhere"), and sorts
   one-sided rows first, then by source importers. Any manifest in the repo counts for its
   ecosystem, not only the nearest. X8b: `xray/dep_locks.py` reads `uv.lock`,
