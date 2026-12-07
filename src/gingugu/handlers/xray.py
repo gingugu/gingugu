@@ -24,6 +24,7 @@ from ..xray import (
     callers_tool,
     dep_tool,
     docs_tool,
+    drift_tool,
     env_tool,
     extract,
     history_tool,
@@ -48,6 +49,7 @@ _ACTIONS = (
     "brief",
     "callers",
     *history_tool.ACTIONS,
+    *drift_tool.ACTIONS,
     *docs_tool.ACTIONS,
     *env_tool.ACTIONS,
     *table_tool.ACTIONS,
@@ -129,6 +131,11 @@ def register(mcp, ctx: ServerContext) -> None:
         together, flagged ``hidden`` when neither imports the other; files: focus the pairs
         on those files; computed locally), "blindspots" (imported source no test imports
         or is named for, ordered by reach over the number of authors; computed locally),
+        "drift" (range: ``A..B`` compares merge-base(A, B) with B, a single ref compares it
+        with the working tree; what the change did to the architecture - new, broken and
+        grown load-time import cycles, files entering or leaving the top ranks, first
+        dependencies between areas, and edge, file and importer deltas; computed
+        locally from git objects, nothing checked out),
         "docs" (files: which docs cite each file, in this repo and in sibling checkouts on
         this machine, to re-read after a change; no files: the most cited files; computed
         locally), "links" (the other checkouts on this machine that lean on this repo and
@@ -179,6 +186,10 @@ def register(mcp, ctx: ServerContext) -> None:
                 if ctx.transport != "stdio":
                     return _err(_NO_DISK)
                 return history_tool.answer(path, action, files, limit)
+            if action in drift_tool.ACTIONS:
+                if ctx.transport != "stdio":
+                    return _err(_NO_DISK)
+                return drift_tool.answer(path, range, limit)
             if action in docs_tool.ACTIONS:
                 if ctx.transport != "stdio":
                     return _err(_NO_DISK)

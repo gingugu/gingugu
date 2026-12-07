@@ -19,6 +19,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -26,7 +27,7 @@ from . import lang, validate
 from . import parse_cache as _pc
 from .model import Edge, FileInfo, LangResult
 from .scan import XrayError as XrayError
-from .scan import commit, is_manifest, read_sources, toplevel
+from .scan import commit, is_manifest, read_sources, read_tree, resolve_commit, toplevel
 from .symbols import Symbols, merge
 
 logger = logging.getLogger(__name__)
@@ -93,8 +94,10 @@ class Extraction:
         }
 
 
-def _scan(root: Path):
-    return read_sources(root, MAX_FILE_BYTES, lang.extensions(), lang.manifests(), MAX_TOTAL_BYTES)
+def _scan(root: Path, sha: str | None = None):
+    """The sources of the working tree, or of commit ``sha`` read from git objects."""
+    args = (MAX_FILE_BYTES, lang.extensions(), lang.manifests(), MAX_TOTAL_BYTES)
+    return read_sources(root, *args) if sha is None else read_tree(root, sha, *args)
 
 
 def _fingerprint(
@@ -161,20 +164,24 @@ def _resolve_suffixes(edges: list[Edge], seen: set[str]) -> list[Edge]:
 
 
 def extract(
-    path: str | Path, parse_cache: str | Path | None = None, ref: str | None = None
+    path: str | Path,
+    parse_cache: str | Path | None = None,
+    ref: str | None = None,
+    retain: Callable[[_pc.Raws, _pc.Raws], _pc.Raws] | None = None,
 ) -> Extraction:
     """Build the import graph for the git repo containing ``path``.
 
     With ``parse_cache``, each file's parse is cached there by content, so only
     bytes not seen before are parsed. Without it nothing is written anywhere.
-    With ``ref``, the graph of that commit, read from git objects (X4 drift)."""
-    if ref is not None:
-        raise NotImplementedError("X4 drift: extract at a ref")
+    With ``ref``, the graph of that commit, read from git objects (X4 drift).
+    ``retain(before, used)`` decides what the cache file keeps: by default only
+    ``used`` (it prunes to today's sources); X4 drift keeps a union."""
     root = toplevel(path)
-    sources, manifests, skipped = _scan(root)
+    sha = None if ref is None else resolve_commit(root, ref)
+    sources, manifests, skipped = _scan(root, sha)
     out = Extraction(
         root=str(root),
-        commit=commit(root),
+        commit=commit(root) if sha is None else sha,
         fingerprint=_fingerprint(sources, manifests, skipped),
     )
     seen: set[str] = set()
@@ -229,6 +236,7 @@ def extract(
     out.edges = sorted(edges.values(), key=lambda e: (e.src, e.dst))
     out.parse_errors.sort()
     out.skipped = sorted(set(skipped))
-    if parse_cache and after != before:  # also prunes: only sources present now are kept
-        _pc.save(parse_cache, EXTRACTOR_VERSION, after)
+    keep = retain(before, after) if parse_cache and retain else after
+    if parse_cache and keep != before:  # by default also prunes: only sources present now
+        _pc.save(parse_cache, EXTRACTOR_VERSION, keep)
     return out

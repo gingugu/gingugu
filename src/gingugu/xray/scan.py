@@ -23,8 +23,11 @@ class XrayError(Exception):
     """The path cannot be X-rayed (not a git repo, git missing, unreadable)."""
 
 
-def git(cwd: Path, *args: str, timeout: float | None = None) -> subprocess.CompletedProcess[bytes]:
-    """``timeout`` is for a git call whose size someone else chose (a brief's range)."""
+def git(
+    cwd: Path, *args: str, timeout: float | None = None, input: bytes | None = None
+) -> subprocess.CompletedProcess[bytes]:
+    """``timeout`` is for a git call whose size someone else chose (a brief's range);
+    ``input`` is stdin (the object ids handed to ``cat-file --batch``)."""
     env = {**os.environ, "GIT_OPTIONAL_LOCKS": "0"}
     try:
         return subprocess.run(
@@ -34,6 +37,7 @@ def git(cwd: Path, *args: str, timeout: float | None = None) -> subprocess.Compl
             capture_output=True,
             check=False,
             timeout=timeout,
+            input=input,
         )
     except subprocess.TimeoutExpired as exc:
         raise XrayError(f"git {args[0] if args else ''} took over {timeout}s") from exc
@@ -118,6 +122,49 @@ def read_sources(
     return sources, found, skipped
 
 
+MAX_REF_CHARS = 200
+TREE_TIMEOUT_S = 60  # one commit's listing, or its batch read, however big the repo
+
+
+def check_ref(ref: str) -> None:
+    """Refused before git sees it: an option or smuggled text, not a revision."""
+    if not ref or ref.startswith("-") or len(ref) > MAX_REF_CHARS:
+        raise XrayError("ref must be a git revision of at most 200 characters, not an option")
+    if any(c.isspace() or not c.isprintable() for c in ref):
+        raise XrayError("ref must not contain whitespace or control characters")
+
+
+def resolve_commit(root: Path, ref: str, timeout: float = TREE_TIMEOUT_S) -> str:
+    """The commit id ``ref`` names. ``ref`` reaches git once, after the option
+    terminator, to be verified; from then on only the id travels."""
+    check_ref(ref)
+    found = git(root, "rev-parse", "--verify", "-q", "--end-of-options", ref, timeout=timeout)
+    oid = found.stdout.decode().strip()
+    if found.returncode != 0 or not oid:
+        raise XrayError(f"unknown revision: {ref}")
+    peeled = git(root, "rev-parse", "--verify", "-q", f"{oid}^{{commit}}", timeout=timeout)
+    if peeled.returncode != 0:
+        raise XrayError(f"not a commit: {ref}")
+    return peeled.stdout.decode().strip()
+
+
+def _batch(out: bytes, count: int) -> list[bytes | None]:
+    """``cat-file --batch`` output -> each object's bytes, None where it is missing."""
+    found: list[bytes | None] = []
+    pos = 0
+    for _ in range(count):
+        end = out.find(b"\n", pos)
+        head = out[pos:end].split() if end >= 0 else []
+        if len(head) == 3 and head[2].isdigit():
+            size = int(head[2])
+            found.append(out[end + 1 : end + 1 + size])
+            pos = end + 1 + size + 1
+        else:  # "<oid> missing", or output that stopped short
+            found.append(None)
+            pos = end + 1 if end >= 0 else len(out)
+    return found
+
+
 def read_tree(
     root: Path,
     sha: str,
@@ -132,4 +179,52 @@ def read_tree(
     one ``cat-file --batch``. A symlink (mode 120000) is ``symlink`` and never
     read; a gitlink is skipped silently; the size caps are applied from the
     listing before a byte is read. Nothing is checked out (X4 drift)."""
-    raise NotImplementedError("X4 drift: read_tree")
+    if not sha or sha.startswith("-"):
+        raise XrayError("sha must be a commit id")
+    proc = git(root, "ls-tree", "-r", "-z", "-l", "--full-tree", sha, timeout=TREE_TIMEOUT_S)
+    if proc.returncode != 0:
+        raise XrayError(f"git ls-tree failed: {proc.stderr.decode(errors='replace').strip()}")
+    entries: dict[bytes, tuple[bytes, bytes, int]] = {}
+    for record in proc.stdout.split(b"\0"):
+        meta, _, raw = record.partition(b"\t")
+        fields = meta.split()
+        if raw and len(fields) == 4:
+            entries[raw] = (fields[0], fields[2], int(fields[3]) if fields[3].isdigit() else 0)
+    total = 0
+    picked: list[tuple[str, bytes, bool]] = []  # (rel, oid, is_source), in read order
+    skipped: list[tuple[str, str]] = []
+    for raw in sorted(entries):
+        mode, oid, size = entries[raw]
+        rel = raw.decode("utf-8", errors="replace")
+        if rel.endswith(extensions):
+            is_source = True
+        elif is_manifest(rel, manifests):
+            is_source = False
+        else:
+            continue
+        if "�" in rel or "\\" in rel:
+            skipped.append((rel.replace("\\", "�"), "unreadable"))
+            continue
+        if mode == b"120000":
+            skipped.append((rel, "symlink"))
+            continue
+        if mode not in (b"100644", b"100755"):
+            continue  # a gitlink (submodule) is a directory in a checkout
+        if size > max_bytes or (max_total is not None and total + size > max_total):
+            skipped.append((rel, "too_large"))
+            continue
+        total += size
+        picked.append((rel, oid, is_source))
+    sources: dict[str, bytes] = {}
+    found: dict[str, bytes] = {}
+    if picked:
+        ask = b"".join(oid + b"\n" for _, oid, _ in picked)
+        read = git(root, "cat-file", "--batch", timeout=TREE_TIMEOUT_S, input=ask)
+        if read.returncode != 0:
+            raise XrayError(f"git cat-file failed: {read.stderr.decode(errors='replace').strip()}")
+        for (rel, _, is_source), data in zip(picked, _batch(read.stdout, len(picked)), strict=True):
+            if data is None:
+                skipped.append((rel, "unreadable"))
+            else:
+                (sources if is_source else found)[rel] = data
+    return sources, found, skipped

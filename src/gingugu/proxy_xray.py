@@ -46,6 +46,7 @@ from .xray import (
     callers_tool,
     dep_tool,
     docs_tool,
+    drift_tool,
     env_tool,
     extract,
     history_tool,
@@ -62,6 +63,7 @@ _LOCAL = ("blast", "overview", "refresh")
 BRIEF = "brief"  # answered here whole: the brain is never asked
 CALLERS = "callers"  # likewise
 HISTORY = history_tool.ACTIONS  # likewise: X4 history, X6 blindspots
+DRIFT = drift_tool.ACTIONS  # likewise: X4 drift
 DOCS = docs_tool.ACTIONS  # likewise: X22 docs
 ENV = env_tool.ACTIONS  # likewise: X7a env vars
 TABLES = table_tool.ACTIONS  # likewise: X7c DB tables
@@ -79,7 +81,8 @@ def claims(msg) -> bool:
     params = msg.params or {}
     args = params.get("arguments") or {}
     if params.get("name") == NAME and args.get("action") in (
-        BRIEF, CALLERS, *HISTORY, *DOCS, *ENV, *TABLES, *DEPS, *ROUTES, *SURFACE, *LINKS, *VARIANTS,
+        BRIEF, CALLERS, *HISTORY, *DRIFT, *DOCS, *ENV, *TABLES, *DEPS, *ROUTES, *SURFACE,
+        *LINKS, *VARIANTS,
     ):  # fmt: skip
         return True
     return (
@@ -215,6 +218,10 @@ class XrayRelay:
         )
         return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, indent=2))])
 
+    async def _drift(self, args: dict) -> CallToolResult:
+        data = await _thread(drift_tool.answer, args.get("path"), args.get("range"), _limit(args))
+        return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, indent=2))])
+
     async def _docs(self, args: dict) -> CallToolResult:
         data = await _thread(docs_tool.answer, args.get("path"), args.get("files"), _limit(args))
         return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, indent=2))])
@@ -256,6 +263,8 @@ class XrayRelay:
             return await self._callers(args)
         if args.get("action") in HISTORY:
             return await self._history(args)
+        if args.get("action") in DRIFT:
+            return await self._drift(args)
         if args.get("action") in DOCS:
             return await self._docs(args)
         if args.get("action") in ENV:
