@@ -196,6 +196,10 @@ src/gingugu/
   relations.py       → graph edges between memories
   consolidation.py   → merge / summarize / deduplicate clusters
   decay.py           → dormancy as a resting signal (NEVER auto-forgets)
+  bands.py           → governance bands (read-only): a dream proposal's class and the
+                       band its accept/reject record earns (`memory_dream` `bands`)
+  dream_bands_cli.py → `gingugu dream bands`: the band table from a shell
+  dream_remote.py    → `gingugu dream` against the remote brain this machine uses
   stats.py           → health stats (counts, confidence, dormancy); global vs.
                        per-namespace split so a multi-namespace call computes
                        the shared block once, not once per namespace
