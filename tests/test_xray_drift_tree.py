@@ -134,6 +134,7 @@ def test_past_the_total_budget_later_files_are_too_large_and_never_read(
     assert blob_oid(repo, sha, "c.py") not in requested_oids(git_calls)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="git for Windows refuses to index these names")
 @pytest.mark.parametrize(
     "name, shown",
     [(b"app/we\\ird.py", "app/we�ird.py"), (b"app/bad\xff.py", "app/bad�.py")],

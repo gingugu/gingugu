@@ -46,7 +46,7 @@ def write(repo: Path, files: dict[str, str | None]) -> None:
             p.unlink()
             continue
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(text)
+        p.write_bytes(text.encode())  # no newline translation: git stores these bytes
 
 
 def commit(repo: Path, files: dict[str, str | None], msg: str = "c") -> str:
