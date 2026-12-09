@@ -1,8 +1,8 @@
 """``gingugu xray``: brief, history, blind spots, docs, env, tables, deps, routes, surface,
-links, variants, score.
+links, variants, drift, score.
 
 ``brief``, ``history``, ``blindspots``, ``docs``, ``env``, ``tables``, ``deps``, ``routes``,
-``surface``, ``links`` and ``variants`` are the
+``surface``, ``links``, ``variants`` and ``drift`` are the
 same answers as the
 ``code_xray`` actions of those names, computed on this machine from the cached
 hook graph and git log; ``score`` reads the local prediction ledger.
@@ -19,6 +19,7 @@ from .xray import (
     brief,
     dep_tool,
     docs_tool,
+    drift_tool,
     env_tool,
     history_tool,
     route_tool,
@@ -68,7 +69,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     v = sub.add_parser("variants", help="how far sibling flavours of this repo have drifted")
     v.add_argument("--files", help="comma-separated files to restrict the comparison to")
-    for p in (c, e, t, d, r, u, k, v):
+    x = sub.add_parser("drift", help="what a range did to the architecture: cycles, rank, areas")
+    x.add_argument("--range", dest="rev_range", help="git range A..B (merge-base vs B) or one ref")
+    for p in (c, e, t, d, r, u, k, v, x):
         p.add_argument("--path", help="any directory in the checkout (default: cwd)")
         p.add_argument("--limit", type=int, default=20, help="rows (default 20)")
         p.add_argument("--json", action="store_true", help="the full answer as JSON")
@@ -114,6 +117,16 @@ def _docs(args: argparse.Namespace) -> int:
     return 0
 
 
+def _drift(args: argparse.Namespace) -> int:
+    try:
+        data = drift_tool.answer(args.path, args.rev_range, args.limit)
+    except Exception as exc:  # noqa: BLE001 - a message and exit 1, never a traceback
+        print(f"gingugu xray drift: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(data, indent=2) if args.json else data["text"])
+    return 0
+
+
 def _score(as_json: bool) -> int:
     from .config import load_config
     from .xray import ledger
@@ -133,6 +146,8 @@ def main(argv: list[str]) -> int:
         return _score(args.json)
     if args.cmd in history_tool.ACTIONS:
         return _history(args)
+    if args.cmd in drift_tool.ACTIONS:
+        return _drift(args)
     if args.cmd in ("docs", "env", "tables", "deps", "routes", "surface", "links", "variants"):
         return _docs(args)
     if args.cmd != "brief":
