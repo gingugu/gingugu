@@ -39,6 +39,8 @@ def repo(tmp_path):
         ("a.go", "import (" * 30_000),
         ("a.go", '"' * 250_000),
     ],
+    # short ids: pytest puts the id in PYTEST_CURRENT_TEST, capped at 32767 chars on Windows
+    ids=["js-import-spaces", "js-from-quotes", "go-import-parens", "go-quotes"],
 )
 def test_the_import_scan_is_linear_on_crafted_input(rel, text):
     start = time.perf_counter()
