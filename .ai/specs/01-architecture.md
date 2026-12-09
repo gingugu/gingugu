@@ -69,7 +69,9 @@ AI client (Claude Code / Cursor / Windsurf / …)
    `recall_pick` (the recall pipeline the local hook and `/hook/recall` share),
    `hook_remote` + `hook_remote_flows` and `serve_hooks` (see Remote mode; `serve_hooks` also serves `POST /hook/scars` for X3, owner-only, answered by `xray/scar_query`), `hook_grant`
    (the client's `MEMORY_GRANT` as the hooks apply it), `credential_cli` (`gingugu
-   credential list|delete|exec`: the vault by hand, for a person at a terminal; `exec` is `credential_exec`), `confirm` (the confirmation
+   credential list|delete|exec`: the vault by hand, for a person at a terminal; `exec` is `credential_exec`), `dream_cli` + `dream_remote` + `dream_bands_cli` (`gingugu dream` and
+   `gingugu dream bands`: the pass and the band table from a shell, on the brain the machine uses - local, or the remote brain's
+   `memory_dream` through a derived token), `bands` (governance bands: proposal classes and their bands, derived on read), `confirm` (the confirmation
    for destructive tools; see Key Decisions), `destructive` (the big-delete gate,
    used by `tool_hook`, the handlers (`gate`), `confirm` (`take`) and `proxy_gate`), `proxy_gate` (the same gate at the remote-mode proxy),
    `proxy_vault_link`
@@ -1399,6 +1401,17 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   order and the tie-break instead, because a pass whose findings change between
   identical runs cannot be audited, and auditability is the entire licence to
   run unattended.
+
+- **Governance bands are derived on read, never stored (2026-12-07, slice 1).**
+  A proposal's class comes only from countable evidence already on its row,
+  and a class's band only from its accept/reject record, so `bands.compute`
+  recomputes both from the decided rows on every read: no migration, no
+  stored band that could drift from the record, and nothing judged by a
+  model. Freezing the class at stage time (a `class_key` column) stays an
+  optional later slice, for when titles change under decided rows. Slice 1 is
+  read-only on purpose: it shows the table (`memory_dream(action="bands")`,
+  `gingugu dream bands`) before ranking, suppress or pre-fill act on it, and
+  no slice ever applies a proposal.
 
 - **The dream pass is scheduled by the OS, not by a daemon we wrote.** Running
   unattended needs a timer, and every platform already ships one with

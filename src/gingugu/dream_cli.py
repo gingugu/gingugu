@@ -31,11 +31,16 @@ gingugu dream - deterministic consolidation over the memory graph
 
 Usage:
   gingugu dream [namespace] [--if-idle[=MINUTES]] [--json]
+  gingugu dream bands [namespace] [--json]
 
 Runs PageRank, community detection and orphan reconnection over the relation
 graph and stages what it finds in the proposal queue. Nothing is written to
 memories; every finding waits for a person. Review with the `memory_dream`
-tool (action="list").
+tool (action="list"). `gingugu dream bands` prints the governance-band table
+(read-only); see `gingugu dream bands --help`.
+
+On a machine whose brain is remote, both act on that brain, never on a local
+file. Schedule --if-idle on the brain host.
 
 Arguments:
   namespace   Limit the pass to one namespace. Omit to run over the whole store.
@@ -134,6 +139,10 @@ def _run_remote(
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    if args[:1] == ["bands"]:
+        from .dream_bands_cli import main as bands_main
+
+        return bands_main(args[1:])
     if "-h" in args or "--help" in args:
         print(USAGE)
         return 0

@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Governance bands, slice 1: the band table, read-only.** Every dream
+  proposal now belongs to a *class* - its kind plus a few countable
+  discriminators (whether both titles share a template such as
+  "Reflection (", whether the pair spans namespaces, the similarity, size or
+  rank bucket) - and each class gets a *band* computed from its own accept and
+  reject record: `B0` review (the default, and every class under 10 decided),
+  `B1` after 5 straight accepts since the last reject, `B2` after 10, and `S`
+  for a class with 6 or more decided, the latest a reject, and the 90% Wilson
+  upper bound of its accept rate at or below 0.25. Bands are derived when read
+  from the decided rows (`bands.py`), so there is no migration and nothing to
+  drift. New `memory_dream(action="bands")` returns the class table (decided,
+  accepted, rejected, pending, streak, band, Wilson bounds) and the parameters;
+  new `gingugu dream bands [namespace] [--json]` prints it as a table, rows a
+  later slice would act on first, with a legend worded from the live
+  parameters - from the remote brain when this machine uses one. Slice 1
+  changes nothing else: `list` keeps its order, nothing is suppressed or
+  pre-filled, and no proposal is ever applied by a band.
+
 ### Fixed
 
 - **`gingugu dream` acts on the brain this machine uses.** On a machine switched

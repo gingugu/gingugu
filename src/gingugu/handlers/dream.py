@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import logging
 
+from .. import bands
 from ..dream_schedule import SKIPPED_LOCKED, guarded_run
 from ..models import RelationType
 from ..proposals import ACCEPTED, PENDING, REJECTED, ProposalQueue
@@ -26,7 +27,7 @@ from .helpers import _err, _single_namespace_not_found
 
 logger = logging.getLogger(__name__)
 
-_ACTIONS = ("run", "list", "accept", "reject", "stats")
+_ACTIONS = ("run", "list", "accept", "reject", "stats", "bands")
 
 
 def register(mcp, ctx: ServerContext) -> None:
@@ -72,6 +73,9 @@ def register(mcp, ctx: ServerContext) -> None:
         * ``reject`` - decline ``proposal_id`` permanently. The row is kept so the
           same computation cannot raise it again on the next run.
         * ``stats`` - queue depth by status and kind.
+        * ``bands`` - read-only table of proposal classes: decided record, accept
+          streak, derived band and Wilson bounds. Writes nothing and does not
+          change ``list``.
 
         The three proposal kinds and what each leaves to you:
 
@@ -121,6 +125,13 @@ def register(mcp, ctx: ServerContext) -> None:
                         limit=limit,
                     ),
                     "queue": queue.counts(),
+                }
+
+            if action == "bands":
+                return {
+                    "ok": True,
+                    "classes": bands.compute(ctx.conn, namespace_id=namespace_id),
+                    "params": bands.PARAMS,
                 }
 
             if action == "stats":
