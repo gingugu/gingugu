@@ -21,6 +21,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import (
+    dep_hook,
     docs_hook,
     edit_hook,
     edit_symbols,
@@ -205,6 +206,7 @@ def check(payload: dict, state_dir: Path) -> str | None:
             both = [*texts, *outside, *_docs(*target, state_dir, session_id)]
             both += env_hook.edit_lines(payload, *target, state_dir, session_id)
             both += table_hook.edit_lines(payload, *target, state_dir, session_id)
+            both += dep_hook.edit_lines(payload, *target, state_dir, session_id)
             return "\n".join(["GINGUGU X-RAY after edit:", *both]) if both else None
         root, rel = target
         snap = surface_hook.before(root, state_dir)  # X7d: before any line refreshes a cache
@@ -216,6 +218,7 @@ def check(payload: dict, state_dir: Path) -> str | None:
         outside += _docs(root, rel, state_dir, session_id)  # X22
         outside += env_hook.edit_lines(payload, root, rel, state_dir, session_id)  # X7a
         outside += table_hook.edit_lines(payload, root, rel, state_dir, session_id)  # X7c
+        outside += dep_hook.edit_lines(payload, root, rel, state_dir, session_id)  # X8d
         outside += route_hook.edit_lines(payload, root, rel, state_dir, session_id, rsnap)  # X7b
         lines: list[str] = []
         news = _news(payload)

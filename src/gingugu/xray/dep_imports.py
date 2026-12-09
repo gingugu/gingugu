@@ -13,12 +13,15 @@ import re
 JS_EXTS = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts")
 EXTENSIONS = (".py", ".go", *JS_EXTS)
 
+# Linear on crafted input (X8d security review): no two ``\s*`` either side of an
+# optional token, a specifier is at most 512 characters, and a Go import block
+# stops at the next parenthesis, so no start rescans the rest of the file.
 _JS = re.compile(
-    r"""(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)(['"])([^'"\n]+)\1""",
+    r"""(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)(['"])([^'"\n]{1,512})\1""",
 )
-_GO_BLOCK = re.compile(r"\bimport\s*\(([^)]*)\)", re.S)
-_GO_ONE = re.compile(r'\bimport\s+(?:[\w.]+\s+)?"([^"\n]+)"')
-_GO_LINE = re.compile(r'^\s*(?:[\w.]+\s+)?"([^"\n]+)"', re.M)
+_GO_BLOCK = re.compile(r"\bimport\s*\(([^()]*)\)", re.S)
+_GO_ONE = re.compile(r'\bimport\s+(?:[\w.]+\s+)?"([^"\n]{1,512})"')
+_GO_LINE = re.compile(r'^[ \t]*(?:[\w.]+[ \t]+)?"([^"\n]{1,512})"', re.M)
 
 
 def lang_of(rel: str) -> str | None:

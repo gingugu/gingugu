@@ -967,19 +967,22 @@ both        -> unread: files too big to read or cut at the 200-name cap (TableMa
 MEMORY_XRAY_TABLES=off -> ValueError; gingugu serve -> refused (the brain never reads a path)
 ```
 
-**Dependency X-ray (X8a + X8b lockfile depth + X8c compromise reach, `xray/dep_tool.py`).** `code_xray` `deps` / `gingugu xray deps`
-read the checkout's own git file list and answer locally; the package map is not cached and no hook reads it
-yet, but since X8c every call loads (or builds and caches) the shared symbol graph through
+**Dependency X-ray (X8a + X8b lockfile depth + X8c compromise reach + X8d import cache, `xray/dep_tool.py`).** `code_xray` `deps` / `gingugu xray deps`
+read the checkout's own git file list and answer locally; since X8d each file's imports are cached per file
+(`dep_map`, the `xray-deps` fact cache) and the hooks below read the map, and since X8c every call loads (or builds and caches) the shared symbol graph through
 `hook_common.symbols` to count `exposed_entries` and walk the entry points:
 
 ```
-scan.read_sources(repo)  -> source files + manifests (pyproject, requirements*.txt,
-                            package.json, go.mod; 1 MB per file, 64 MB in all)
+dep_facts._read(repo)    -> manifests (pyproject, requirements*.txt, package.json,
+                            go.mod) + lockfiles, read fresh every call
 dep_manifests            -> Declared(eco, name, spec, path, line, dev, indirect)
 dep_locks                -> uv.lock, package-lock.json (v2/v3), pnpm-lock.yaml (v6/v9),
                             go.sum (versions only): Index of versions, closure, depth;
                             own 16 MB read cap (MAX_LOCK_BYTES)
-dep_imports              -> per source file, the import specs
+dep_map.read             -> per source file, its import packages: file_facts cache
+                            (xray-deps, size+mtime; 1 MB per file, first 256 KB
+                            scanned by dep_imports); local modules and the repo's own
+                            Go module filtered after load (dep_map.third_party)
 dep_scan.match           -> import -> package: PEP 503 name + alias table (python),
                             module-path prefix (go); stdlib, relative, sibling and
                             same-folder imports are not packages
@@ -1003,6 +1006,22 @@ symbol=P    -> (X8c; not with files) dep_reach.parse (optional python:/npm:/go: 
                sinks (+ X7c db sinks), env reads, table uses inside the importers -> lists
                capped at 200, totals whole
 MEMORY_XRAY_DEPS=off -> ValueError; gingugu serve -> refused (the brain never reads a path)
+```
+
+The dependency map reaches the hooks (X8d, `xray/dep_hook.py`, `xray/dep_manifest_hook.py`):
+
+```
+read hook (first read of a code file): dep_map.of_file (this file only + git ls-files) +
+    manifests + lockfiles read fresh -> "Packages: rich 13.7.1 (not declared; locked via
+    typer), pytest (dev dependency, imported by source), requests 2.32.3 (pyproject.toml:3)"
+    (flagged first, 4 at most; a test file names only undeclared ones)
+edit note, code file: imports in the new text not in the old -> declared nowhere and in no
+    lockfile / rides on <carriers> / a dev dependency from source; quiet without a manifest
+    for that ecosystem; claim per package per session; 3 lines at most
+edit note, manifest: before = the edit undone (or git show HEAD:<rel> for a rewrite or a
+    deletion) vs after on disk -> drops still imported (dep_map.read, 1 s budget; an
+    incomplete map says nothing) / changed constraint with its source importer count
+MEMORY_XRAY_DEPS=off -> all silent
 ```
 
 The table map reaches the hooks the same way the env map does (this repo only, cached per file):
