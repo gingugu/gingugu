@@ -56,7 +56,7 @@ def _read(repo, rel, session="cc-1"):
 
 def _written(repo, rel, text, session="cc-1"):
     (repo / rel).parent.mkdir(parents=True, exist_ok=True)
-    (repo / rel).write_text(text)
+    (repo / rel).write_bytes(text.encode())  # UTF-8 on every platform
     out = _payload(repo, rel, tool="Write", session=session)
     out["hook_event_name"] = "PostToolUse"
     out["tool_input"]["content"] = text
