@@ -1,8 +1,24 @@
 # Project Status
 
-_Last updated: 2026-12-07 (X4 drift slice 1, governance bands slice 1 + `gingugu dream bands`, and `gingugu dream` acts on a remote brain - all local; 0.62.0 released 2026-12-04)_
+_Last updated: 2026-12-07 (X8c compromise reach, X4 drift slice 1, governance bands slice 1 + `gingugu dream bands`, and `gingugu dream` acts on a remote brain - all local; 0.62.0 released 2026-12-04)_
 
 ## In Flight
+
+**X8c compromise reach (2026-12-07, feature/x8c-compromise-reach; board row 1a).** `code_xray deps`
+with `symbol=<package>` / `gingugu xray deps --package NAME` (not with files): "if this package is
+compromised, what can it reach here?" File-granular, since the symbol graph records no call into a
+package: `carriers` (the package plus every declared package whose lock closure pulls it in, with
+depth), `importers` / `test_importers`, `exposed` (attack-surface entries whose call graph reaches an
+importer file, nearest first, shortest path, `surface.reach` hop rules) and `in_hand` (sinks, env
+reads, table uses inside the importer files only - forward reach would sweep most of the repo).
+Optional `python:`/`npm:`/`go:` prefix; an ambiguous bare name, a name no registry allows and an
+unknown prefix are refused; an unknown package is `found: false`. Plain `deps` rows gain
+`exposed_entries` (null when the call graph cannot build). Caveat: import-time code has the whole
+process's reach - graph position, not a bound. Lists capped at 200, totals whole. New
+`xray/dep_reach.py`, `dep_reach_hand.py`, `dep_reach_render.py`, `dep_reach_tool.py`. Cost: plain
+`deps` now builds (or loads the cached) symbol graph: 4.4s cold, 1.5s warm on gingugu. No migration,
+no brain change. Tests: `tests/test_xray_deps_reach.py`, `tests/test_xray_deps_reach_wiring.py`.
+Next: X8d hooks.
 
 **X4 drift slice 1 (2026-12-07, feature/x4-drift, stacked on feature/governance-bands; local, not pushed; board row 6).** New `code_xray` action `drift` (+ proxy local answer, `gingugu xray drift --range R [--path] [--limit] [--json]`; serve refuses): `A..B` = merge-base vs B, one ref = vs the working tree. `scan.read_tree` reads a commit from git objects (`ls-tree -r -z -l` then one `cat-file --batch`, `read_sources`' refusals and caps from the listing, 60 s timeouts) and `extract(ref=, retain=)` feeds the unchanged parsers; past parses live in a separate LRU-capped union cache, never the hook cache. `xray/drift_diff.py`: Tarjan load-time cycles (lazy, `TYPE_CHECKING` and implicit package edges excluded) new/broken/grown, top-10 enter/leave, first cross-area edges (depth 2), importer growth, edge/file deltas. Refs checked before git (no leading `-`, whitespace, control chars; <= 200) and passed after `--end-of-options`. Smoke on this repo: v0.60.0..v0.62.0 in 4.2 s finds the `board.py` <-> `board_inbox.py` cycle broken. Specs first (fork, 2026-12-04), Sonnet minion implementation, zero test edits, reviewed on the main thread. `proxy_xray.py` is at 297 lines: the next addition there splits it. Tests: `tests/test_xray_drift_{tree,snapshot,diff,tool,mcp}.py` (61).
 
@@ -2518,10 +2534,12 @@ every row moved up one.
 
 **2026-12-07 (resync):** measured on the brain. Row 3: 49 decided proposals, all from 2026-09-04, 26 pending, nothing staged since 2026-09-11 - the dream pass has no schedule on the brain host, so bands have nothing new to count. Row 4: 23 labelled queries in four days; the prompt hook returned memories on 7 of 62 queries. No reorder; direction is the next session's decision.
 
+**2026-12-07 (X8c):** row 1a: X8c compromise reach is built on `feature/x8c-compromise-reach` (unreleased); X8d hooks is next. No reorder.
+
 | # | Item | Old # | Why this position |
 |---|---|---|---|
 | 1 | **Codebase X-ray, as an MCP tool** - X1 blast radius and X2 tripwire on edit shipped in 0.29.0; X14 map on arrival shipped in 0.32.0; X19 X-ray brief shipped in 0.34.0; X20 brief on the board shipped in 0.35.0 (repo on the line in 0.36.0); X15 writes from any tool shipped in 0.37.0; X16 incremental refresh shipped in 0.38.0; X17 symbol graph (Python) shipped in 0.39.0; X-ray tuned for the agent, with the lean X11 test ledger, shipped in 0.40.0; X3 scar tissue shipped in 0.41.0; X4 history + X6 blind spots shipped in 0.42.0 (X4 drift: board row 6); X22 docs map shipped in 0.45.0 (hook surfaces released in 0.49.0); X23 cross-repo links shipped in 0.46.0, in the hooks in 0.47.0; removed-key readers in the edit note shipped in 0.48.0; X21 symbols on the brain owed | 19 | Every sail since 2026-10-26 has gone here. A 21-part roadmap (X1-X21) in its section below |
-| 1a | **X7 edges beyond imports** - X7a env vars as edges released in 0.49.0 (#189): the file reading an env var and where it is set (`code_xray env`, the read hook and the edit note). X7c DB tables as edges released in 0.49.0 (#190): the file querying a table and the migration or schema that defines or drops it (`code_xray tables`, the read hook and the edit note). X7d attack-surface map released in 0.49.0: every entry point and the sinks it reaches through the call graph (`code_xray surface`); its routes, cross-file mounts and hook line released in 0.50.0 (#195). X7b HTTP routes as edges released in 0.51.0 (#196): served routes joined to the calls that reach them (`code_xray routes`, the read hook and the edit note). X22 hook surfaces released in 0.49.0 (#188). X7d route coverage released in 0.52.0 (#197): DRF routers, class views, flask-restx, Next.js app-router files, Koa, Go group closures. X8a dependency X-ray released in 0.61.0 (#229; `code_xray deps`, `gingugu xray deps`): third-party packages, where each is declared and who imports it. X8b (lockfile depth: `uv.lock`, `package-lock.json`, pnpm-lock, `go.sum`) released in 0.62.0 (#231). Next: X8c compromise reach, then X8d hooks | 19 | X7 is split into slices, one PR each; env vars first: cheapest, and a rename on either side breaks silently |
+| 1a | **X7 edges beyond imports** - X7a env vars as edges released in 0.49.0 (#189): the file reading an env var and where it is set (`code_xray env`, the read hook and the edit note). X7c DB tables as edges released in 0.49.0 (#190): the file querying a table and the migration or schema that defines or drops it (`code_xray tables`, the read hook and the edit note). X7d attack-surface map released in 0.49.0: every entry point and the sinks it reaches through the call graph (`code_xray surface`); its routes, cross-file mounts and hook line released in 0.50.0 (#195). X7b HTTP routes as edges released in 0.51.0 (#196): served routes joined to the calls that reach them (`code_xray routes`, the read hook and the edit note). X22 hook surfaces released in 0.49.0 (#188). X7d route coverage released in 0.52.0 (#197): DRF routers, class views, flask-restx, Next.js app-router files, Koa, Go group closures. X8a dependency X-ray released in 0.61.0 (#229; `code_xray deps`, `gingugu xray deps`): third-party packages, where each is declared and who imports it. X8b (lockfile depth: `uv.lock`, `package-lock.json`, pnpm-lock, `go.sum`) released in 0.62.0 (#231). X8c compromise reach (`code_xray deps` with `symbol=<package>`: carriers, importers, exposed entry points, what the importers hold; `exposed_entries` on every row) built on `feature/x8c-compromise-reach` (unreleased). Next: X8d hooks | 19 | X7 is split into slices, one PR each; env vars first: cheapest, and a rename on either side breaks silently |
 | 2 | **A calibration ledger** - design approved 2026-12-03; takes migration 025 | 14 | New tables, so a migration. Follows X3: the lean X11 ledger (0.40.0) already records predictions, so it scores real data from day one |
 | 3 | Governance bands - approved for slice 1 only 2026-12-03: rank, pre-fill or hide pending decisions, never auto-apply. Slice 1 (the read-only band table: `memory_dream` `bands`, `gingugu dream bands`) built 2026-12-07 on feature/governance-bands, local; next slice 2, `list` sorted by band. **Blocked on data, measured 2026-12-07:** the brain holds 49 decided proposals (13 accepted, 36 rejected), every one from a single sitting on 2026-09-04, and 26 pending; nothing has been staged since 2026-09-11, because the dream pass has no schedule on the brain host (no cron, timer or cron.d entry: the schedule did not move when the brain did). Schedule it there and decide the queue before slices 2-4 | 6 | Standalone, but needs fresh decisions: the record is one afternoon three months old |
 | 4 | **Paraphrase question set + lexical/semantic arbitration** - labels now recorded at write time (`query_acts`, migration 022, released in 0.43.0); the hook/MCP session-id mismatch that left the user's own prompts unlabelled is fixed (2026-12-03), so collect, then measure. **Measured 2026-12-07:** 23 more queries labelled in four days (18 recall/search, 3 context, 1 hook), still far short of the ~100 non-verbatim needed (projection about 2027-01 to 2027-03). The prompt hook barely contributes: since 0.61, 7 of 62 hook queries returned any memory and none was acted on - whether that hit rate is right is an open question | 9, 5 | Built from the queries `query_log` has been recording since #89; arbitration needs this set to be measured on |
@@ -2732,6 +2750,7 @@ sit at BM25 rank 43-309 of a ~900-row match set, excluded by
 **They are not beyond semantic reach, and the semantic path still never fires.**
 A target past BM25 rank 40 is not in `bm25_ids`, so `semantic_pool` treats it as
 an eligible entrant - that path exists precisely for this case. It rescued
+
 **0 of 20** at recall@10.
 
 | of the 20 pool misses | n |
@@ -3035,6 +3054,7 @@ fetched by id). Deterministic, no model judging, so it keeps the design law.
 session id (`access.py`), not the query - so the log says which memories a
 session read and never what it asked. Step one is recording the query text of
 recall and search calls (local, in the same file as the memories themselves).
+
 **Step one shipped 2026-09-30 (#89):** `query_log`, migration 015 - see
 Recently Completed at the top. Open: what counts as "acted on", and how to keep a session that simply re-read
 the top hit from labelling that hit correct by default.
@@ -3276,7 +3296,7 @@ slices alongside them. IDs are stable references, not the order.
 | X5 | **Module boundaries** - communities that hold up on import graphs | dream clusters | Label propagation fails as-is (see above); needs a decided approach, not a knob |
 | X6 | **Blind-spot map (SHIPPED in 0.42.0, #170)** - centrality x low churn x no tests x single author: where a change would reach furthest with the least review | X1, X4 | The attacker's target list, run first by the defender. `code_xray` `blindspots`, `gingugu xray blindspots`: imported untested source (no direct test importer, no test named for it) by rank over authors, fewest commits on a tie, `single_author` flagged |
 | X7 | **Edges beyond imports** (split 2026-11-09: X7a env vars RELEASED in 0.49.0, X7c DB tables RELEASED in 0.49.0, X7d entry-point-to-sink paths RELEASED (0.49.0; routes, cross-file mounts and the hook line in 0.50.0), X7b HTTP routes RELEASED in 0.51.0; X7d route coverage RELEASED in 0.52.0 (#197)) - env vars, config keys, HTTP routes, DB tables, IaC resources, MCP tool names; entry-point-to-sensitive-sink paths as an attack-surface map | X1 | Where it becomes a security instrument; the largest piece of work |
-| X8 | **Dependency X-ray** (X8a package map RELEASED in 0.61.0, #229; X8b lockfile depth RELEASED in 0.62.0, #231; X8c compromise reach and X8d hooks not built) - third-party packages on the graph: which are load-bearing, how deep, what a compromised package could reach | X1, X7 | Upgrade priority, pinning, incident-day exposure |
+| X8 | **Dependency X-ray** (X8a package map RELEASED in 0.61.0, #229; X8b lockfile depth RELEASED in 0.62.0, #231; X8c compromise reach built 2026-12-07, unreleased; X8d hooks not built) - third-party packages on the graph: which are load-bearing, how deep, what a compromised package could reach | X1, X7 | Upgrade priority, pinning, incident-day exposure |
 | X9 | **Fleet X-ray** - every repo into one central brain; cross-repo callers and cross-repo blast radius | central brain, scoped tokens | |
 | X10 | **Graph-aware fences** - approval scales with blast radius: leaf edits free, edits reaching top-ranked files need the user's go | X1, hooks, minion grants | |
 | X11 | **Predict, then score** - the agent predicts failing tests and broken files before a change; the calibration ledger scores it after | X1, calibration ledger (#2) | Lean version SHIPPED in 0.40.0 (#166): X-ray's own test predictions (by call, by import) vs test-runner failures (pytest first; vitest, jest, npm/pnpm/yarn/bun test, go test and gotestsum since `feature/x17-ts-go`) in a local ledger, `gingugu xray score`. The agent's own predictions and the brain-side calibration ledger are still to do |
@@ -3925,6 +3945,7 @@ clean, 9/9 CI. Board item #1, the correctness bug that had sat at the
 top of the board since 2026-08-21.
 
 `context_buckets.recently_active()` ordered by `last_accessed`. That is a
+
 **read** timestamp, so the bucket whose stated purpose is "a freshly-stored,
 never-accessed memory always survives the cut" was in fact ranked by
 familiarity - the opposite question. Reading promotes; writing does not.

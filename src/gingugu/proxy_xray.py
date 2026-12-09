@@ -235,7 +235,13 @@ class XrayRelay:
         return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, indent=2))])
 
     async def _deps(self, args: dict) -> CallToolResult:
-        data = await _thread(dep_tool.answer, args.get("path"), args.get("files"), _limit(args))
+        data = await _thread(
+            dep_tool.answer,
+            args.get("path"),
+            args.get("files"),
+            _limit(args),
+            args.get("symbol"),
+        )
         return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, indent=2))])
 
     async def _routes(self, args: dict) -> CallToolResult:
