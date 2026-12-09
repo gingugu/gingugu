@@ -72,6 +72,8 @@ ROUTES = route_tool.ACTIONS  # likewise: X7b HTTP routes
 SURFACE = surface_tool.ACTIONS  # likewise: X7d attack-surface map
 LINKS = links_tool.ACTIONS  # likewise: X23 cross-repo links
 VARIANTS = variants_tool.ACTIONS  # likewise: flavour drift
+# answered locally from (path, files, limit) alone
+_FILE_TOOLS = (docs_tool, env_tool, table_tool, route_tool, surface_tool, links_tool, variants_tool)
 
 
 def claims(msg) -> bool:
@@ -222,18 +224,6 @@ class XrayRelay:
         data = await _thread(drift_tool.answer, args.get("path"), args.get("range"), _limit(args))
         return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, indent=2))])
 
-    async def _docs(self, args: dict) -> CallToolResult:
-        data = await _thread(docs_tool.answer, args.get("path"), args.get("files"), _limit(args))
-        return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, indent=2))])
-
-    async def _env(self, args: dict) -> CallToolResult:
-        data = await _thread(env_tool.answer, args.get("path"), args.get("files"), _limit(args))
-        return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, indent=2))])
-
-    async def _tables(self, args: dict) -> CallToolResult:
-        data = await _thread(table_tool.answer, args.get("path"), args.get("files"), _limit(args))
-        return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, indent=2))])
-
     async def _deps(self, args: dict) -> CallToolResult:
         data = await _thread(
             dep_tool.answer,
@@ -244,22 +234,8 @@ class XrayRelay:
         )
         return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, indent=2))])
 
-    async def _routes(self, args: dict) -> CallToolResult:
-        data = await _thread(route_tool.answer, args.get("path"), args.get("files"), _limit(args))
-        return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, indent=2))])
-
-    async def _surface(self, args: dict) -> CallToolResult:
-        data = await _thread(surface_tool.answer, args.get("path"), args.get("files"), _limit(args))
-        return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, indent=2))])
-
-    async def _links(self, args: dict) -> CallToolResult:
-        data = await _thread(links_tool.answer, args.get("path"), args.get("files"), _limit(args))
-        return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, indent=2))])
-
-    async def _variants(self, args: dict) -> CallToolResult:
-        data = await _thread(
-            variants_tool.answer, args.get("path"), args.get("files"), _limit(args)
-        )
+    async def _file_tool(self, tool, args: dict) -> CallToolResult:
+        data = await _thread(tool.answer, args.get("path"), args.get("files"), _limit(args))
         return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, indent=2))])
 
     async def _answer(self, args: dict) -> CallToolResult:
@@ -271,22 +247,11 @@ class XrayRelay:
             return await self._history(args)
         if args.get("action") in DRIFT:
             return await self._drift(args)
-        if args.get("action") in DOCS:
-            return await self._docs(args)
-        if args.get("action") in ENV:
-            return await self._env(args)
-        if args.get("action") in TABLES:
-            return await self._tables(args)
         if args.get("action") in DEPS:
             return await self._deps(args)
-        if args.get("action") in ROUTES:
-            return await self._routes(args)
-        if args.get("action") in SURFACE:
-            return await self._surface(args)
-        if args.get("action") in LINKS:
-            return await self._links(args)
-        if args.get("action") in VARIANTS:
-            return await self._variants(args)
+        for tool in _FILE_TOOLS:
+            if args.get("action") in tool.ACTIONS:
+                return await self._file_tool(tool, args)
         repo = await _thread(local.root, args.pop("path", None))
         namespace = args.get("namespace")
         if args["action"] == "refresh":
