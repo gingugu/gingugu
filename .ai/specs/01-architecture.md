@@ -1096,7 +1096,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   lines (a table defined nowhere here, only when the repo defines at least one; a
   definition other files use; a drop other files still use), on a 1s scan budget, silent
   while the map is incomplete. Switch `MEMORY_XRAY_TABLES`. No migration.
-- **Codebase X-ray: dependency X-ray (X8a, released in 0.61.0; X8b lockfile depth, released in 0.62.0; X8c compromise reach and X8d hooks, unreleased).** Third-party packages never
+- **Codebase X-ray: dependency X-ray (X8a, released in 0.61.0; X8b lockfile depth, released in 0.62.0; X8c compromise reach and X8d hooks, released in 0.63.0).** Third-party packages never
   appear in the import graph, so which ones the code leans on, and whether the manifests
   agree, was unanswered. `xray/dep_manifests.py` parses declarations (pyproject
   `[project.dependencies]`, optional-dependencies and dependency-groups;
