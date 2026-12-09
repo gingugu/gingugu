@@ -790,6 +790,12 @@ unless the brain has actually gone quiet - by default 20 minutes untouched
 (`MEMORY_DREAM_IDLE_MINUTES`, or `--if-idle=45` for a one-off). A skip exits 0,
 so your scheduler stays silent instead of mailing you every quarter hour.
 
+On a machine whose brain is remote (`gingugu remote`), `gingugu dream` runs the
+pass on that brain through its `memory_dream` tool, never on a local file.
+Schedule `--if-idle` on the brain host itself: idleness is measured where the
+brain lives, so a client refuses it (exit 2) rather than run a timer that never
+fires.
+
 "Untouched" means *nobody used the brain*, not *no process is running* - your
 editor keeps the MCP server alive all day whether or not you store anything,
 and that is exactly when the pass should get its turn. Come back to the

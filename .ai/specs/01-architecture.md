@@ -1407,6 +1407,13 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   the judgment moves into the command: `gingugu dream --if-idle` opens the DB,
   reads one row, and exits in 0.42s unless the brain is genuinely unused.
 
+  The command runs where the brain is (2026-12-07). On a client whose brain
+  is remote, `gingugu dream` calls that brain's `memory_dream` tool
+  (`dream_remote.py`) and never opens the local file, which is a stale
+  leftover there; `--if-idle` is refused on a client because the idle signal
+  lives on the brain host. Before this the CLI read `config.db_path`
+  unconditionally and "succeeded" against nothing.
+
   A long-lived process was rejected explicitly. It buys identical observable
   behaviour and costs a PID file, a restart policy, three platform-specific
   service definitions, and a failure mode where the daemon is dead and nothing

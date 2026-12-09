@@ -1,8 +1,10 @@
 # Project Status
 
-_Last updated: 2026-12-04 (0.62.0 released: X8b lockfile depth (#231) and local credential exec (#232), board row 6 off; public-repo hygiene scrub; 0.61.0 released earlier the same day)_
+_Last updated: 2026-12-07 (`gingugu dream` acts on a remote brain, fix/dream-cli-remote, local; 0.62.0 released 2026-12-04)_
 
 ## In Flight
+
+**`gingugu dream` acts on the brain this machine uses (2026-12-07, fix/dream-cli-remote; local, not pushed).** Bug found while adding `gingugu dream bands`: `dream_cli` opened `config.db_path` unconditionally, so on a client switched to a remote brain a hand-run "succeeded" against a stale file and a scheduled `--if-idle` tick dreamed over it forever. Now it resolves `remote.active()` first; on a remote brain it calls `memory_dream` there through new `dream_remote.py` (`fetch()`/`call()`: persona-named session token from the owner token, TTL 300, `brain_client` with the TLS pin, release in a `finally`). No local fallback: unreachable brain, no token, keychain error, refusing brain or bad setting exit 1; `--if-idle` on a client exits 2. Security review: nothing blocking; all three findings fixed (brain text through `told()`: `showable.clean`, one line, 500 chars; TTL 3600 -> 300; keychain errors without a traceback). Tests: `tests/test_dream_cli_remote.py` (19, end to end against a real serve app). No migration, no tool-surface change.
 
 **Release script stamps status.md (2026-12-04, chore/release-stamps-status).** `scripts/release.py` `stamp_status` marks every In Flight entry a release ships "RELEASED in X.Y.Z" in the release commit, newest first, stopping at the first entry already stamped so older ones are never claimed; it dates the Last updated line and prints board rows still saying "unreleased" for a person to reword. Three releases in a row (0.60.0-0.62.0) had left status.md calling shipped work in flight. Tests: `tests/test_release_status.py` (8). Dev tooling only, so no CHANGELOG entry.
 
