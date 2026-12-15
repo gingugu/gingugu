@@ -51,6 +51,10 @@ def mine(
         text = (row["query"] or "").strip()
         if len(text) < MIN_QUERY_CHARS or "<task-notification>" in text:
             continue
+        # A subagent's hand-back reaches the prompt hook as if the human typed it
+        # (~17% of Nov-Dec hook rows). It is harness traffic, not a question.
+        if text.startswith("<agent-message"):
+            continue
         key = _normalize(text)
         if key in seen:
             continue

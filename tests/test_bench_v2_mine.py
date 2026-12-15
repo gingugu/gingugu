@@ -52,6 +52,13 @@ def test_track_b_takes_clean_hook_prompts_only(conn):
     assert HOOK_CLEAN_SINCE <= "2026-12-02"
 
 
+def test_track_b_skips_subagent_handbacks_but_keeps_pastes(conn):
+    at = "2026-12-02T00:00:00+00:00"
+    _log(conn, "h1", "hook", '  <agent-message from="a1"> [Subagent hand-back] report', at=at)
+    _log(conn, "h2", "hook", '<pasted_content id="x"> my notes on the rollout', at=at)
+    assert [q.source for q in mine(conn, track="B", n=10, seed="s")] == ["query_log:h2"]
+
+
 def test_since_overrides_default_window(conn):
     _log(conn, "h3", "hook", "old prompt from before the strip", at="2026-10-15T00:00:00+00:00")
     assert len(mine(conn, track="B", n=10, seed="s", since="2026-10-01")) == 1

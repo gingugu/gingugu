@@ -11,7 +11,7 @@ math; this only builds the answer key it is measured against.
 
 from __future__ import annotations
 
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
 
 # How a question reached the brain changes what "useful" means, so the judge is
 # told which kind of asker it is grading for.
@@ -25,8 +25,10 @@ ASKER = {
         "A human sent this message to their AI coding agent. The agent's memory "
         "system can quietly surface memories next to the message. Judge whether "
         "each memory would have helped the agent respond to or act on THIS "
-        "message. Chit-chat, thanks, and greetings usually need no memory at all: "
-        "grade 0 everywhere is a correct and common answer."
+        "message. Grade 2 only if seeing the memory would change or materially "
+        "improve what the agent does next; a merely similar past situation is 1 "
+        "at most. Chit-chat, thanks, approvals and greetings usually need no "
+        "memory at all: grade 0 everywhere is a correct and common answer."
     ),
     "C": (
         "An AI coding agent asked its memory for the CURRENT state of something. "
