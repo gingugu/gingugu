@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import pytest
+
+from bench.dataset import FixtureMemory, GoldenDataset
+from bench.dataset import Question as V1Question
+from bench.runner import FIXTURE_WEIGHTS, build_fixture_db
 from bench.v2.pool import (
     acted_retriever,
     build_pool,
@@ -11,10 +15,6 @@ from bench.v2.pool import (
     search_retriever,
 )
 from bench.v2.schema import Question
-
-from bench.dataset import FixtureMemory, GoldenDataset
-from bench.dataset import Question as V1Question
-from bench.runner import FIXTURE_WEIGHTS, build_fixture_db
 from gingugu.embeddings import pack
 
 

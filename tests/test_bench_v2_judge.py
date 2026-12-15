@@ -10,6 +10,7 @@ import json
 import re
 
 import pytest
+
 from bench.v2.judge import (
     CONTENT_CHARS,
     Candidate,
@@ -20,9 +21,8 @@ from bench.v2.judge import (
     judge_question,
     parse_grades,
 )
-from bench.v2.schema import Question
-
 from bench.v2.judge_prompt import PROMPT_VERSION
+from bench.v2.schema import Question
 
 Q = Question(
     id="A-1", track="A", query="how is the release cut", asked_at="2026-12-01T00:00:00+00:00"

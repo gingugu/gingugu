@@ -5,8 +5,8 @@ from __future__ import annotations
 import sqlite3
 
 import pytest
-from bench.v2.mine import HOOK_CLEAN_SINCE, mine
 
+from bench.v2.mine import HOOK_CLEAN_SINCE, mine
 from gingugu.database import migrate
 
 
