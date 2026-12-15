@@ -14,6 +14,7 @@ import json
 import math
 
 import pytest
+
 from bench.v2.longmemeval import (
     Instance,
     build_store,
