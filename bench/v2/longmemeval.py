@@ -206,6 +206,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     ap.add_argument("--limit", type=int)
     ap.add_argument("--no-embeddings", action="store_true")
     ap.add_argument("--out")
+    ap.add_argument("--embed-cache", help="sqlite file caching session vectors across runs")
     args = ap.parse_args(argv)
 
     instances = load_instances(args.data)[: args.limit]
@@ -214,6 +215,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         from gingugu.embeddings import FastEmbedProvider
 
         embedder = FastEmbedProvider()
+        if args.embed_cache:
+            from .embed_cache import CachedEmbedder
+
+            embedder = CachedEmbedder(embedder, args.embed_cache)
     done = 0
 
     def retrieve(inst: Instance, k: int) -> list[str]:
