@@ -190,3 +190,54 @@ def test_judge_question_no_candidates_makes_no_call(tmp_path):
     call = _grader(lambda a, p: 0)
     out = judge_question(Q, [], call=call, judge="sonnet", cache=JudgeCache(tmp_path / "j.jsonl"))
     assert out == {} and call.calls == []
+
+
+def test_judge_question_retry_reverses_batch_so_a_dropped_last_candidate_is_graded(tmp_path):
+    """Seen live (A-65ef8d73-271): Sonnet omitted the LAST candidate's grade, run after run,
+    and graded the same batch completely once reversed. A retry reorders, keeping the prompt."""
+    prompts: list[str] = []
+
+    def drops_last(prompt: str) -> str:
+        prompts.append(prompt)
+        aliases = re.findall(r"^\[(m\d+)\]", prompt, flags=re.M)
+        titles = re.findall(r"^title (\d+)$", prompt, flags=re.M)
+        grades = {a: int(t) % 3 for a, t in zip(aliases, titles, strict=True)}
+        grades.pop(aliases[-1])
+        return json.dumps({"grades": grades})
+
+    cands = [_cand(i) for i in range(1, 4)]
+    with pytest.raises(JudgeError):  # no retry: the dropped grade is fatal
+        judge_question(Q, cands, call=drops_last, judge="sonnet",
+                       cache=JudgeCache(tmp_path / "a.jsonl"), retries=0)  # fmt: skip
+
+    prompts.clear()
+    try:
+        judge_question(Q, cands, call=drops_last, judge="sonnet",
+                       cache=JudgeCache(tmp_path / "b.jsonl"), retries=1)  # fmt: skip
+    except JudgeError:
+        pass  # every order drops its own last item: still fatal, but the retry was reordered
+    assert len(prompts) == 2
+    first = re.findall(r"^title (\d+)$", prompts[0], flags=re.M)
+    second = re.findall(r"^title (\d+)$", prompts[1], flags=re.M)
+    assert second == first[::-1]
+
+
+def test_judge_question_reordered_retry_maps_grades_to_the_right_memories(tmp_path):
+    seen: list[str] = []
+
+    def drops_mem3_when_last(prompt: str) -> str:
+        seen.append(prompt)
+        aliases = re.findall(r"^\[(m\d+)\]", prompt, flags=re.M)
+        titles = re.findall(r"^title (\d+)$", prompt, flags=re.M)
+        grades = {a: int(t) % 3 for a, t in zip(aliases, titles, strict=True)}
+        if titles[-1] == "3":
+            grades.pop(aliases[-1])
+        return json.dumps({"grades": grades})
+
+    cache = JudgeCache(tmp_path / "j.jsonl")
+    cands = [_cand(i) for i in range(1, 4)]
+    out = judge_question(Q, cands, call=drops_mem3_when_last, judge="sonnet", cache=cache,
+                         retries=1)  # fmt: skip
+    assert out == {"mem-1": 1, "mem-2": 2, "mem-3": 0}
+    assert len(seen) == 2
+    assert cache.get("A-1", "mem-3", "sonnet") == 0

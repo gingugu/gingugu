@@ -132,9 +132,12 @@ class JudgeCache:
 def _judge_batch(
     question: Question, batch: list[Candidate], call: Callable[[str], str], retries: int
 ) -> dict[str, int]:
-    prompt, aliases = build_prompt(question, batch)
+    # Each retry flips the order: the model was seen to drop the LAST candidate's grade
+    # every time, and to grade the same batch in full once reversed. Aliases are rebuilt
+    # per order, so grades still map to the right memories; the template is unchanged.
     last: ValueError | None = None
-    for _ in range(retries + 1):
+    for attempt in range(retries + 1):
+        prompt, aliases = build_prompt(question, batch if attempt % 2 == 0 else batch[::-1])
         try:
             return parse_grades(call(prompt), aliases)
         except ValueError as exc:
