@@ -89,7 +89,7 @@ def test_one_sided_tables_come_first_worst_first(repo, env):
     assert names[7:] == ["audit_log", "orders", "users"]
 
 
-def test_a_table_seen_only_in_tests_is_flagged_and_sorted_last(tmp_path, env):
+def test_a_table_seen_only_in_tests_is_counted_not_listed(tmp_path, env):
     fixture = _repo(
         tmp_path,
         {
@@ -102,9 +102,10 @@ def test_a_table_seen_only_in_tests_is_flagged_and_sorted_last(tmp_path, env):
     )
     out = table_tool.answer(str(fixture))
     rows = {r["name"]: r for r in out["tables"]}
-    assert rows["t_fix"]["flag"] == "tests only" and rows["t_nope"]["flag"] == "tests only"
+    assert "t_fix" not in rows and "t_nope" not in rows  # fixtures are counted, not listed
     assert rows["t_gone"]["flag"] == "defined nowhere here"
-    assert [r["name"] for r in out["tables"]] == ["t_gone", "t_one", "t_fix", "t_nope"]
+    assert [r["name"] for r in out["tables"]] == ["t_gone", "t_one"]
+    assert "2 test-fixture tables not listed" in out["text"]
     t = out["totals"]
     assert (t["defined_nowhere"], t["used_nowhere"], t["tests_only"]) == (1, 0, 2)
 

@@ -40,7 +40,7 @@ def test_sql_in_a_string_is_still_read_beside_a_comment():
 
 def test_a_hash_inside_a_string_is_not_a_comment():
     text = (
-        'q = "SELECT * FROM t_hash WHERE x = \'#\'"  \n'
+        "q = \"SELECT * FROM t_hash WHERE x = '#'\"  \n"
         'q2 = "INSERT INTO after_hash VALUES (1)"\n'
     )
     assert {n for n, _ in _uses("a.py", text)} == {"t_hash", "after_hash"}
@@ -64,8 +64,7 @@ def test_scan_version_moved():
 
 FILES = {
     "app/cache.py": (
-        'SQL = "CREATE TABLE IF NOT EXISTS vec (k TEXT)"\n'
-        'GET = "SELECT k FROM vec"\n'
+        'SQL = "CREATE TABLE IF NOT EXISTS vec (k TEXT)"\n' 'GET = "SELECT k FROM vec"\n'
     ),
     "app/schema.py": 'DDL = "CREATE TABLE orphan (id INTEGER)"\n',
     "app/models.py": 'DDL = "CREATE TABLE users (id INTEGER)"\n',
