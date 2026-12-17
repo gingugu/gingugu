@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import collections
-import inspect
+import importlib.util
 import json
 import subprocess
 from pathlib import Path
@@ -136,8 +136,10 @@ def surface(root: str) -> dict:
         "bytes_all": _size(a),
         "bytes_default": _size(surface_tool.answer(root, None, 50)),
     }
-    if "summary" in inspect.signature(surface_tool.answer).parameters:
-        out["bytes_summary"] = _size(surface_tool.answer(root, None, BIG, summary=True))
+    if importlib.util.find_spec("gingugu.xray.summary") is not None:
+        from gingugu.xray import summary  # the handler's summary=True
+
+        out["bytes_summary"] = _size(summary.shrink(a))
     return out
 
 

@@ -48,8 +48,14 @@ def _brain(root: str, x) -> dict:
 def _unused(root: str, x) -> dict:
     from gingugu.xray import unused_tool  # absent before the feature: recorded as an error
 
-    a = unused_tool.answer(root, None, metrics.BIG)
-    return {"totals": a["totals"], "unused": a["unused"], "bytes": metrics._size(a)}
+    rows, offset = [], 0
+    while True:  # paged: the action caps a page at 200 rows
+        a = unused_tool.answer(root, None, 200, offset)
+        rows += a["unused"]
+        if len(a["unused"]) < 200:
+            break
+        offset += 200
+    return {"totals": a["totals"], "unused": rows, "bytes": metrics._size(a)}
 
 
 def run(path: str) -> dict:
