@@ -135,18 +135,23 @@ def is_worth_embedding(prompt: str, *, min_chars: int = MIN_PROMPT_CHARS) -> boo
     return stripped.lower().strip("!.?, ") not in _ACKS
 
 
-_NOTICE = re.compile(r"<task-notification>.*?(?:</task-notification>|\Z)", re.DOTALL)
+# Harness wrappers that arrive as a prompt but are not the user talking. An
+# unclosed block (a truncated prompt) is dropped to the end.
+_HARNESS_TAGS = ("task-notification", "agent-message")
+_NOTICE = re.compile(r"<(" + "|".join(_HARNESS_TAGS) + r")(?:\s[^>]*)?>.*?(?:</\1>|\Z)", re.DOTALL)
 
 
 def strip_notifications(prompt: str) -> str:
-    """Drop the harness's ``<task-notification>`` blocks, keeping any real text.
+    """Drop the harness's own blocks from a prompt, keeping any real text.
 
-    Claude Code delivers a finished background command or a monitor event as a
-    prompt. Measured 2026-11-02, they were 1,218 of 2,481 prompt-hook queries;
-    recalling on one injects memories about nothing the user said. Other tags
-    (``<pasted_content>``, ``<ide_opened_file>``) carry the user's own material
-    and are kept. A prompt with no notice comes back unchanged."""
-    if "<task-notification>" not in prompt:
+    Claude Code delivers two things as a prompt that the user never said: a
+    finished background command or monitor event (``<task-notification>``),
+    and a background subagent's final report (``<agent-message from="...">``).
+    Measured on the 2026-12-15 snapshot, they were 1,222 and 368 of 4,176
+    prompt-hook queries; recalling on one injects memories about model output.
+    Other tags (``<pasted_content>``, ``<ide_opened_file>``) carry the user's
+    own material and are kept. A prompt with no such block comes back unchanged."""
+    if not any(f"<{tag}" in prompt for tag in _HARNESS_TAGS):
         return prompt
     return _NOTICE.sub("", prompt).strip()
 
