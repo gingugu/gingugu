@@ -1,8 +1,31 @@
 # Project Status
 
-_Last updated: 2026-12-17 (rebuild: hook hand-backs, track D, memory_context resume + budget merged; RRF fusion k=10 / semantic 0.75)_
+_Last updated: 2026-12-17 (X-ray self-test: env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75)_
 
 ## In Flight
+
+**X-ray self-test, PR1: env, tables, deps, entries (2026-12-17, feature/xray-selftest-env-deps; local, not pushed).**
+The 2026-12-17 dead-code scan of this repo found `code_xray` wrong on real code in ways its
+fixture tests cannot show, so `bench/xray` (`uv run python -m bench.xray [--out F] [--compare F]
+[--rescore]`) now runs every action in-process on a checkout, records counts, flagged names and
+response sizes, and scores them against 20 hand-verified facts about this repo (`bench/xray/checks.py`).
+Baseline at d53f76d (extractor 10), committed as `bench/xray/runs/baseline-d53f76d.json`: 1/20.
+This PR fixes the env, table, dep and entry findings: 9/20. `env_py.py` (one `ast` pass) reads a Python
+env name through a same-file constant or wrapper (`MAX_WRAPPER_DEPTH` 8); names only test files touch
+are counted in `totals.tests_only` and not listed. `table_scan` blanks comments before scanning
+(`SCAN_VERSION` 3), `used nowhere here` now means no use at all and the new `used only where defined`
+(+ `totals.used_only_where_defined`) means every use is in a defining file; `tests only` tables are
+counted, not listed. `[build-system].requires` are declared as build deps (never one-sided);
+`dep_usage.py` marks a declared package imported nowhere as used as config, plugin, cli, types or
+css, with `used_as` evidence, instead of flagging it. Tool-loaded files are entries: TS/JS
+`<name>.config.<js|cjs|mjs|ts|cts|mts>` and `.d.ts`; Python root `setup.py`, `noxfile.py` and the hatch
+custom build hook path. `EXTRACTOR_VERSION` 10 -> 11, env cache 3, `table_scan.SCAN_VERSION` 3
+(caches rebuild once). Review fix: comment blanking splits lines the way `tokenize` does, so a form
+feed cannot shift a row. Specs first (unit A), implemented by a minion, reviewed on the main thread.
+Tests: `tests/test_xray_env_indirect.py`, `test_xray_tables_prose.py`, `test_xray_deps_usage.py`,
+`test_xray_entries_config.py`.
+
+**RRF fusion k=10, semantic weight 0.75 (2026-12-17, feature/rrf-fusion; rebuild #4).**
 
 **FTS query drops filler words (2026-12-17, feature/fts-stopwords; rebuild #4 lead 1).**
 `search.build_match_query` drops `chunking.QUERY_STOPWORDS` from the OR-ed FTS query,

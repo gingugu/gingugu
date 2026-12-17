@@ -1,0 +1,372 @@
+{
+ "commit": "d53f76db31b04b8acda2dfd4019051ad7dc5e012",
+ "extractor_version": 10,
+ "actions": [
+  "blast",
+  "overview",
+  "refresh",
+  "ingest",
+  "brief",
+  "callers",
+  "history",
+  "blindspots",
+  "drift",
+  "docs",
+  "env",
+  "tables",
+  "deps",
+  "routes",
+  "surface",
+  "links",
+  "variants"
+ ],
+ "graph": {
+  "files": 839,
+  "edges": 4072,
+  "entries": 30,
+  "unreachable": [
+   "hatch_build.py",
+   "ui/demo_activity.py",
+   "ui/demo_corpus.py",
+   "ui/postcss.config.js",
+   "ui/src/vite-env.d.ts",
+   "ui/vite.config.ts"
+  ],
+  "test_only": []
+ },
+ "symbols": {
+  "defs": 8939,
+  "call_edges": 14769,
+  "resolved": 18510,
+  "unresolved": 10039,
+  "external": 10377,
+  "no_prod_caller": 387,
+  "no_prod_caller_unnamed": [
+   "bench/xray/__main__.py::_unused",
+   "hatch_build.py::CustomBuildHook",
+   "src/gingugu/board_events.py::BoardBus.subscribe",
+   "src/gingugu/handlers/board.py::register.board_",
+   "src/gingugu/proxy_auth.py::SessionAuth.async_auth_flow",
+   "src/gingugu/serve.py::BearerAuthMiddleware._grant_for",
+   "src/gingugu/webui.py::Handler.do_OPTIONS"
+  ]
+ },
+ "env": {
+  "totals": {
+   "names": 80,
+   "never_set": 30,
+   "never_read": 15
+  },
+  "never_read": [
+   "COLUMNS",
+   "GH_TOKEN",
+   "GINGUGU_TEST_SHARD",
+   "GUARD_TEST_REPO",
+   "HOME",
+   "INHERITED",
+   "KRAKEN_TOKEN",
+   "MEMORY_AUTO_CONTEXT_LIMIT",
+   "MEMORY_CONFIRM_DESTRUCTIVE",
+   "MEMORY_CREDENTIALS_ENABLED",
+   "MEMORY_EMBEDDINGS_ENABLED",
+   "MEMORY_RECALL_HOOK_BAR",
+   "MEMORY_RECALL_HOOK_CAP",
+   "MEMORY_RECALL_HOOK_MARGIN",
+   "USERPROFILE"
+  ],
+  "never_set": [
+   "AB",
+   "ANOTHER_NEW",
+   "API_TOKEN",
+   "APP_DEBUG",
+   "BASE_URL",
+   "BRAND_NEW",
+   "BTFR_SNAPSHOT_STALE_THRESHOLD_DAYS",
+   "DB_URL",
+   "GG_ROOT",
+   "GINGUGU_SOURCE_TOKEN",
+   "GINGUGU_TARGET_TOKEN",
+   "GO_PORT",
+   "LAST",
+   "MEMORY_EMBEDDINGS_BACKEND",
+   "MEMORY_EMBEDDINGS_MODEL",
+   "MEMORY_EMBEDDINGS_OLLAMA_HOST",
+   "MEMORY_EMBEDDINGS_OLLAMA_MODEL",
+   "MEMORY_LOG_LEVEL",
+   "MEMORY_NAMESPACE_PATH",
+   "MEMORY_SERVE_TLS",
+   "MEMORY_SERVE_TLS_CERT",
+   "MEMORY_SERVE_TLS_KEY",
+   "MEMORY_SERVE_TLS_SAN",
+   "MEMORY_SERVE_TOKEN",
+   "METRIC_NAMESPACE",
+   "NEVER_SET_ANYWHERE",
+   "ONE_LINE",
+   "QUERY_WORKGROUP",
+   "USAGE_TABLE",
+   "USER"
+  ],
+  "bytes": 7239
+ },
+ "tables": {
+  "totals": {
+   "tables": 54,
+   "defined_nowhere": 1,
+   "dropped_still_used": 0,
+   "used_nowhere": 1,
+   "tests_only": 28
+  },
+  "flagged": {
+   "pins": "defined nowhere here",
+   "vec": "used nowhere here",
+   "active_users": "tests only",
+   "audit_log": "tests only",
+   "brand_new": "tests only",
+   "brk_t": "tests only",
+   "docs_fts": "tests only",
+   "ghost_table": "tests only",
+   "id": "tests only",
+   "invoices": "tests only",
+   "legacy_log": "tests only",
+   "orders": "tests only",
+   "outside": "tests only",
+   "payments": "tests only",
+   "quoted_t": "tests only",
+   "remote_t": "tests only",
+   "remote_two": "tests only",
+   "shipments": "tests only",
+   "t_fix": "tests only",
+   "t_fts": "tests only",
+   "t_gone": "tests only",
+   "t_new": "tests only",
+   "t_nope": "tests only",
+   "t_old": "tests only",
+   "t_one": "tests only",
+   "t_two": "tests only",
+   "tick_t": "tests only",
+   "users": "tests only",
+   "usr": "tests only",
+   "v_one": "tests only"
+  },
+  "listed": 54,
+  "bytes": 7315
+ },
+ "deps": {
+  "totals": {
+   "packages": 46,
+   "not_declared": 7,
+   "dev_in_source": 0,
+   "imported_nowhere": 12,
+   "locked": 366,
+   "lockfiles": [
+    "ui/package-lock.json",
+    "uv.lock"
+   ]
+  },
+  "flagged": {
+   "python:cryptography": "not declared",
+   "python:hatchling": "not declared",
+   "python:tokenizers": "not declared",
+   "python:sse_starlette": "not declared",
+   "python:numpy": "not declared",
+   "python:pydantic_core": "not declared",
+   "python:truststore": "not declared",
+   "npm:@tailwindcss/postcss": "declared, imported nowhere",
+   "npm:@types/react": "declared, imported nowhere",
+   "npm:@types/react-dom": "declared, imported nowhere",
+   "npm:@types/three": "declared, imported nowhere",
+   "python:black": "declared, imported nowhere",
+   "npm:postcss": "declared, imported nowhere",
+   "python:pytest-asyncio": "declared, imported nowhere",
+   "python:pytest-timeout": "declared, imported nowhere",
+   "python:pytest-xdist": "declared, imported nowhere",
+   "python:ruff": "declared, imported nowhere",
+   "npm:tailwindcss": "declared, imported nowhere",
+   "npm:typescript": "declared, imported nowhere"
+  },
+  "bytes": 16656
+ },
+ "routes": {
+  "totals": {
+   "served": 0,
+   "routes": 0,
+   "edges": 0,
+   "code_edges": 0,
+   "unserved": 0,
+   "uncalled": 0,
+   "complete": true
+  },
+  "served": [],
+  "bytes": 614
+ },
+ "surface": {
+  "totals": {
+   "entries": 55,
+   "reaching": 46,
+   "unresolved": 1,
+   "sinks": 492,
+   "unreached": 181
+  },
+  "entries": 55,
+  "zero_reach": [
+   "http POST (route not literal) src/gingugu/serve.py",
+   "main __main__ .claude/hooks/session_start.py",
+   "main __main__ bench/gate.py",
+   "main __main__ ui/api.py",
+   "mcp mcp.resource src/gingugu/handlers/board.py",
+   "mcp memory_excerpt src/gingugu/handlers/excerpt.py",
+   "mcp memory_forget src/gingugu/handlers/forget.py",
+   "mcp memory_namespaces src/gingugu/handlers/admin.py",
+   "mcp memory_unrelate src/gingugu/handlers/relations.py"
+  ],
+  "unresolved": [
+   "src/gingugu/serve.py:209"
+  ],
+  "bytes_all": 142886,
+  "bytes_default": 125403
+ },
+ "callers": {
+  "src/gingugu/storage_derived.py::DerivedTables._prune_orphan_tags": 0,
+  "src/gingugu/storage_derived.py::DerivedTables._record_access": 0,
+  "src/gingugu/serve_hooks.py::_parse_recall": 0
+ },
+ "brain": {
+  "overview_keys": [
+   "languages",
+   "roots",
+   "snapshot",
+   "top",
+   "unreachable",
+   "unreachable_total"
+  ],
+  "unreachable_total": 6,
+  "test_only_total": null,
+  "importers_ok": false,
+  "importers_error": "no store.importers"
+ },
+ "unused": {
+  "error": "ImportError"
+ },
+ "checks": [
+  {
+   "id": "G1",
+   "check": "sibling imports in a script dir resolve",
+   "pass": false,
+   "detail": "ui/demo_corpus.py, ui/demo_activity.py"
+  },
+  {
+   "id": "G2",
+   "check": "tool-loaded config files are roots",
+   "pass": false,
+   "detail": "hatch_build.py, ui/vite.config.ts, ui/postcss.config.js, ui/src/vite-env.d.ts"
+  },
+  {
+   "id": "G3",
+   "check": "overview reports test_only",
+   "pass": false,
+   "detail": "-"
+  },
+  {
+   "id": "G4",
+   "check": "importers action answers from the snapshot",
+   "pass": false,
+   "detail": "no store.importers"
+  },
+  {
+   "id": "C1",
+   "check": "self-calls into a base class in another file resolve",
+   "pass": false,
+   "detail": "{'src/gingugu/storage_derived.py::DerivedTables._prune_orphan_tags': 0, 'src/gingugu/storage_derived.py::DerivedTables._record_access': 0, 'src/gingugu/serve_hooks.py::_parse_recall': 0}"
+  },
+  {
+   "id": "S1",
+   "check": "MCP tools that write the DB reach a sink",
+   "pass": false,
+   "detail": "memory_forget, memory_namespaces, memory_excerpt, memory_unrelate"
+  },
+  {
+   "id": "S2",
+   "check": "every HTTP entry's handler resolves",
+   "pass": false,
+   "detail": "src/gingugu/serve.py:209"
+  },
+  {
+   "id": "S3",
+   "check": "surface summary is under 16 KB",
+   "pass": false,
+   "detail": "None"
+  },
+  {
+   "id": "E1",
+   "check": "env read through a helper or a constant counts as read",
+   "pass": false,
+   "detail": "MEMORY_EMBEDDINGS_ENABLED, MEMORY_CREDENTIALS_ENABLED, MEMORY_AUTO_CONTEXT_LIMIT, MEMORY_CONFIRM_DESTRUCTIVE, MEMORY_RECALL_HOOK_BAR, MEMORY_RECALL_HOOK_CAP, MEMORY_RECALL_HOOK_MARGIN, GINGUGU_TEST_SHARD"
+  },
+  {
+   "id": "E2",
+   "check": "names only tests touch are not one-sided findings",
+   "pass": false,
+   "detail": "NEVER_SET_ANYWHERE, KRAKEN_TOKEN, BRAND_NEW, ANOTHER_NEW, AB"
+  },
+  {
+   "id": "T1",
+   "check": "SQL keywords in comments are not tables",
+   "pass": false,
+   "detail": "defined nowhere here"
+  },
+  {
+   "id": "T2",
+   "check": "a table used in its defining file is used",
+   "pass": false,
+   "detail": "used nowhere here"
+  },
+  {
+   "id": "T3",
+   "check": "test-fixture tables are not listed one by one",
+   "pass": false,
+   "detail": "28"
+  },
+  {
+   "id": "R1",
+   "check": "starlette routes added by constant, dict and prefix are served",
+   "pass": false,
+   "detail": "missing /token/derive, /token/release, /hook/recall, /hook/inbox"
+  },
+  {
+   "id": "R2",
+   "check": "the stdlib UI server's /api/ prefix is served",
+   "pass": false,
+   "detail": "-"
+  },
+  {
+   "id": "D1",
+   "check": "[build-system].requires counts as declared",
+   "pass": false,
+   "detail": "not declared"
+  },
+  {
+   "id": "D2",
+   "check": "CLI, plugin, type and config packages are used",
+   "pass": false,
+   "detail": "python:ruff, python:black, python:pytest-asyncio, python:pytest-timeout, python:pytest-xdist, npm:@types/react, npm:@types/react-dom, npm:@types/three, npm:typescript, npm:tailwindcss, npm:@tailwindcss/postcss, npm:postcss"
+  },
+  {
+   "id": "U1",
+   "check": "unused finds the dead functions",
+   "pass": false,
+   "detail": "missing src/gingugu/serve.py::BearerAuthMiddleware._grant_for, src/gingugu/xray/resolve.py::file_edges, src/gingugu/bootstrap/settings.py::_has_command"
+  },
+  {
+   "id": "U2",
+   "check": "unused finds the test-only functions",
+   "pass": false,
+   "detail": "missing src/gingugu/storage_derived.py::DerivedTables.get_embeddings_for, src/gingugu/promote.py::already_promoted_ids, src/gingugu/stats.py::count_dormant"
+  },
+  {
+   "id": "U3",
+   "check": "unused does not call live code dead",
+   "pass": true,
+   "detail": "-"
+  }
+ ]
+}

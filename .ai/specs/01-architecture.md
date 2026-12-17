@@ -814,7 +814,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   Rejected: tree-sitter-language-pack (downloads native parsers on first use,
   no documented integrity check), SCIP (needs a working build, i.e. runs the
   repo's toolchain, and reindexes whole), stack-graphs (archived 2025-09).
-  *Terraform* (`lang/terraform`, `lang/terraform_parse`; `EXTRACTOR_VERSION` 8 when it arrived, 10 now): one linear
+  *Terraform* (`lang/terraform`, `lang/terraform_parse`; `EXTRACTOR_VERSION` 8 when it arrived, 11 now): one linear
   pass over a `.tf` file's bytes, no dependency, `terraform` never run. A directory is one
   module and one package node `terraform:<dir>` reaching its files (`member`); a `var.`,
   `local.`, `module.`, `data.` or resource reference leans on the file in the same
@@ -1081,7 +1081,11 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   `xray/env_scan.scan_text(rel, text)` is pure: literal upper-snake names
   (`[A-Z][A-Z0-9_]{1,63}`) in known read forms (Python, TS/JS, Go, shell `${X:-}`; the
   Python/TS/JS/Go call forms scan the whole text, so a call wrapped across lines counts, at
-  the name's line; env cache version 2) and set
+  the name's line; env cache version 3: a Python file also goes through `xray/env_py.scan`, one
+  `ast` pass that reads a module-level `NAME = "LITERAL"` used as the key of `environ.get`,
+  `getenv` or `environ[...]` and a same-file wrapper - any `def` whose body uses one of its
+  parameters as such a key, so `wrapper("X")` or `self.wrapper(x="X")` is a read of X, followed
+  for at most 8 wrapper-of-wrapper hops, a call on any other object never counted) and set
   forms (Python `os.environ[..] =`/`setdefault`/`monkeypatch.setenv`, shell `export`,
   Dockerfile `ENV`/`ARG`, YAML `env`/`environment` blocks, Terraform blocks under any env-named key
   (`environment_variables`, an env `locals` map, through `merge(`) via `env_hcl`, example templates). Real dotenv
@@ -1094,7 +1098,8 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   what it reached (so the cache converges) and stays silent while `EnvMap.complete` is
   False. A file past either cap is `unread` (`EnvMap.unread`); while any is, nothing is
   called set or read nowhere (`not set in any file read`, and the edit note is silent).
-  Switch `MEMORY_XRAY_ENV`. No migration.
+  `env_tool` counts a name whose every read and set is in a test file in `totals.tests_only` and
+  does not list it. Switch `MEMORY_XRAY_ENV`. No migration.
 - **Codebase X-ray: DB tables as edges (X7c, released in 0.49.0).** Nothing imports a table, so
   the code that queries it and the migration that creates it never meet in the graph.
   `xray/table_scan.scan_text(rel, text)` is pure: `(defines, drops, uses)` as (name, line),
@@ -1109,12 +1114,17 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   `>=` deadline, `complete`, writes what it reached; `env_map` runs on the same plumbing);
   256 KiB per file, 200 names per list; a file past either cap is `unread`
   (`TableMap.unread`) and, while any is, nothing is called "defined nowhere"; the cache
-  key carries `table_scan.SCAN_VERSION`. `dropped(m, name)` ignores drops in a file that
+  key carries `table_scan.SCAN_VERSION` (3: a Python comment, found with `tokenize`, and a JS/Go
+  `//`, `/*` or `*` line are blanked before the scan, so SQL in a comment is no use).
+  `dropped(m, name)` ignores drops in a file that
   defines the table again and in test files. `table_tool` is `code_xray` `tables` (local
   only, like `env`); `table_hook` adds the read hook's `Tables:` line and the edit note's
   lines (a table defined nowhere here, only when the repo defines at least one; a
   definition other files use; a drop other files still use), on a 1s scan budget, silent
-  while the map is incomplete. Switch `MEMORY_XRAY_TABLES`. No migration.
+  while the map is incomplete. `table_tool` flags a table with a definition and no use at all `used
+  nowhere here`, one whose every use is in a defining file `used only where defined`
+  (`totals.used_only_where_defined`), and counts `tests only` tables without listing them.
+  Switch `MEMORY_XRAY_TABLES`. No migration.
 - **Codebase X-ray: dependency X-ray (X8a, released in 0.61.0; X8b lockfile depth, released in 0.62.0; X8c compromise reach and X8d hooks, released in 0.63.0).** Third-party packages never
   appear in the import graph, so which ones the code leans on, and whether the manifests
   agree, was unanswered. `xray/dep_manifests.py` parses declarations (pyproject
@@ -1130,7 +1140,14 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   source file's imports from the X8d per-file cache (`dep_map`, 1 MB per file), flags "not declared", "dev dependency, imported by source" and "declared,
   imported nowhere" (a Go `// indirect` module is never "imported nowhere"), and sorts
   one-sided rows first, then by source importers. Any manifest in the repo counts for its
-  ecosystem, not only the nearest. X8b: `xray/dep_locks.py` reads `uv.lock`,
+  ecosystem, not only the nearest. `[build-system].requires` are declared with `build=True`: never
+  one-sided. `xray/dep_usage.py` runs for every row flagged "declared, imported nowhere" and
+  returns `{how, path, line}` as `used_as` (the flag is dropped) for `config` (a `[tool.<name>]`
+  table, a tracked `<name>.config.*` or `.<name>rc*` file, or a `*.config.<js|ts...>` file quoting
+  the name), `plugin` (`pytest-*` while `pytest` is declared), `cli` (a `package.json` script runs
+  it, by name or its bin), `types` (`@types/x` while `x` is declared or imported) or `css` (a
+  stylesheet `@import`s, `@plugin`s or `@use`s it); one `git ls-files`, files capped at
+  `MAX_FILE_BYTES`, and a failure leaves the plain flag. X8b: `xray/dep_locks.py` reads `uv.lock`,
   `package-lock.json` (v2/v3), `pnpm-lock.yaml` (v6/v9, hand-written, no YAML dependency)
   and `go.sum` (versions only, no graph) into an `Index` (versions, closure, depth);
   `xray/dep_render.py` holds the text rendering, moved out of `dep_tool.py`. Rows gain
@@ -1181,7 +1198,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   untrusted cache form moved to `xray/symbols_model.py` (`symbols.py` stays under the line
   limit); `from_json` refuses any sink name the catalogue never wrote, any non-identifier label
   and any path the brain's rule rejects, any line past 10,000,000 and any name past 512
-  characters. `EXTRACTOR_VERSION` was 5, became 6 with the routes slice and 7 with route coverage, 8 with the Terraform adapter and Lambda entries, 9 with Python source roots, and is 10 with Terraform -> Lambda code and `.tftest.hcl` tests. An http registrar's handler is taken after its path,
+  characters. `EXTRACTOR_VERSION` was 5, became 6 with the routes slice and 7 with route coverage, 8 with the Terraform adapter and Lambda entries, 9 with Python source roots, 10 with Terraform -> Lambda code and `.tftest.hcl` tests, and is 11 with tool-loaded files as entries (Python root `setup.py` and `noxfile.py`, a hatch custom build hook path, TS/JS `<name>.config.<ext>` and `.d.ts`). An http registrar's handler is taken after its path,
   and a bare `path(x)` counts only with a literal route; a Python `__main__` block is an
   inline `main` entry. The TS and Go safe-part checks judge each local once per function. `xray/surface.py` is pure:
   breadth-first forward from each entry's start nodes, so the path to each sink is a shortest
@@ -1206,7 +1223,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   `lang/go_surface_mounts.py`, `lang/go_symbols_value.py`): FastAPI/Flask/Django/Express/NestJS/gin/chi
   chains; a router mounted in several places is one entry per URL (`MAX_URLS` 8). Entries are 11
   fields `[scope,label,form,x,y,line,start,end,method,route,recv]`; the Python walk adds `vars`, the
-  TS walk `decls`. `EXTRACTOR_VERSION` is 10 (9 before Terraform -> Lambda code, 8 before Python source roots, 7 before the Terraform adapter, 6 before the route-coverage slice). A mount through a value the call graph does not track
+  TS walk `decls`. `EXTRACTOR_VERSION` is 11 (10 before tool-loaded files became entries, 9 before Terraform -> Lambda code, 8 before Python source roots, 7 before the Terraform adapter, 6 before the route-coverage slice). A mount through a value the call graph does not track
   (a Go struct-field router) is not followed. `xray/surface_hook.py` (wired in `read_hook.py` and
   `edit_note.py`, `MEMORY_XRAY_SURFACE=off`): the read hook lists a file's entry points and the sinks
   in it that entries reach; the edit note snapshots the caches before the edit

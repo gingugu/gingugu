@@ -37,6 +37,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **X-ray self-test (dev-only, `bench/xray/`, not shipped in the wheel).** `uv run python -m
+  bench.xray [--out FILE] [--compare FILE] [--rescore]` runs every `code_xray` answer on a
+  checkout, records counts, flagged names and response sizes, and scores them against hand-
+  verified facts about this repo. `--compare` diffs two runs. The baseline run at d53f76d
+  (1 of 20) is committed under `bench/xray/runs/`.
 - **`memory_context` serves the resume note by identity.** The response has a new
   `resume` field: `{namespace: full memory}` for each loaded namespace that has a resume
   note (tagged both `resume` and `start-here`; if it has been superseded, the newest live
@@ -68,6 +73,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`code_xray` stops reporting things as unused that are used.** Found by running X-ray on
+  this repo (`bench/xray`: 1 of 20 hand-verified facts right before, 9 after this change).
+  - `env`: a Python env var read through a module constant (`KEY = "X"; environ.get(KEY)`) or
+    a same-file wrapper function (`_env("X")`, `self._env("X")`) is a read. Names only test
+    files touch are counted (`totals.tests_only`) and not listed.
+  - `tables`: SQL in a Python, JS or Go comment is no longer a table use. A table defined and
+    used only in its own file is flagged `used only where defined` (`used nowhere here` now
+    means no use at all; `totals.used_only_where_defined`). Test-fixture tables are counted,
+    not listed.
+  - `deps`: `[build-system].requires` entries are build dependencies and never flagged. A
+    declared package nothing imports but the repo uses as a CLI (`package.json` scripts), a
+    pytest plugin, a `[tool.x]` or `x.config.*` config, an `@types/x` pack or a stylesheet
+    `@import` is no longer "imported nowhere"; the row carries `used_as` with the file and line.
+  - Entry points: a file a tool loads, not an import, is an entry and no longer reads as
+    unreachable: TS/JS `<name>.config.<js|cjs|mjs|ts|cts|mts>` and `.d.ts`; Python `setup.py`,
+    `noxfile.py` at the root and the hatch custom build hook named in `pyproject.toml`.
+  - The extractor version is now 11, so X-ray caches rebuild once.
 - **The prompt hook no longer recalls on a subagent's report.** Claude Code delivers a
   background subagent's final report as a prompt wrapped in `<agent-message>`; the hook
   now strips it like a `<task-notification>`, on the client and on the brain, so a
