@@ -91,14 +91,14 @@ def _served(repo: str) -> list[str]:
 
 def test_constants_imported_constants_and_prefix_concat_are_served(repo):
     served = " | ".join(_served(repo))
-    for want in ("/healthz", "POST /token/derive", "POST /token/release", "/ui/api/{rest:path}"):
+    for want in ("/healthz", "POST /token/derive", "POST /token/release", "/ui/api/*"):
         assert want in served, (want, served)
 
 
 def test_a_route_table_serves_each_key_and_a_mixed_dict_serves_nothing(repo):
     served = " | ".join(_served(repo))
     assert "/hook/recall" in served and "/hook/inbox" in served
-    assert "/x" not in served.replace("/ui/api/", "")
+    assert "/x" not in served.replace("/ui/api/", "")  # route_tool shows {param} as *
 
 
 def test_the_loop_registrar_is_not_an_unresolved_entry(repo):
@@ -116,7 +116,7 @@ def test_a_route_table_handler_built_by_a_factory_resolves_to_the_factory(repo):
 
 def test_stdlib_http_server_methods_are_entries_with_their_routes(repo):
     served = " | ".join(_served(repo))
-    assert "GET /api/{rest}" in served and "GET /health" in served
+    assert "GET /api/*" in served and "GET /health" in served
     out = surface_tool.answer(repo, None, 200)
     posts = [e for e in out["entries"] if e["path"] == "app/webui.py" and e["method"] == "POST"]
     assert len(posts) == 1 and posts[0]["route"] == ""
