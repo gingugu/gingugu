@@ -195,7 +195,8 @@ different repos' `PR #12`.
 
 ```
 memory_recall(query, namespace | "ns1,ns2,…", filters)
-  → search.py: independent BM25 (FTS5) + semantic (cosine) candidate pools,
+  → search.py: independent BM25 (FTS5; filler words dropped from the OR-ed
+    query unless nothing else is left) + semantic (cosine) candidate pools,
     RRF-fused over their union (k=10, semantic list weighted 0.75 vs keyword
     1.0); semantic-only matches join above a 0.55
     similarity floor (≤ 5 entrants), cohort members never displaced
