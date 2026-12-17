@@ -439,8 +439,9 @@ are the only copy.
 `extra_ids` (migration 022) holds what `memory_recall` returned beside its ranked
 hits - related extras and capability pointers - never repeating a ranked hit; it is
 written only when non-empty, so a store not yet at 022 still logs everything else.
-The prompt hook strips Claude Code's `<task-notification>` blocks before it searches
-or logs (client and brain), so a finished background command is not a prompt.
+The prompt hook strips Claude Code's `<task-notification>` and `<agent-message>` blocks
+before it searches or logs (client and brain), so a finished background command or a
+subagent's report is not a prompt.
 
 #### `query_acts`
 ```sql

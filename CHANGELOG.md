@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The prompt hook no longer recalls on a subagent's report.** Claude Code delivers a
+  background subagent's final report as a prompt wrapped in `<agent-message>`; the hook
+  now strips it like a `<task-notification>`, on the client and on the brain, so a
+  report alone searches and logs nothing. On a real brain these were 368 of 4,176 hook
+  queries, each a recall on model output and a `query_log` row the benchmark mines.
+
 ---
 
 ## [0.64.0] - 2026-12-17

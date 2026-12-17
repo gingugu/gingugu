@@ -1,8 +1,16 @@
 # Project Status
 
-_Last updated: 2026-12-17 (0.64.0 released: supersession head resolution + bench v2; release gate goes parallel)_
+_Last updated: 2026-12-17 (rebuild: prompt hook skips subagent hand-backs)_
 
 ## In Flight
+
+**Prompt hook skips subagent hand-backs (2026-12-17, fix/hook-agent-message).**
+`recall_gate.strip_notifications` strips `<agent-message from="...">` blocks as well as
+`<task-notification>` (one tag list, one regex; attributes allowed, matching close tag
+required, an unclosed block dropped to the end), so both callers - `prompt_hook._recall`
+and the brain's `serve_hooks._run_recall` - skip a subagent's report. On the 2026-12-15
+snapshot: 368 hand-backs and 1,222 notices of 4,176 hook queries strip to empty, none of
+the other 2,586 change. Tests: `tests/test_prompt_hook_agent_message.py`.
 
 **Release gate runs the suite in parallel (2026-12-17, chore/release-parallel-tests).**
 `scripts/release.py` `gates()` runs `pytest -q -n auto`, as `release.yml` does; serial, the 0.64.0
