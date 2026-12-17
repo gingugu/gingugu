@@ -24,7 +24,7 @@ from ..models import utcnow_iso
 from . import rank, validate
 from .validate import DELIBERATE, XrayStoreError
 
-__all__ = ["KEEP", "XrayStoreError", "blast", "find", "ingest", "overview"]
+__all__ = ["KEEP", "XrayStoreError", "blast", "find", "importers", "ingest", "overview"]
 
 KEEP = 5
 
@@ -207,8 +207,16 @@ def overview(conn, snapshot_id: str, *, top: int = 20, limit=None, offset: int =
     ordered = sorted(ranks, key=lambda p: (-ranks[p], p))[: max(0, top)]
     tests = {p for p, is_test in files.items() if is_test}
     dead = rank.unreachable(files, links, roots=tests | entries)
+    test_only = None
     if dead is not None:
         dead = [p for p in dead if p not in packages]
+        # What only tests keep alive: reachable from a test, from no entry point.
+        from_entries = rank.unreachable(files, links, roots=entries)
+        if from_entries is not None:
+            gone = set(dead)
+            test_only = [
+                p for p in from_entries if p not in gone and p not in tests and p not in packages
+            ]
     languages: dict[str, int] = {}
     for lang, kind in nodes.values():
         if kind == "file":
@@ -230,5 +238,55 @@ def overview(conn, snapshot_id: str, *, top: int = 20, limit=None, offset: int =
         ],
         "unreachable": None if dead is None else dead[offset:end],
         "unreachable_total": None if dead is None else len(dead),
+        "test_only": None if test_only is None else test_only[offset:end],
+        "test_only_total": None if test_only is None else len(test_only),
         "roots": {"tests": len(tests), "entries": len(entries)},
     }
+
+
+def importers(conn, snapshot_id: str, files: list[str]) -> dict:
+    """Per known file, its direct importers and direct imports in one snapshot.
+
+    Implicit edges and edges out of a package node are left out, as in
+    ``overview``'s ``imported_by``; names the snapshot does not hold are ``unknown``.
+    """
+    row = _snapshot(conn, snapshot_id)
+    _, _, _, links, nodes = _graph(conn, snapshot_id)
+    packages = _packages(nodes)
+    kinds = {
+        (r["src"], r["dst"]): (r["kind"], bool(r["certain"]))
+        for r in conn.execute(
+            "SELECT src, dst, kind, certain FROM xray_edges WHERE snapshot_id = ?",
+            (snapshot_id,),
+        )
+    }
+    into: dict[str, list[str]] = {}
+    out: dict[str, list[str]] = {}
+    for ln in links:
+        if ln.implicit or ln.src in packages:
+            continue
+        into.setdefault(ln.dst, []).append(ln.src)
+        out.setdefault(ln.src, []).append(ln.dst)
+
+    def rows(paths: list[str], edge) -> list[dict]:
+        return [
+            {"path": p, "kind": kinds[edge(p)][0], "certain": kinds[edge(p)][1]}
+            for p in sorted(paths)
+        ]
+
+    known = []
+    for f in dict.fromkeys(files):
+        if f not in nodes:
+            continue
+        a, b = into.get(f, []), out.get(f, [])
+        known.append(
+            {
+                "path": f,
+                "importers": rows(a, lambda p, f=f: (p, f)),
+                "importers_total": len(a),
+                "imports": rows(b, lambda p, f=f: (f, p)),
+                "imports_total": len(b),
+            }
+        )
+    unknown = [f for f in dict.fromkeys(files) if f not in nodes]
+    return {"files": known, "unknown": unknown, "snapshot": _meta(row)}
