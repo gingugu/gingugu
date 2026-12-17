@@ -1,8 +1,28 @@
 # Project Status
 
-_Last updated: 2026-12-17 (X-ray self-test: inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; rebuild: RRF fusion k=10 / semantic 0.75)_
+_Last updated: 2026-12-17 (X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; rebuild: RRF fusion k=10 / semantic 0.75)_
 
 ## In Flight
+
+**X-ray self-test, PR3: unused, importers, summary (2026-12-17, feature/xray-selftest-unused, stacked on feature/xray-selftest-calls-routes; local, not pushed).**
+Self-test 15/20 -> 21/21 (check U4 added; the answer key moved from `bench/xray/checks.py` to
+`bench/xray/key.json`, because a code file naming a dead fixture is a text reference that `unused` rightly
+counts). The four things the dead-code scan had to build outside X-ray: `overview` gains `test_only` and
+`test_only_total` (code reachable from a test and from no entry point; null when the graph cannot say);
+new action `importers` (`store.importers`: each file's direct importers and imports with kind and
+certainty, from the snapshot like `blast`, so it works with a fingerprint or a remote brain; implicit
+edges and package-node edges left out; unknown names listed); `summary=True` on every `code_xray` action
+(`xray/summary.py` `shrink`: top-level scalars plus `totals`, `text`, `caveat`, `freshness`, `snapshot`;
+an error answer is untouched; the proxy applies it to calls it answers); new action `unused`
+(`xray/unused_tool.py`, `unused_refs.py`; `gingugu xray unused [--files] [--path] [--limit] [--json]`; local
+only): definitions outside tests with no non-test caller, checked by one batched `git grep` per 500 names
+for word-bounded text mentions, labelled `dead`, `tests only` or `maybe external` with `text_refs`
+evidence; a definition mentioned in code under its name is counted in `totals.referenced_by_name`, a
+decorated one in `totals.decorated`, neither listed; a Python class whose base no repo class is named is a
+library subclass and is `maybe external`, never `dead`. Candidates to inspect, not verdicts. The tool
+description moved to `handlers/xray_doc.py` (`handlers/xray.py` back under 300 lines). No migration.
+Specs first (unit C), a minion implemented, reviewed on the main thread. Tests: unit C specs for
+`test_only`, `importers`, `summary` and `unused` (handler, proxy and CLI wiring).
 
 **X-ray self-test, PR2: calls, routes, script imports (2026-12-17, feature/xray-selftest-calls-routes, stacked on feature/xray-selftest-env-deps; local, not pushed).**
 Self-test 9/20 -> 15/20. A Python file in a directory with no `__init__.py` (outside the repo root and

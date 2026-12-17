@@ -27,11 +27,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`code_xray` `unused`: definitions nothing calls.** Lists definitions outside tests that
+  have no non-test caller and no mention by name in tracked code (one batched `git grep`),
+  labelled `dead`, `tests only` or `maybe external` (a public method a library or protocol
+  may call, or a class that subclasses a library class, such as a hatch build hook), each
+  with the code and test text references found. Names mentioned in code are counted
+  (`referenced_by_name`), as are decorated definitions (`decorated`), and not listed.
+  Candidates to inspect, not verdicts: the call graph is a lower bound. Takes `files`,
+  `path`, `limit` (up to 200) and `offset`; `gingugu xray unused`; local only.
+- **`code_xray` `importers`.** For each file in `files`, its direct importers and direct
+  imports with the edge kind and whether it is certain, read from the snapshot like `blast`
+  (so it works with a `fingerprint` and with a remote brain). Names the snapshot lacks are
+  listed as `unknown`.
+- **`summary` on every `code_xray` action.** `summary=true` keeps only an answer's scalars,
+  `totals`, `text`, `caveat`, `freshness` and `snapshot`; a full `surface` answer was 125 KB.
+  An error answer is returned unchanged.
+- **`code_xray` `overview` lists `test_only`** (with `test_only_total`): code that tests reach
+  and no entry point does, apart from the files nothing reaches at all.
 - **X-ray self-test (dev-only, `bench/xray/`, not shipped in the wheel).** `uv run python -m
   bench.xray [--out FILE] [--compare FILE] [--rescore]` runs every `code_xray` answer on a
   checkout, records counts, flagged names and response sizes, and scores them against hand-
-  verified facts about this repo. `--compare` diffs two runs. The baseline run at d53f76d
-  (1 of 20) is committed under `bench/xray/runs/`.
+  verified facts about this repo (`bench/xray/key.json`, 21 checks). `--compare` diffs two
+  runs. The baseline run at d53f76d (1 of 20) is committed under `bench/xray/runs/`; with
+  every X-ray change in this release it scores 21 of 21.
 - **`memory_context` serves the resume note by identity.** The response has a new
   `resume` field: `{namespace: full memory}` for each loaded namespace that has a resume
   note (tagged both `resume` and `start-here`; if it has been superseded, the newest live
