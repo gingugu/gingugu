@@ -12,8 +12,8 @@ import logging
 import sqlite3
 
 from . import chunking
-from . import embeddings as emb
-from .embeddings import EmbeddingProvider, cosine
+from .embeddings import EmbeddingProvider
+from .vector_scan import cosine_many
 
 logger = logging.getLogger(__name__)
 
@@ -98,20 +98,26 @@ def semantic_pool(
     # their head vector: measured, pieces add nothing outside the keyword pool.
     pieces = chunking.cohort_vectors(conn, embedder, query, sorted(cohort_ids))
 
+    # One vectorized pass over every stored vector (see `vector_scan`); the
+    # per-row Python cosine it replaces was most of search()'s time.
+    # A blob of the wrong length cannot join the matrix; skip it, as the per-row
+    # decode used to.
+    rows = [r for r in rows if len(r["embedding"] or b"") == 4 * embedder.dim]
+    if not rows:
+        return None
+    ids = [r["id"] for r in rows]
+    overrides = {i: pieces[mid] for i, mid in enumerate(ids) if mid in pieces}
+    sims_all = cosine_many(query_vec, [r["embedding"] for r in rows], overrides)
+
     candidates: list[tuple[str, float]] = []
     entrants: list[tuple[str, float]] = []
-    for r in rows:
-        try:
-            vec = pieces.get(r["id"]) or emb.unpack(r["embedding"])
-        except Exception:  # pragma: no cover - defensive
-            continue
-        sim = cosine(query_vec, vec)
-        if r["id"] in cohort_ids:
-            candidates.append((r["id"], sim))
-        elif r["id"] in bm25_ids:
+    for mid, sim in zip(ids, sims_all, strict=True):
+        if mid in cohort_ids:
+            candidates.append((mid, sim))
+        elif mid in bm25_ids:
             continue  # a keyword match beyond the cohort: BM25 rank only
         elif sim >= _SEMANTIC_ENTRY_MIN:
-            entrants.append((r["id"], sim))
+            entrants.append((mid, sim))
     entrants.sort(key=lambda x: x[1], reverse=True)
     sims = candidates + entrants[:entrant_cap]
     if not sims:
