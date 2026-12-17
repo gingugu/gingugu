@@ -63,6 +63,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`code_xray` call graph and routes read more of what Python code does.** Found by running
+  X-ray on this repo (`bench/xray`: 15 of 20 hand-verified facts right, up from 9).
+  - Imports: a script in a directory with no `__init__.py` (not the repo root or `src/`)
+    imports its siblings first, as Python does, so `from demo_corpus import x` is an edge.
+  - Calls: `self.m()` resolves to a method inherited from a base class in another file
+    (up to 16 classes deep, cycle-safe), and `x.f.m()` / `self.f.m()` resolve through a field
+    whose type is a class-body annotation or `self.f = T()`. An untyped field stays unresolved.
+  - Routes: a Python route path may be a string constant in the same file or imported from
+    another module, `CONST + "/literal"`, or a key of a route-table dict a function returns.
+    A `for` loop that registers a table's rows is no longer an entry. A receiver registrar
+    handed a factory call (`app.add_route(PATH, endpoint(store))`) is served through the factory.
+    A stdlib `http.server` handler's `do_GET` and kin are http entries, with the routes they
+    compare against (`==`, `.startswith`).
+  - The extractor version is now 12, so X-ray caches rebuild once.
 - **`code_xray` stops reporting things as unused that are used.** Found by running X-ray on
   this repo (`bench/xray`: 1 of 20 hand-verified facts right before, 9 after this change).
   - `env`: a Python env var read through a module constant (`KEY = "X"; environ.get(KEY)`) or
