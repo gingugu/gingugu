@@ -131,3 +131,20 @@ def test_rrf_grid_crosses_k_with_semantic_weight_around_base():
     assert ks == {1, 3, 5, 10, 15, 20}
     assert len(grid) == 1 + 6 * 3
     assert configs() == configs("knobs"), "the default grid is unchanged"
+
+
+def test_abc_knobs_scores_every_config_on_the_same_answerable_questions():
+    from bench.v2.abc_knobs import _per_question, label, parse_candidate
+    from bench.v2.schema import Question
+
+    assert parse_candidate("5,0.5") == Knobs(rrf_k=5, w_sem=0.5)
+    assert label(DEFAULT) == "k=60,w_sem=1.0"
+    qs = [
+        Question(id="a", track="A", query="x", namespaces=(), asked_at=None, source="s"),
+        Question(id="b", track="B", query="y", namespaces=(), asked_at=None, source="s"),
+        Question(id="n", track="B", query="z", namespaces=(), asked_at=None, source="s"),
+    ]
+    grades = {"a": {"m1": 2}, "b": {"m2": 2}, "n": {"m3": 1}}
+    per = _per_question(qs, grades, {"a": ["m1"], "b": ["m9", "m2"], "n": ["m3"]})
+    assert per["all"]["mrr"] == [1.0, 0.5], "the unanswerable question is left out"
+    assert per["A"]["mrr"] == [1.0] and per["B"]["mrr"] == [0.5]

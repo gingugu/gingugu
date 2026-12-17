@@ -144,12 +144,14 @@ def _multi(rows: list[dict]) -> dict:
             "fused_top10": share(es, lambda e: e["fused"] and e["fused"] <= 10),
         }
 
+    def none_in_top5(r) -> bool:
+        return not any(e["final"] and e["final"] <= 5 for e in r["evidence"])
+
     return {
         "questions": len(multi),
         "evidence_per_question": mean([{"n": len(r["evidence"])} for r in multi], "n"),
         "partial_top5": len(partial),
-        "none_top5": sum(1 for r in multi if not any(e["final"] and e["final"] <= 5
-                                                    for e in r["evidence"])),  # fmt: skip
+        "none_top5": sum(1 for r in multi if none_in_top5(r)),
         "found_top5": feats(found),
         "missed_top5": feats(missed),
     }
@@ -172,7 +174,8 @@ def main() -> None:
     if a.type:
         insts = [i for i in insts if i.question_type == a.type]
     insts = insts[: a.limit]
-    tag = "" if a.limit is None and a.type is None else f"-{a.type or 'all'}-{a.limit or 'n'}"
+    kind, cap = a.type or "all", a.limit or "n"
+    tag = "" if a.limit is None and a.type is None else f"-{kind}-{cap}"
     emb = CachedEmbedder(FastEmbedProvider(), a.embed_cache)
     if a.grid != "knobs":
         tag += f"-{a.grid}"
