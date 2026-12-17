@@ -45,7 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Benchmark track D (dev-only, `bench/v2/probes.py`, not shipped in the wheel).** Asks
   for a phrase that occurs in exactly one memory, so the right answer is proven by a
   corpus scan: no judge, no cost. Scored per phrase position (head, middle, tail of the
-  memory) across every probe the snapshot yields.
+  memory) across every probe the snapshot yields whose target is still current: a
+  superseded target is served as its newest version, so its probe would score the right
+  answer as a miss.
 
 ### Changed
 
