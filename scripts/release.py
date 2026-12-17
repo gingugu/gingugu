@@ -178,7 +178,7 @@ def preflight(version: str) -> str:
 
 
 def gates() -> None:
-    run(["uv", "run", "pytest", "-q"])
+    run(["uv", "run", "pytest", "-q", "-n", "auto"])  # as release.yml; serial took 13+ min
     run(["uv", "run", "ruff", "check", "."])
     run(["uv", "run", "black", "--check", "."])
     run(["npm", "ci"], cwd=ROOT / "ui")
