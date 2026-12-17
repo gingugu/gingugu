@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Benchmark track D (dev-only, `bench/v2/probes.py`, not shipped in the wheel).** Asks
+  for a phrase that occurs in exactly one memory, so the right answer is proven by a
+  corpus scan: no judge, no cost. Scored per phrase position (head, middle, tail of the
+  memory) across every probe the snapshot yields.
+
 ### Fixed
 
 - **The prompt hook no longer recalls on a subagent's report.** Claude Code delivers a

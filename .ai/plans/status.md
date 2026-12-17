@@ -1,8 +1,18 @@
 # Project Status
 
-_Last updated: 2026-12-17 (rebuild: prompt hook skips subagent hand-backs)_
+_Last updated: 2026-12-17 (rebuild: prompt hook skips subagent hand-backs; bench v2 track D)_
 
 ## In Flight
+
+**Bench v2 track D (2026-12-17, feature/bench-track-d, stacked on fix/hook-agent-message).**
+`bench/v2/probes.py` wires the v1 unique-phrase probes into v2: stages `mine-d`/`score-d`
+(and `all`), closed-world scoring (every non-target is grade 0, so no judge and $0),
+blocks per phrase position (head/middle/tail), every probe by default (`--n-d` samples;
+200 left a 0.03 MRR gap inside the noise). On the 2026-12-15 snapshot (1,006 probes):
+hybrid MRR 0.206 vs BM25 0.223 vs dense 0.091; R@10 0.429 vs 0.465; dense falls head
+0.141 -> tail 0.040. The snapshot is fully pieced, so production hybrid in the run uses
+the lexically-selected pieces; the gap is the next retrieval target (rebuild item #4).
+Tests: `tests/test_bench_v2_probes.py`.
 
 **Prompt hook skips subagent hand-backs (2026-12-17, fix/hook-agent-message).**
 `recall_gate.strip_notifications` strips `<agent-message from="...">` blocks as well as
