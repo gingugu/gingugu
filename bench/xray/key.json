@@ -1,0 +1,88 @@
+{
+ "probes": [
+  [
+   "src/gingugu/storage_derived.py",
+   "DerivedTables._prune_orphan_tags"
+  ],
+  [
+   "src/gingugu/storage_derived.py",
+   "DerivedTables._record_access"
+  ],
+  [
+   "src/gingugu/serve_hooks.py",
+   "_parse_recall"
+  ]
+ ],
+ "config": [
+  "hatch_build.py",
+  "ui/vite.config.ts",
+  "ui/postcss.config.js",
+  "ui/src/vite-env.d.ts"
+ ],
+ "siblings": [
+  "ui/demo_corpus.py",
+  "ui/demo_activity.py"
+ ],
+ "read_via_helper": [
+  "MEMORY_EMBEDDINGS_ENABLED",
+  "MEMORY_CREDENTIALS_ENABLED",
+  "MEMORY_AUTO_CONTEXT_LIMIT",
+  "MEMORY_CONFIRM_DESTRUCTIVE",
+  "MEMORY_RECALL_HOOK_BAR",
+  "MEMORY_RECALL_HOOK_CAP",
+  "MEMORY_RECALL_HOOK_MARGIN",
+  "GINGUGU_TEST_SHARD"
+ ],
+ "test_only_env": [
+  "NEVER_SET_ANYWHERE",
+  "KRAKEN_TOKEN",
+  "BRAND_NEW",
+  "ANOTHER_NEW",
+  "AB"
+ ],
+ "dev_tools": [
+  "python:ruff",
+  "python:black",
+  "python:pytest-asyncio",
+  "python:pytest-timeout",
+  "python:pytest-xdist",
+  "npm:@types/react",
+  "npm:@types/react-dom",
+  "npm:@types/three",
+  "npm:typescript",
+  "npm:tailwindcss",
+  "npm:@tailwindcss/postcss",
+  "npm:postcss"
+ ],
+ "served": [
+  "/token/derive",
+  "/token/release",
+  "/hook/recall",
+  "/hook/inbox"
+ ],
+ "zero_reach_tools": [
+  "memory_forget",
+  "memory_namespaces",
+  "memory_excerpt",
+  "memory_unrelate"
+ ],
+ "dead": [
+  "src/gingugu/serve.py::BearerAuthMiddleware._grant_for",
+  "src/gingugu/xray/resolve.py::file_edges",
+  "src/gingugu/bootstrap/settings.py::_has_command"
+ ],
+ "test_only_defs": [
+  "src/gingugu/storage_derived.py::DerivedTables.get_embeddings_for",
+  "src/gingugu/promote.py::already_promoted_ids",
+  "src/gingugu/stats.py::count_dormant"
+ ],
+ "live": [
+  "src/gingugu/storage_derived.py::DerivedTables._prune_orphan_tags",
+  "src/gingugu/serve_hooks.py::_parse_recall",
+  "src/gingugu/migrations/board.py::_migration_017_board",
+  "src/gingugu/board_events.py::BoardBus.subscribe"
+ ],
+ "maybe_external": [
+  "hatch_build.py::CustomBuildHook"
+ ]
+}

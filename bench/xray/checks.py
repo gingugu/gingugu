@@ -4,66 +4,25 @@ Every fact here was verified by hand on 2026-12-17 (git grep, reading the code),
 during the dead-code scan that found X-ray getting them wrong. A check reads only
 the collected metrics, so an old run can be re-scored against a newer key.
 
-Some code these checks name is dead on purpose and stays: ``_grant_for``,
-``file_edges`` and ``_has_command`` are the fixtures ``unused`` must find.
+Some code ``key.json`` names is dead on purpose and stays: the three ``dead``
+entries are the fixtures ``unused`` must find. Never name them in a code file.
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
+from pathlib import Path
 
-# (file, symbol) pairs whose direct callers ``metrics.callers`` counts.
-PROBES = [
-    ("src/gingugu/storage_derived.py", "DerivedTables._prune_orphan_tags"),
-    ("src/gingugu/storage_derived.py", "DerivedTables._record_access"),
-    ("src/gingugu/serve_hooks.py", "_parse_recall"),
-]
-
-_CONFIG = ["hatch_build.py", "ui/vite.config.ts", "ui/postcss.config.js", "ui/src/vite-env.d.ts"]
-_SIBLINGS = ["ui/demo_corpus.py", "ui/demo_activity.py"]
-_READ_VIA_HELPER = [
-    "MEMORY_EMBEDDINGS_ENABLED",
-    "MEMORY_CREDENTIALS_ENABLED",
-    "MEMORY_AUTO_CONTEXT_LIMIT",
-    "MEMORY_CONFIRM_DESTRUCTIVE",
-    "MEMORY_RECALL_HOOK_BAR",
-    "MEMORY_RECALL_HOOK_CAP",
-    "MEMORY_RECALL_HOOK_MARGIN",
-    "GINGUGU_TEST_SHARD",
-]
-_TEST_ONLY_ENV = ["NEVER_SET_ANYWHERE", "KRAKEN_TOKEN", "BRAND_NEW", "ANOTHER_NEW", "AB"]
-_DEV_TOOLS = [
-    "python:ruff",
-    "python:black",
-    "python:pytest-asyncio",
-    "python:pytest-timeout",
-    "python:pytest-xdist",
-    "npm:@types/react",
-    "npm:@types/react-dom",
-    "npm:@types/three",
-    "npm:typescript",
-    "npm:tailwindcss",
-    "npm:@tailwindcss/postcss",
-    "npm:postcss",
-]
-_SERVED = ["/token/derive", "/token/release", "/hook/recall", "/hook/inbox"]
-_ZERO_REACH_TOOLS = ["memory_forget", "memory_namespaces", "memory_excerpt", "memory_unrelate"]
-_DEAD = [
-    "src/gingugu/serve.py::BearerAuthMiddleware._grant_for",
-    "src/gingugu/xray/resolve.py::file_edges",
-    "src/gingugu/bootstrap/settings.py::_has_command",
-]
-_TEST_ONLY_DEFS = [
-    "src/gingugu/storage_derived.py::DerivedTables.get_embeddings_for",
-    "src/gingugu/promote.py::already_promoted_ids",
-    "src/gingugu/stats.py::count_dormant",
-]
-_LIVE = [
-    "src/gingugu/storage_derived.py::DerivedTables._prune_orphan_tags",
-    "src/gingugu/serve_hooks.py::_parse_recall",
-    "src/gingugu/migrations/board.py::_migration_017_board",
-    "src/gingugu/board_events.py::BoardBus.subscribe",
-]
+# The facts live in key.json, not here: a code file naming a dead function is a
+# text reference to it, and ``unused`` would rightly stop calling it dead.
+_KEY = json.loads((Path(__file__).parent / "key.json").read_text())
+PROBES = [tuple(p) for p in _KEY["probes"]]
+_CONFIG, _SIBLINGS = _KEY["config"], _KEY["siblings"]
+_READ_VIA_HELPER, _TEST_ONLY_ENV = _KEY["read_via_helper"], _KEY["test_only_env"]
+_DEV_TOOLS, _SERVED, _ZERO_REACH_TOOLS = _KEY["dev_tools"], _KEY["served"], _KEY["zero_reach_tools"]
+_DEAD, _TEST_ONLY_DEFS, _LIVE = _KEY["dead"], _KEY["test_only_defs"], _KEY["live"]
+_MAYBE_EXTERNAL = _KEY["maybe_external"]
 
 
 def _none_in(items, found) -> tuple[bool, str]:
@@ -184,6 +143,10 @@ def u3(m):
     return _none_in(_LIVE, _labelled(m, "dead"))
 
 
+def u4(m):
+    return _all_in(_MAYBE_EXTERNAL, _labelled(m, "maybe external"))
+
+
 CHECKS: list[tuple[str, str, Callable[[dict], tuple[bool, str]]]] = [
     ("G1", "sibling imports in a script dir resolve", g1),
     ("G2", "tool-loaded config files are roots", g2),
@@ -205,6 +168,7 @@ CHECKS: list[tuple[str, str, Callable[[dict], tuple[bool, str]]]] = [
     ("U1", "unused finds the dead functions", u1),
     ("U2", "unused finds the test-only functions", u2),
     ("U3", "unused does not call live code dead", u3),
+    ("U4", "a subclass of a library class is maybe external", u4),
 ]
 
 
