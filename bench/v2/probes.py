@@ -27,6 +27,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from bench import probes as v1_probes
+from gingugu.supersession import superseded_clause
 
 from .ci import paired_bootstrap
 from .metrics import mrr, recall_at_k
@@ -53,10 +54,22 @@ def make_questions(
 ) -> list[tuple[Question, dict[str, int]]]:
     """Generate probes from the corpus: every one (``n=None``, the default since
     2026-12-17 - they cost nothing, and 200 left a 0.03 MRR gap inside the noise),
-    or a deterministic sample of ``n``."""
+    or a deterministic sample of ``n``.
+
+    A probe whose target a live memory supersedes is not asked: production serves
+    the newest version (since 0.64.0), so the probe would score the right answer
+    as a miss. Measured on the 2026-12-15 snapshot: 284 of 1,006 probes."""
+    superseded = {
+        r[0]
+        for r in conn.execute(
+            f"SELECT memories.id FROM memories WHERE {superseded_clause('memories')}"
+        )
+    }
     made: list[tuple[Question, dict[str, int]]] = []
     for raw in v1_probes.generate(conn)["questions"]:
         (target,) = raw["relevant"]
+        if target in superseded:
+            continue
         kind = raw["kind"]
         q = Question(
             id=f"D-{target[:12]}-{kind[0]}",
