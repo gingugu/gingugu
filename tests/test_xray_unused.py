@@ -112,3 +112,21 @@ def test_the_action_is_wired_everywhere():
     assert any(t is unused_tool for t in proxy_xray._FILE_TOOLS)
     assert "importers" in proxy_xray._LOCAL
     assert xray_cli.main(["unused", "--help"]) == 0
+
+
+def test_a_subclass_of_a_library_class_is_maybe_external(tmp_path, monkeypatch):
+    monkeypatch.setenv("MEMORY_DB_PATH", str(tmp_path / "x.db"))
+    files = {
+        "hook.py": (
+            "from hatchling.builders.hooks.plugin.interface import BuildHookInterface\n"
+            "class CustomBuildHook(BuildHookInterface):\n"
+            "    def _helper(self):\n        pass\n"
+            "class Local:\n    pass\n"
+            "class Mine(Local):\n    def _private(self):\n        pass\n"
+        ),
+    }
+    out = unused_tool.answer(str(_repo(tmp_path, files)), None, 200)
+    labels = {r["symbol"]: r["label"] for r in out["unused"]}
+    assert labels["CustomBuildHook"] == "maybe external"
+    assert labels["CustomBuildHook._helper"] == "maybe external"  # an override, maybe
+    assert labels["Mine._private"] == "dead"  # its base is ours: no library calls it

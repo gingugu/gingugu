@@ -13,9 +13,10 @@ handler, the proxy and the X-ray CLI, like ``callers_tool``.
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 
-from . import hook_common, local, unused_refs
+from . import dep_usage, hook_common, local, unused_refs
 from .hook_common import _show
 from .lang import is_test
 
@@ -36,15 +37,46 @@ def _short(qual: str) -> str:
     return qual.rsplit(".", 1)[-1]
 
 
+def _lines(repo: Path, rel: str, cache: dict[str, list[str]]) -> list[str]:
+    if rel not in cache:  # capped, and never through a symlink (dep_usage's reader)
+        cache[rel] = dep_usage._read(repo, rel).splitlines()
+    return cache[rel]
+
+
 def _decorated(repo: Path, rel: str, line: int, cache: dict[str, list[str]]) -> bool:
     # The definition's recorded line is its first decorator's line.
-    if rel not in cache:
-        try:
-            cache[rel] = (repo / rel).read_text("utf-8", "replace").splitlines()
-        except OSError:
-            cache[rel] = []
-    text = cache[rel]
+    text = _lines(repo, rel, cache)
     return 0 < line <= len(text) and text[line - 1].lstrip().startswith("@")
+
+
+def _foreign_bases(repo: Path, sym, cache: dict[str, list[str]]) -> set[tuple[str, str]]:
+    """Python classes with a base no class in this repo is named: a framework or
+    library class (hatch's BuildHookInterface, http.server's handler), whose
+    subclass and its overrides the library may call. Lower bound: by short name."""
+    ours = {_short(q) for defs in sym.defs.values() for q, d in defs.items() if d[0] == "class"}
+    out: set[tuple[str, str]] = set()
+    for path, defs in sym.defs.items():
+        if not path.endswith(".py") or not any(d[0] == "class" for d in defs.values()):
+            continue
+        try:
+            tree = ast.parse("\n".join(_lines(repo, path, cache)))
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+        stack: list[tuple[ast.AST, str]] = [(tree, "")]
+        while stack:
+            node, prefix = stack.pop()
+            for child in ast.iter_child_nodes(node):
+                if isinstance(child, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                    qual = f"{prefix}.{child.name}" if prefix else child.name
+                    if isinstance(child, ast.ClassDef):
+                        names = [
+                            b.id if isinstance(b, ast.Name) else getattr(b, "attr", "")
+                            for b in child.bases
+                        ]
+                        if any(n and n != "object" and n not in ours for n in names):
+                            out.add((path, qual))
+                    stack.append((child, qual))
+    return out
 
 
 def _live_callers(sym) -> dict[tuple[str, str], tuple[int, int]]:
@@ -99,13 +131,15 @@ def _own(sym) -> dict[str, list[int]]:
     return own
 
 
-def _label(row: dict, code: int, tests: int) -> str | None:
+def _label(row: dict, code: int, tests: int, foreign: set[tuple[str, str]]) -> str | None:
     if code > 0:
         return None
     if tests > 0 or row["test_callers"] > 0:
         return "tests only"
     public_method = row["kind"] == "method" and not _short(row["symbol"]).startswith("_")
-    return "maybe external" if public_method else "dead"
+    owner = row["symbol"] if row["kind"] == "class" else row["symbol"].rpartition(".")[0]
+    library = (row["path"], owner) in foreign  # a library's subclass, or its override
+    return "maybe external" if public_method or library else "dead"
 
 
 def render(data: dict, repo: str) -> str:
@@ -146,13 +180,14 @@ def answer(
     rows, decorated = _candidates(repo, sym, rel)
     refs = unused_refs.count(repo, sorted({_short(r["symbol"]) for r in rows}))
     own = _own(sym)
+    foreign = _foreign_bases(repo, sym, {}) if rows else set()
     totals = {label: 0 for label in LABELS} | {"referenced_by_name": 0, "decorated": decorated}
     found = []
     for r in rows:
         name = _short(r["symbol"])
         code = max(0, refs[name][0] - own[name][0])
         tests = max(0, refs[name][1] - own[name][1])
-        label = _label(r, code, tests)
+        label = _label(r, code, tests, foreign)
         if label is None:
             totals["referenced_by_name"] += 1
             continue
