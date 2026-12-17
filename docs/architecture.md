@@ -703,7 +703,10 @@ destroys trust or retrievability. A memory left untouched goes *dormant*
 
 Two candidate pools are pulled **independently** for a query:
 
-- **Lexical:** FTS5 BM25, top `4 × limit` candidates.
+- **Lexical:** FTS5 BM25, top `4 × limit` candidates. The query's words are
+  OR-ed as quoted literals, minus filler words (`chunking.QUERY_STOPWORDS`, kept
+  only when nothing else is left), so "what did we say about X" searches for X
+  rather than matching every memory on its filler.
 - **Semantic:** cosine similarity over stored embeddings for the same
   filtered corpus. Every BM25 candidate with an embedding keeps a semantic
   rank (never displaced), and up to `limit / 2` additional memories with
