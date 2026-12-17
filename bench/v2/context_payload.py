@@ -117,7 +117,11 @@ def measure(payload: dict, ns_names: list[str], newest: dict, all_resume: set[st
         rid, _ = newest[name]
         pos = ids.index(rid) + 1 if rid in ids else None
         above = ids[: pos - 1] if pos else ids
+        served = (payload.get("resume") or {}).get(name) or {}
         row["resume"][name] = {
+            # After the resume field shipped the note is served by identity,
+            # so "delivered" is the pass criterion and position should be None.
+            "delivered": served.get("id") == rid,
             "position": pos,
             "older_resumes_above": sum(1 for i in above if i in all_resume and i != rid),
         }
@@ -141,6 +145,8 @@ def summarize(rows: list[dict]) -> dict:
         "over_24k_rate": sum(r["chars"] > 24_000 for r in rows) / len(rows),
         "pin_chars_median": statistics.median(r["pin_chars"] for r in rows),
         "resume_cases": len(res),
+        "resume_delivered_rate": (sum(v["delivered"] for v in res) / len(res) if res else None),
+        "older_resumes_in_ranked": sum(v["older_resumes_above"] for v in res),
         "resume_found_rate": len(found) / len(res) if res else None,
         "resume_top3_rate": sum(p <= 3 for p in found) / len(res) if res else None,
         "resume_position_median": statistics.median(found) if found else None,
