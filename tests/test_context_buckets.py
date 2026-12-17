@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from gingugu.context_buckets import recently_active
+from gingugu.context_buckets import cross_namespace_patterns, recently_active
 from gingugu.models import Confidence, MemoryType
 from gingugu.namespaces import NamespaceManager
 from gingugu.storage import MemoryStore
@@ -88,3 +88,72 @@ def test_recently_active_scopes_to_its_namespace(
     store.create(namespace_id=other_ns, type=MemoryType.FACT, title="theirs", content="elsewhere")
     rows = recently_active(store.conn, ns_id, limit=10)
     assert [m.id for m in rows] == [mine.id]
+
+
+def _supersede(store: MemoryStore, new: str, old: str) -> None:
+    from gingugu.models import RelationType
+    from gingugu.relations import RelationManager
+
+    RelationManager(store.conn).relate(
+        source_id=new, target_id=old, relation_type=RelationType.SUPERSEDES
+    )
+
+
+def test_recently_active_skips_a_superseded_memory_even_when_freshly_edited(
+    store: MemoryStore, namespaces: NamespaceManager, backdate: Callable[..., None]
+) -> None:
+    # The burial fix, recency side: an old version edited after it was
+    # superseded tops updated_at, and must not take a slot from the current one.
+    ns_id = namespaces.get_or_create("test-ns").id
+    old = store.create(namespace_id=ns_id, type=MemoryType.FACT, title="v1", content="first")
+    new = store.create(namespace_id=ns_id, type=MemoryType.FACT, title="v2", content="second")
+    other = store.create(namespace_id=ns_id, type=MemoryType.FACT, title="x", content="other")
+    backdate(old.id, new.id, other.id)
+    _supersede(store, new.id, old.id)
+    store.update(old.id, content="first, touched up later")  # newest write of all
+
+    ids = [m.id for m in recently_active(store.conn, ns_id, limit=2)]
+    assert old.id not in ids
+    assert ids == [other.id, new.id]  # the bucket stays full
+
+
+def test_recently_active_keeps_a_memory_whose_only_superseder_is_deprecated(
+    store: MemoryStore, namespaces: NamespaceManager
+) -> None:
+    ns_id = namespaces.get_or_create("test-ns").id
+    old = store.create(namespace_id=ns_id, type=MemoryType.FACT, title="v1", content="first")
+    dead = store.create(
+        namespace_id=ns_id,
+        type=MemoryType.FACT,
+        title="v2 retracted",
+        content="second",
+        confidence=Confidence.DEPRECATED,
+    )
+    _supersede(store, dead.id, old.id)
+    assert old.id in [m.id for m in recently_active(store.conn, ns_id, limit=10)]
+
+
+def test_cross_namespace_patterns_skips_a_superseded_pattern(
+    store: MemoryStore, namespaces: NamespaceManager
+) -> None:
+    # The old version has the access history, so ordering by access_count
+    # would hand it the slot over its replacement.
+    here = namespaces.get_or_create("here").id
+    there = namespaces.get_or_create("there").id
+
+    def pattern(title: str):
+        return store.create(
+            namespace_id=there,
+            type=MemoryType.PATTERN,
+            title=title,
+            content=title,
+            confidence=Confidence.VERIFIED,
+        )
+
+    old, new, other = pattern("v1"), pattern("v2"), pattern("x")
+    store.conn.execute("UPDATE memories SET access_count = 50 WHERE id = ?", (old.id,))
+    store.conn.execute("UPDATE memories SET access_count = 5 WHERE id = ?", (other.id,))
+    _supersede(store, new.id, old.id)
+
+    ids = [m.id for m in cross_namespace_patterns(store.conn, here, limit=2)]
+    assert ids == [other.id, new.id]  # old is gone and the bucket stays full

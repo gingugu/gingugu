@@ -40,6 +40,7 @@ def register(mcp, ctx: ServerContext) -> None:
         orphans: bool = False,
         pinned: bool | None = None,
         explain: bool = False,
+        include_superseded: bool = False,
     ) -> dict:
         """Advanced filtered search across memories with full control over filters and
         sort order. Use when you need to filter by type, date range, confidence level, or
@@ -51,6 +52,11 @@ def register(mcp, ctx: ServerContext) -> None:
         other filter is ignored: results come back in the requested order,
         deprecated memories included (you named them), with a ``missing`` list
         for any ID not found.
+
+        By default a memory that another live memory supersedes is replaced by
+        its newest live head, which lists the replaced ids in ``resolved_from``.
+        ``include_superseded=True`` returns the raw ranking, for history lookups.
+        Applies only to a ``query`` sorted by relevance.
 
         All parameters are optional — omitting all returns all memories up to limit.
         ``namespace`` accepts a single name, a comma-separated list (e.g.
@@ -174,6 +180,7 @@ def register(mcp, ctx: ServerContext) -> None:
                     orphans=orphans,
                     pinned=pinned,
                     embedder=ctx.store.embedder,
+                    include_superseded=include_superseded,
                 ),
                 widen=bool(query and query.strip()),
             )

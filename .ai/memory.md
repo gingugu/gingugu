@@ -141,6 +141,7 @@
 | `search.py` | True hybrid engine: BM25 pool, RRF fusion, composite re-rank. Ties break on id, never on iteration order |
 | `semantic_pool.py` | The cosine ranking cohort, split out when `search.py` crossed 300 lines. `SEMANTIC_COHORT` / `ENTRANT_CAP` are FIXED constants: sizing them by `limit` made a memory's relevance depend on how many rows the caller asked for |
 | `search_common.py` | Shared SQL columns + WHERE-fragment builders |
+| `supersession.py` | `supersedes` edges -> live head. `collapse_superseded` swaps each superseded search hit for its head (`resolved_from`, best score kept; a head failing the filters leaves the old version); `superseded_clause` is the SQL predicate the context buckets use. Edge counts only when the superseder is live, same namespace, not older; fork -> newest head |
 | `search_filters.py` | `advanced_search`: picks the retrieval strategy `sort_by` asks for - the hybrid engine, or one of the ordered listings |
 | `search_listing.py` | The ordered-retrieval strategies: by column, by composite score, by FTS match set, by exact id. Each selects rows in the order it returns them; none re-sorts a pool truncated on another axis |
 | `embeddings.py` | Semantic vector generation: providers and the encoders themselves. No longer owns the text recipe - see `embedding_text.py` |

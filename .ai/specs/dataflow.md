@@ -217,6 +217,17 @@ memory_recall(query, namespace | "ns1,ns2,…", filters)
   → scoped and empty: rerun once with no namespace filter, every other filter
     kept; response carries widened_from + scope: "all", even if still empty
   → blend with recency + confidence + access frequency
+  → unless include_superseded: collapse_superseded (supersession.py) - each hit
+    with a live `supersedes` superseder (not deprecated, same namespace, not
+    older) is replaced by its head, walked hop by hop; a fork takes the newest
+    head (created_at, then id). An unranked head takes the best replaced
+    score; a ranked one takes it only when higher. `resolved_from` lists what
+    it replaced; a head failing the call's filters leaves the old version in
+    place; re-sort by (-score, id), then cut to limit. The superseder
+    lookup CROSS JOINs from `relations` (idx_relations_target): without ANALYZE
+    stats SQLite drove from `memories` and took 568 ms per 200-id hop, 1.4 ms
+    pinned. Also memory_search with a relevance-sorted query, and context's
+    task bucket
   → if include_related: hub-dampened neighbourhood appended (via_relation=true) —
     ≤3 neighbours per seed (confidence, then low degree, then recency), ≤10 total
   → ranked list; every memory stamped with its home namespace
@@ -348,6 +359,9 @@ memory_excerpt(memory_id, query? , start?, end?, max_matches, context_chars)
 memory_context(namespace | "ns1,ns2,…", task_hint, limit, compact)
   → pinned memories load FIRST, unranked and additive to limit (cap 20/ns)
   → context.py selects top-N per namespace by relevance-to-hint + value signals
+  → the recency and cross-namespace buckets drop superseded memories in SQL
+    (`supersession.superseded_clause`, same edge rules as recall), before
+    LIMIT, so each bucket stays full; the task bucket is collapsed by search()
   → selection order ≠ presentation order (see below)
   → multi-namespace calls de-dupe across loads (highest-scoring instance wins);
     each namespace's pins lead, then the ranked tails interleave by rank;

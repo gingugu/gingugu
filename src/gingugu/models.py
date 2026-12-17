@@ -166,11 +166,14 @@ class Memory(BaseModel):
     # Set wherever `score` is set from a composite; None where the score is a
     # bare relevance or absent, because then there is nothing to decompose.
     score_parts: dict[str, float] | None = Field(default=None, exclude=True)
+    # Set on a head that replaced superseded hits: the ids it stands for, in
+    # their original rank order. Result-only, like `score`.
+    resolved_from: list[str] | None = Field(default=None, exclude=True)
 
 
 # ``Memory`` fields that are NOT columns on the `memories` table: `tags` is read
 # from `memory_tags`, `score`/`score_parts` exist only on a search result.
-NON_COLUMN_FIELDS: frozenset[str] = frozenset({"tags", "score", "score_parts"})
+NON_COLUMN_FIELDS: frozenset[str] = frozenset({"tags", "score", "score_parts", "resolved_from"})
 
 # The `memories` table columns, in schema order. THE one canonical list.
 #

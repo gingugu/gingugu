@@ -58,6 +58,7 @@ def register(mcp, ctx: ServerContext) -> None:
         include_related: bool = False,
         compact: bool = False,
         explain: bool = False,
+        include_superseded: bool = False,
     ) -> dict:
         """Search memories by relevance using hybrid BM25 + semantic ranking. Use for
         natural-language queries when you want the best-matching memories for a topic.
@@ -84,11 +85,12 @@ def register(mcp, ctx: ServerContext) -> None:
         in) and ``scope: "all"`` - check each memory's ``namespace`` before
         treating a widened hit as belonging to the current project.
 
-        ``tags`` is comma-separated; ALL provided tags must match. ``confidence`` sets
-        a minimum confidence threshold (verified > inferred > stale > deprecated).
-        ``include_deprecated`` also returns deprecated memories (stale ones are always
-        included). ``include_related`` also surfaces memories directly linked to the top
-        hits via spreading activation: useful for pulling in a related cluster.
+        ``tags`` is comma-separated; ALL provided tags must match. ``confidence`` sets a minimum
+        confidence threshold (verified > inferred > stale > deprecated). ``include_deprecated``
+        also returns deprecated memories (stale ones are always included). A superseded hit is
+        replaced by its newest live head (which lists it in ``resolved_from``);
+        ``include_superseded=True`` keeps the raw ranking. ``include_related`` also surfaces
+        memories linked to the top hits via spreading activation, to pull in a related cluster.
 
         Unless ``type`` is given, the response may carry a ``capabilities``
         section: a separate, capability-only semantic pass (up to 2) so a pointer
@@ -132,6 +134,7 @@ def register(mcp, ctx: ServerContext) -> None:
                     decay_lambda=ctx.config.decay_lambda,
                     tags=_split_csv(tags) or None,
                     embedder=ctx.store.embedder,
+                    include_superseded=include_superseded,
                 ),
             )
             ctx.store.load_tags(results)
