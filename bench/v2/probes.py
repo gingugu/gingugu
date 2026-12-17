@@ -47,9 +47,11 @@ def kind_of(q: Question) -> str:
 
 
 def make_questions(
-    conn: sqlite3.Connection, *, n: int, seed: str
+    conn: sqlite3.Connection, *, n: int | None, seed: str
 ) -> list[tuple[Question, dict[str, int]]]:
-    """Generate probes from the corpus and keep a deterministic sample of ``n``."""
+    """Generate probes from the corpus: every one (``n=None``, the default since
+    2026-12-17 - they cost nothing, and 200 left a 0.03 MRR gap inside the noise),
+    or a deterministic sample of ``n``."""
     made: list[tuple[Question, dict[str, int]]] = []
     for raw in v1_probes.generate(conn)["questions"]:
         (target,) = raw["relevant"]
@@ -64,7 +66,7 @@ def make_questions(
         )
         made.append((q, {target: 2}))
     made.sort(key=lambda m: hashlib.sha256(f"{seed}:{m[0].id}".encode()).hexdigest())
-    return made[:n]
+    return made if n is None else made[:n]
 
 
 def closed_world_grades(labels: Mapping[str, int], retrieved: Sequence[str]) -> dict[str, int]:
@@ -87,7 +89,7 @@ def score_track(
     return out
 
 
-def stage_mine_d(conn: sqlite3.Connection, out: Path, n: int, seed: str) -> None:
+def stage_mine_d(conn: sqlite3.Connection, out: Path, n: int | None, seed: str) -> None:
     made = make_questions(conn, n=n, seed=seed)
     save_questions(out / QUESTIONS_FILE, [q for q, _ in made])
     (out / LABELS_FILE).write_text(json.dumps({q.id: lab for q, lab in made}, indent=1))

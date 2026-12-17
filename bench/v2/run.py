@@ -253,7 +253,9 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--out", type=Path, default=Path("bench/local/v2"))
     ap.add_argument("--n", type=int, default=600, help="questions per mined track (A, B)")
     ap.add_argument("--n-c", type=int, default=200, help="track C questions")
-    ap.add_argument("--n-d", type=int, default=200, help="track D probes (no LLM)")
+    ap.add_argument(
+        "--n-d", type=int, default=None, help="track D probes (no LLM); default: all of them"
+    )
     ap.add_argument("--judge", default="sonnet")
     ap.add_argument("--check", default="haiku")
     ap.add_argument("--workers", type=int, default=6)

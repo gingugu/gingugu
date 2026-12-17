@@ -146,3 +146,11 @@ def test_stages_write_d_files_only(brain, tmp_path):
     assert on_disk == report
     assert report["perfect"]["all"]["mrr"] == 1.0
     assert report["empty"]["all"]["mrr"] == 0.0
+
+
+def test_no_n_keeps_every_probe(brain):
+    """Decided 2026-12-17: probes are free, so the default run takes all of them."""
+    conn, _ = brain
+    every = make_questions(conn, n=None, seed="s")
+    assert len(every) > 2
+    assert [q.id for q, _ in make_questions(conn, n=2, seed="s")] == [q.id for q, _ in every[:2]]
