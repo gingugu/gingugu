@@ -128,7 +128,9 @@ def test_a_registrar_handed_a_factory_call_serves_the_route(tmp_path, monkeypatc
         "svc/__init__.py": "",
         "svc/paths.py": 'TOKEN_PATH = "/token/derive"\n',
         "svc/app.py": (
-            "def endpoint(store):\n    def handle(request):\n        return store\n    return handle\n"
+            "def endpoint(store):\n"
+            "    def handle(request):\n        return store\n"
+            "    return handle\n"
             "def build(app, store):\n"
             "    from .paths import TOKEN_PATH\n"
             '    app.add_route(TOKEN_PATH, endpoint(store), methods=["POST"])\n'
