@@ -22,6 +22,7 @@ from collections.abc import Callable
 from dataclasses import replace
 
 from . import surface_catalog as cat
+from . import surface_const_py as const
 from . import surface_mounts as sm
 from .symbols_model import Entry, Node, Sink
 from .symbols_walk import MODULE
@@ -89,13 +90,22 @@ class Collector:
         elif ext is not None and cat.sink(self.lang, ext) is not None:
             self._sink(rel, rec[0], ext, rec[4])
 
-    def close(self, rel: str, resolve: Resolve, value: Value | None = None) -> None:
+    def close(
+        self,
+        rel: str,
+        resolve: Resolve,
+        value: Value | None = None,
+        consts: Callable[[str], str | None] | None = None,
+    ) -> None:
         """The file's entries, now its calls are in. ``resolve`` answers a handler
         passed by name as the linker answers a call record of that shape; ``value``
-        names the router a receiver or a mounted expression is (``surface_mounts``)."""
+        names the router a receiver or a mounted expression is (``surface_mounts``);
+        ``consts`` the string constant a route placeholder names (``surface_const_py``):
+        a placeholder it cannot give is no route."""
         spans = {scope: list(found) for scope, found in self._spans.items()}
         for scope, label, form, x, y, line, start, end, method, route, recv in self._recs:
             kind = cat.entry_kind(self.lang, label)
+            route = const.substitute(route, consts or (lambda _name: None))
             if self.file_route and form == "d" and scope == MODULE and label in cat.NEXT_VERBS:
                 route = self.file_route(rel)  # a route file's own export: the path is the route
                 if route is None:

@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Callable
 
+from . import surface_const_py as const
 from . import surface_regex_py as regex
 from . import surface_route as sr
 
@@ -112,7 +113,9 @@ def paths(node: ast.Call, label: str, lookup: Lookup, skip: int = 0) -> list[str
     return out
 
 
-def _http(label: str, node: ast.expr, lookup: Lookup) -> tuple[str, str]:
+def _http(
+    label: str, node: ast.expr, lookup: Lookup, names: const.Names | None = None
+) -> tuple[str, str]:
     last = label.rsplit(".", 1)[-1]
     if last in ("path", "re_path"):
         method = ""
@@ -122,7 +125,10 @@ def _http(label: str, node: ast.expr, lookup: Lookup) -> tuple[str, str]:
         method = sr.method_of(label)
     if not isinstance(node, ast.Call):
         return method, ""
-    raw = _literal(_first(node, *_PATH_KW))
+    arg = _first(node, *_PATH_KW)
+    raw = _literal(arg)
+    if raw is None and names is not None and last not in ("re_path", "path"):
+        raw = names.text(arg)  # a constant, or ${py:NAME} for one imported
     if last == "re_path":
         found = regex.route(raw)
         return method, sr.join(_prefix(label, lookup), found) if found else ""
@@ -139,14 +145,22 @@ def _named(node: ast.expr, fallback: str, *names: str) -> str:
     return sr.clean(fallback) if arg is None else sr.clean(_literal(arg))
 
 
-def resolve(kind: str, label: str, node: ast.expr, fn: str, lookup: Lookup) -> tuple[str, str]:
+def resolve(
+    kind: str,
+    label: str,
+    node: ast.expr,
+    fn: str,
+    lookup: Lookup,
+    names: const.Names | None = None,
+) -> tuple[str, str]:
     """(method, route) for an entry of ``kind`` named ``label``. ``node`` is the
     decorator or registering call, ``fn`` the handler's own short name, ``lookup``
-    maps a receiver name to the value last assigned to it in scope."""
+    maps a receiver name to the value last assigned to it in scope, ``names`` the
+    file's route constants."""
     try:
         last = label.rsplit(".", 1)[-1]
         if kind == "http":
-            return _http(label, node, lookup)
+            return _http(label, node, lookup, names)
         if kind == "mcp":
             if last == "resource":
                 return "", (

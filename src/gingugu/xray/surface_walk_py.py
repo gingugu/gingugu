@@ -22,8 +22,10 @@ import ast
 
 from . import surface_catalog as cat
 from . import surface_class_py as klass
+from . import surface_const_py as const
 from . import surface_lambda_py as aws_lambda
 from . import surface_route_py as route
+from . import surface_table_py as table
 from .surface_mount_py import Mounts
 
 MODULE = "<module>"
@@ -156,18 +158,6 @@ def collect_assigns(tree: ast.Module) -> Assigns:
     return found
 
 
-def _is_main_test(test: ast.expr) -> bool:
-    """``__name__ == "__main__"``, either way round."""
-    if not (isinstance(test, ast.Compare) and len(test.ops) == 1):
-        return False
-    sides = (test.left, test.comparators[0])
-    if not isinstance(test.ops[0], ast.Eq):
-        return False
-    names = [s for s in sides if isinstance(s, ast.Name) and s.id == "__name__"]
-    consts = [s for s in sides if isinstance(s, ast.Constant) and s.value == "__main__"]
-    return len(names) == 1 and len(consts) == 1
-
-
 class Surface:
     """Collects ``entries`` and ``sql`` as ``symbols_walk.walk`` visits the tree."""
 
@@ -179,18 +169,19 @@ class Surface:
         self._assigns = collect_assigns(tree)
         self._m = Mounts(self._assigns)
         self._decorators: set[int] = set()
-        for node in tree.body:  # `if __name__ == "__main__":` - a script's entry point
-            if isinstance(node, ast.If) and _is_main_test(node.test):
-                end = node.end_lineno or node.lineno
-                self._entries.append(
-                    [MODULE, "__main__", "i", "", "", node.lineno, node.lineno, end, "", "", ""]
-                )
+        self._names = const.Names(tree)
+        self._skip = table.loop_skips(tree, dotted)
+        self._entries.extend(table.main_entries(tree))
 
     def definition(self, node: ast.AST, scope: str, name: str) -> None:
         """A def or class: its decorators are entries, never registrars. A class
         under a route decorator is one entry per view method it defines."""
         self._m.definition(node, name)
         self._views.define(node, name)
+        if isinstance(node, ast.ClassDef):
+            self._entries.extend(table.http_server(node, scope, name))
+        elif isinstance(node, _DEFS):
+            self._entries.extend(table.route_table(node, name))
         if (hit := aws_lambda.record(node, scope, name)) is not None:
             self._entries.append(hit)
         for deco in getattr(node, "decorator_list", []):
@@ -209,13 +200,13 @@ class Surface:
                     )
             elif isinstance(node, _DEFS):
                 m, r = route.resolve(
-                    kind, label, deco, name.rsplit(".", 1)[-1], self._lookup(scope)
+                    kind, label, deco, name.rsplit(".", 1)[-1], self._lookup(scope), self._names
                 )
                 self._entries.append([scope, label, "d", name, "", deco.lineno, 0, 0, m, r, recv])
 
     def call(self, node: ast.Call, scope: str, cls: str | None) -> None:
         """A call: a registrar makes an entry, a query method may make a ``sql`` record."""
-        if id(node) not in self._decorators:
+        if id(node) not in self._decorators and id(node) not in self._skip:
             label = dotted(node.func)
             if label and cat.py_registrar(label):  # not d.get(k)
                 self._registrar(node, label, scope, cls)
@@ -236,7 +227,7 @@ class Surface:
             return
         args = list(node.args)
         if cat.entry_kind("python", label) == "http":  # the path comes first, never the handler
-            if "." not in label and not (args and _is_str(args[0])):
+            if "." not in label and not (args and self._names.text(args[0]) is not None):
                 return  # a bare `path(x)` is Django's only with a literal route
             args = args[1:]
         for arg in [*args, *(k.value for k in node.keywords)]:
@@ -245,7 +236,7 @@ class Surface:
                 continue
             form, x, y = target
             kind = cat.entry_kind("python", label) or ""
-            m, r = route.resolve(kind, label, node, y or x, self._lookup(scope))
+            m, r = route.resolve(kind, label, node, y or x, self._lookup(scope), self._names)
             self._entries.append([scope, label, form, x, y, node.lineno, 0, 0, m, r, recv])
             return
 
@@ -256,6 +247,10 @@ class Surface:
         if self._done is None:
             self._done = self._views.settle(self._entries)
         return self._done
+
+    @property
+    def consts(self) -> list[list]:
+        return self._names.records
 
     @property
     def mounts(self) -> list[list]:
