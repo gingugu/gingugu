@@ -11,6 +11,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`memory_context` serves the resume note by identity.** The response has a new
+  `resume` field: `{namespace: full memory}` for each loaded namespace that has a resume
+  note (tagged both `resume` and `start-here`; if it has been superseded, the newest live
+  head of its chain). It is served in full even under `compact`, is always present (`{}`
+  when none), and the resume notes are removed from the ranked `memories`, so an older
+  one can no longer take a slot. Ranking could not find it: across 339 real session
+  starts it was in the top 3 of 1.8% of loads (median position 38). Now it is delivered
+  276 of 276 times with no older resume note in the ranked list.
+- **`memory_context` takes `max_chars` (default 40,000).** Claude Code saves any MCP text
+  result over 50,000 characters to a file, and real loads reached 58.3K (0.9% spilled).
+  Over budget, the payload sheds `namespace_id` from each memory, then caps tags at 5,
+  then drops ranked memories from the end; pins and `resume` are never trimmed.
+  `truncated` reports what was cut, and `over_budget` appears when pins plus resume alone
+  exceed the budget. `max_chars <= 0` is a structured error. Replayed on the same 339
+  loads: max 39,981 chars, no spills.
 - **Benchmark track D (dev-only, `bench/v2/probes.py`, not shipped in the wheel).** Asks
   for a phrase that occurs in exactly one memory, so the right answer is proven by a
   corpus scan: no judge, no cost. Scored per phrase position (head, middle, tail of the

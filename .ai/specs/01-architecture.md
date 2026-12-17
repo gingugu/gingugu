@@ -41,7 +41,7 @@ AI client (Claude Code / Cursor / Windsurf / …)
    where a caller-named path would be a file write on the server's disk.
 2. **Handlers** (`handlers/`) - thin adapters that validate input, call the core
    modules, and return structured dicts. Split by domain: `memory`, `forget`,
-   `hints`, `recall` (+ `context_merge`, the pure merge of per-namespace context
+   `hints`, `recall` (`memory_recall` only), `context_tool` (`memory_context`; + `context_budget`, which trims the payload to `max_chars`), `context_merge` (the pure merge of per-namespace context
    loads: pins first, then ranked tails interleaved by rank), `search`, `stats`,
    `excerpt`, `relations` (+ `relation_ops`),
    `consolidate`, `dream`, `admin`, `xray`, `credentials`, `tripwires`, `board`, `capability_view`, `fence`
@@ -396,6 +396,17 @@ read-only suggest half against the write half - to keep both under the
   load ahead of the ranked set and exempt from it, additive to `limit` and
   capped at 20 per namespace - the tier for rules that must never be missing,
   which is a different question from what ranking answers.
+- **`memory_context` serves the resume note by identity, and budgets the payload.**
+  `context_resume.find_resumes` picks each loaded namespace's resume note (tags `resume`
+  AND `start-here`; the newest live head of its supersedes chain; newest head per
+  namespace wins) and the response carries it in full as `resume: {namespace: memory}`,
+  even under `compact`, always present (`{}` when none). Every candidate and served head
+  is removed from the ranked `memories` (slots are not refilled). `max_chars` (default
+  40,000; `<= 0` is an error) fits the JSON payload: drop `namespace_id`, cap tags at 5,
+  then drop ranked memories from the end; pins and `resume` never trim. `truncated` and
+  `over_budget` report it. Touch, `query_log` and spreading activation run on the
+  memories actually returned. Why: ranking found the resume in the top 3 of 1.8% of 339
+  real loads, and Claude Code spills an MCP result over 50,000 chars to a file (0.9% did).
 - **Selection order and presentation order are separate decisions** in
   `memory_context`, and neither one re-sorts by composite score. Quotas are
   filled recency-first (so a contended `limit` cannot evict the "where we left

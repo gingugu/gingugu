@@ -1,8 +1,20 @@
 # Project Status
 
-_Last updated: 2026-12-17 (rebuild: prompt hook skips subagent hand-backs; bench v2 track D)_
+_Last updated: 2026-12-17 (rebuild: prompt hook skips subagent hand-backs; bench v2 track D; memory_context resume field + max_chars budget)_
 
 ## In Flight
+
+**memory_context resume field + max_chars budget (2026-12-17, feature/context-resume-budget, stacked on feature/bench-track-d).**
+`memory_context` moved to `handlers/context_tool.py` (`recall.py` keeps `memory_recall`); new
+`context_resume.find_resumes` and `handlers/context_budget.fit_payload`. The response gains
+`resume: {namespace: full memory}` (tags `resume` + `start-here`, newest live head of the
+supersedes chain, served in full even under compact, removed from the ranked list) and the
+call gains `max_chars` (default 40,000; pins and `resume` never trim; `truncated` /
+`over_budget` report). Measured by `bench/v2/context_payload.py` on 339 real session
+starts: before, resume in the top 3 of 1.8% (median position 38), payload median 36.4K /
+max 58.3K chars, 0.9% past Claude Code's 50K spill; after, resume delivered 276/276, 0
+older resume notes ranked, max 39,981, 0 spills, ranked+pinned per load 42.1 -> 39.6.
+Tests: `tests/test_context_resume_budget.py`, `tests/test_context_budget_log.py`. Unreleased.
 
 **Bench v2 track D (2026-12-17, feature/bench-track-d, stacked on fix/hook-agent-message).**
 `bench/v2/probes.py` wires the v1 unique-phrase probes into v2: stages `mine-d`/`score-d`
