@@ -2863,7 +2863,7 @@ src/gingugu/
 │   ├── harness_global.py   # User-level delegation block in ~/.claude/CLAUDE.md + docs/delegation.md
 │   ├── harness_claude_md.py # The harness block in a repo's CLAUDE.md
 │   ├── settings.py         # Non-destructive .claude/settings.json merge
-│   ├── shipped.py          # sha256 of every shipped hook template; a stock old copy is refreshed
+│   ├── shipped.py          # sha256 of every shipped hook + skill template; a stock old copy is refreshed
 │   └── templates/harness/  # Hooks, minions, skill, .ai/ scaffold, CLAUDE.md block
 │
 │   # ── CLI face (human-facing commands only; machine paths never import it) ──

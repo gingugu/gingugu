@@ -122,6 +122,7 @@ def init_claude_code(
         force=force,
         dry_run=dry_run,
         results=results,
+        previous=previous_versions("sink-the-ship.md.tmpl"),
     )
     # Clean up after ourselves rather than leaving the duplicate we used to
     # create. Only ever removes a copy carrying our marker, and always leaves a

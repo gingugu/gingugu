@@ -14,7 +14,9 @@ call gains `max_chars` (default 40,000; pins and `resume` never trim; `truncated
 starts: before, resume in the top 3 of 1.8% (median position 38), payload median 36.4K /
 max 58.3K chars, 0.9% past Claude Code's 50K spill; after, resume delivered 276/276, 0
 older resume notes ranked, max 39,981, 0 spills, ranked+pinned per load 42.1 -> 39.6.
-Tests: `tests/test_context_resume_budget.py`, `tests/test_context_budget_log.py`. Unreleased.
+`/sink-the-ship` now teaches that note (tags `resume,start-here,session-end`, supersedes the
+previous one) and `shipped.py` registers the skill so plain `init` refreshes a stock copy
+(`tests/test_sink_the_ship_resume.py`). Tests: `tests/test_context_resume_budget.py`, `tests/test_context_budget_log.py`. Unreleased.
 
 **Bench v2 track D (2026-12-17, feature/bench-track-d, stacked on fix/hook-agent-message).**
 `bench/v2/probes.py` wires the v1 unique-phrase probes into v2: stages `mine-d`/`score-d`

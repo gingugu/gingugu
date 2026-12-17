@@ -1692,7 +1692,9 @@ A subagent gets its own fenced brain and arrives already knowing the task.
 - **A plain `init` refreshes a hook by content, too.** Without `--force`, an
   existing hook is replaced only when its sha256 matches a version we shipped
   (`bootstrap/shipped.py`): a stock copy holds nothing of the user's. Anything
-  else, edited or foreign, is skipped. The marker cannot answer this question,
+  else, edited or foreign, is skipped. The `sink-the-ship` skill is registered
+  the same way since 2026-12-17 (it now teaches the resume-note tags), so a stock
+  copy refreshes and a repo's own version is kept. The marker cannot answer this question,
   for the same reason it cannot answer the backup one. Before this, a hook
   change never reached an existing project without `--force`, which rewrites
   every hook. The cost is the registry: every template edit has to move the

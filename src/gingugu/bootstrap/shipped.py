@@ -15,6 +15,16 @@ from __future__ import annotations
 from hashlib import sha256
 
 SHIPPED: dict[str, dict] = {
+    # Not a hook, but installed the same way and refreshed the same way: a stock
+    # copy of an older version holds nothing of the user's.
+    "sink-the-ship.md.tmpl": {
+        "current": "f7d4dca7b85b17c3c66e9815074ed093970cd175cc47e022fc0322015ce024b4",
+        "previous": frozenset(
+            {
+                "a0c9be3383ddae80345ed6c21f167c898cc223244cf42f4c1093d8709fb3beeb",
+            }
+        ),
+    },
     "session_start.py.tmpl": {
         "current": "305e458f33a3bf7c8e625873679138bcb008214515864e06fdce8e82250c134f",
         "previous": frozenset(

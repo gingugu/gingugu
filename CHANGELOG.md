@@ -31,6 +31,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   corpus scan: no judge, no cost. Scored per phrase position (head, middle, tail of the
   memory) across every probe the snapshot yields.
 
+### Changed
+
+- **`/sink-the-ship` ends with one resume note** tagged `resume,start-here,session-end`
+  that supersedes the previous one, which is what `memory_context` serves in `resume`.
+  A plain `gingugu init` now refreshes a stock copy of the skill, as it does for hooks;
+  a skill you edited is kept.
+
 ### Fixed
 
 - **The prompt hook no longer recalls on a subagent's report.** Claude Code delivers a
