@@ -41,7 +41,10 @@ __all__ = ["EXTRACTOR_VERSION", "Edge", "Extraction", "FileInfo", "XrayError", "
 # 7: routes from DRF routers, class views, flask-restx, Next.js route files, Go group closures.
 # 8: Lambda handler entries (X7d); the Terraform adapter.
 # 9: Python source roots inferred beyond the repo root and src/ (api/, backend/).
-EXTRACTOR_VERSION: int = 11
+# 11: tool-loaded configs, .d.ts and build hooks are entries.
+# 12: class bases, typed fields and member calls (inherited/field calls resolve); Python route
+# constants, route tables and http.server handlers; a script's own directory is an import root.
+EXTRACTOR_VERSION: int = 12
 MAX_FILE_BYTES: int = 2_000_000  # real source is far smaller; read at call time
 MAX_TOTAL_BYTES: int = 256_000_000  # vite's sources are ~10MB; read at call time
 

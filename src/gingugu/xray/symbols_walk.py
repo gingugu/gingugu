@@ -10,9 +10,14 @@ Records (lists, so a JSON round trip is the identity):
 - bind: ``["i", local, dotted]`` or ``["f", local, level, module, name]``.
 - call: ``[caller, form, x, y, line]``; form "n" is ``x()``, "a" is ``x.y()``
   on a bare name, "s" is ``self.y()``/``cls.y()`` in a method, ``x`` being the
-  class. Calls on anything else are only counted in ``other``.
+  class. "f" is ``x.f.m()`` on a bare name (``y`` is ``f.m``), "t" is
+  ``self.f.m()``/``cls.f.m()`` in a method (``x`` the class, ``y`` ``f.m``). Calls
+  on anything else are only counted in ``other``.
 - type: ``[scope, var, form, x, y]``; ``var`` holds an instance of class ``x``
-  (form "n") or ``x.y`` (form "a").
+  (form "n") or ``x.y`` (form "a"). A method's ``self.f = T(...)``/``self.f: T``
+  is one too, scoped to the class: ``[class, f, ...]``.
+- bases: ``[class, form, x, y]`` - a base class the walk can name, like a type.
+- consts: ``[name, value]`` - a module-level string constant a route may use.
 - entries, sql, mounts: the X7d attack-surface records, see ``surface_records``;
   built by ``surface_walk_py``.
 - var: ``[scope, name, home]``; ``name`` is a router receiver or mounted child used
@@ -24,6 +29,7 @@ from __future__ import annotations
 
 import ast
 
+from . import symbols_member as member
 from .surface_walk_py import Surface
 
 MODULE = "<module>"
@@ -84,8 +90,9 @@ def _is_call(rec: object) -> bool:
         and len(rec) == 5
         and _str_at(rec, 0, 1, 2, 3)
         and is_qual(rec[0], module_ok=True)
-        and rec[1] in ("n", "a", "s")
+        and rec[1] in ("n", "a", "s", "f", "t")
         and _is_int(rec[4])
+        and (rec[1] not in ("f", "t") or member.is_member_call(rec))
     )
 
 
@@ -117,6 +124,8 @@ _CHECKS = {
     "calls": _is_call,
     "types": _is_type,
     "vars": _is_var,
+    "bases": member.is_bases,
+    "consts": member.is_const,
 }
 
 
@@ -134,22 +143,6 @@ def valid(raw: object) -> bool:
     return surface_valid(raw, "python")
 
 
-def _type_ref(expr: ast.expr | None) -> tuple[str, str, str] | None:
-    """``(form, x, y)`` for an annotation naming a class, else None."""
-    if isinstance(expr, ast.Name):
-        return "n", expr.id, ""
-    if isinstance(expr, ast.Attribute) and isinstance(expr.value, ast.Name):
-        return "a", expr.value.id, expr.attr
-    if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
-        if expr.value.isidentifier():
-            return "n", expr.value, ""
-    return None
-
-
-def _ctor(value: ast.expr | None) -> ast.expr | None:
-    return value.func if isinstance(value, ast.Call) else None
-
-
 def _arg_nodes(args: ast.arguments) -> list[ast.arg]:
     found = [*args.posonlyargs, *args.args, *args.kwonlyargs]
     return found + [a for a in (args.vararg, args.kwarg) if a is not None]
@@ -161,6 +154,7 @@ def walk(tree: ast.Module) -> dict:
     binds: list[list] = []
     calls: list[list] = []
     types: list[list] = []
+    bases: list[list] = []
     other = 0
     surface = Surface(tree)
 
@@ -184,6 +178,7 @@ def walk(tree: ast.Module) -> dict:
             defs.append([name, kind, first, node.end_lineno or node.lineno])
             surface.definition(node, scope, name)
             if is_class:
+                bases.extend(member.bases(node, name))
                 outer = [*node.decorator_list, *node.bases, *node.keywords]
                 inner = [(c, name, True, None) for c in node.body]
             else:
@@ -191,7 +186,7 @@ def walk(tree: ast.Module) -> dict:
                 body_cls = qual if in_class else cls
                 inner = [(c, name, False, body_cls) for c in node.body]
                 for a in _arg_nodes(node.args):
-                    add_type(name, a.arg, _type_ref(a.annotation))
+                    add_type(name, a.arg, member.type_ref(a.annotation))
             stack.extend((c, qual, in_class, cls) for c in reversed(outer) if c is not None)
             stack.extend(reversed(inner))
             continue
@@ -216,18 +211,29 @@ def walk(tree: ast.Module) -> dict:
                     calls.append([scope, "s", cls, fn.attr, node.lineno])
                 else:
                     calls.append([scope, "a", base, fn.attr, node.lineno])
+            elif isinstance(fn, ast.Attribute) and (
+                rec := member.member_call(fn, scope, cls, node.lineno)
+            ):
+                calls.append(rec)
             else:
                 other += 1
         elif isinstance(node, ast.Assign):
+            types.extend(member.field_types(node, cls))
             for t in node.targets:
                 if isinstance(t, ast.Name):
-                    add_type(scope, t.id, _type_ref(_ctor(node.value)))
-        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
-            add_type(scope, node.target.id, _type_ref(node.annotation))
+                    add_type(scope, t.id, member.type_ref(member.ctor(node.value)))
+        elif isinstance(node, ast.AnnAssign):
+            types.extend(member.field_types(node, cls))
+            if isinstance(node.target, ast.Name):
+                add_type(scope, node.target.id, member.type_ref(node.annotation))
         elif isinstance(node, (ast.With, ast.AsyncWith)):
             for item in node.items:
                 if isinstance(item.optional_vars, ast.Name):
-                    add_type(scope, item.optional_vars.id, _type_ref(_ctor(item.context_expr)))
+                    add_type(
+                        scope,
+                        item.optional_vars.id,
+                        member.type_ref(member.ctor(item.context_expr)),
+                    )
         children = list(ast.iter_child_nodes(node))
         stack.extend((c, qual, in_class, cls) for c in reversed(children))
     return {
@@ -235,6 +241,8 @@ def walk(tree: ast.Module) -> dict:
         "binds": binds,
         "calls": calls,
         "types": types,
+        "bases": bases,
+        "consts": surface.consts,
         "other": other,
         "entries": surface.entries,
         "sql": surface.sql,

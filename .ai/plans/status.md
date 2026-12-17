@@ -1,8 +1,26 @@
 # Project Status
 
-_Last updated: 2026-12-17 (X-ray self-test: env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75)_
+_Last updated: 2026-12-17 (X-ray self-test: inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75)_
 
 ## In Flight
+
+**X-ray self-test, PR2: calls, routes, script imports (2026-12-17, feature/xray-selftest-calls-routes, stacked on feature/xray-selftest-env-deps; local, not pushed).**
+Self-test 9/20 -> 15/20. A Python file in a directory with no `__init__.py` (outside the repo root and
+`src/`) now imports its siblings first (`ModuleIndex.view`), as Python's `sys.path` does for a script.
+The call graph walks base classes across files (`symbols_mro.py`, `MAX_MRO` 16, each base resolved in the
+file that declares the class, cycle-safe) so `self.m()` finds an inherited method, and follows typed
+fields: `x.f.m()` (call form `f`) and `self.f.m()` (form `t`), with a field's type from a class-body
+annotation or `self.f = T()` (`symbols_member.py`; new raw keys `bases` and `consts`). An untyped field is
+still never guessed. Python routes: a same-file or imported string constant (placeholder `${py:NAME}`
+resolved at link time, `surface_const_py.py`, `symbols_const.py`, 3 re-import hops), `CONST + "lit"`, and
+route-table dicts returned by a function (label `route_table`, `surface_table_py.py`); a loop registrar
+(`for p, h in T.items(): app.add_route(p, h)`) is not an entry; a receiver registrar handed a factory call
+(`app.add_route(P, endpoint(x))`) is served by the factory (Django's bare `path(.., include(..))` is not);
+stdlib `http.server` `do_<VERB>` handlers are http entries with routes from `==` and `.startswith` literals.
+`EXTRACTOR_VERSION` 11 -> 12 (caches rebuild). Calls stay a lower bound. Specs first (unit B), a minion
+implemented, reviewed on the main thread; one spec error of mine (route display shows `{param}` as `*`).
+Tests: `tests/test_xray_source_roots.py` (fixtures moved off the script dir), the unit B specs for
+inheritance, fields, constants, route tables and `http.server`.
 
 **X-ray self-test, PR1: env, tables, deps, entries (2026-12-17, feature/xray-selftest-env-deps; local, not pushed).**
 The 2026-12-17 dead-code scan of this repo found `code_xray` wrong on real code in ways its
