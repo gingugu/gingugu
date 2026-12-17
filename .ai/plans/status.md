@@ -1,8 +1,23 @@
 # Project Status
 
-_Last updated: 2026-12-17 (rebuild: prompt hook skips subagent hand-backs; bench v2 track D; memory_context resume field + max_chars budget)_
+_Last updated: 2026-12-17 (rebuild: hook hand-backs, track D, memory_context resume + budget merged; RRF fusion k=10 / semantic 0.75)_
 
 ## In Flight
+
+**RRF fusion k=10, semantic weight 0.75 (2026-12-17, feature/rrf-fusion; rebuild #4).**
+`search._RRF_K` 60 -> 10 and new `_SEMANTIC_WEIGHT` 0.75 in `_fuse_ranks` (max score
+normalized to `(1 + w)`), chosen by measurement: Phase 0 attribution (fusion lost 120
+of 148 BM25 #1 hits), Phase A grid (k 1-20 x w 0.5-1.0 on track D live + LongMemEval),
+Phase B judged A/B/C on three candidates, then a rerun on the real code. Real code:
+A/B/C MRR 0.540 -> 0.593, nDCG@10 0.480 -> 0.508, R@10 0.532 -> 0.551, latest@1 0.505 ->
+0.63 (hybrid now beats BM25-only there, 0.593 vs 0.568); track D live 0.287 -> 0.352
+(BM25 0.393); LongMemEval M recall_all@5 0.698 -> 0.721. Recall gate unaffected (it
+gates on cosine). Also: track D skips probes whose target is superseded (284 of 1,006),
+and the tuning rig (`bench/v2/knobs.py`, `ci.py`, `sweep.py`, `phase0_d.py`,
+`phase0_lme.py`, `abc_knobs.py`). Open: multi-session recall is a representation gap
+(31% of missed evidence sits past the 40-deep cohort), not a fusion one. Tests:
+`tests/test_fusion_constants.py`, `tests/test_bench_v2_knobs.py`,
+`tests/test_bench_v2_probes.py`.
 
 **memory_context resume field + max_chars budget (2026-12-17, feature/context-resume-budget, stacked on feature/bench-track-d).**
 `memory_context` moved to `handlers/context_tool.py` (`recall.py` keeps `memory_recall`); new

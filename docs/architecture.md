@@ -722,8 +722,12 @@ BM25 pool keeps its head vector regardless. Real brain copy, 383
 position-stratified questions: hybrid mrr 0.2675 → 0.284, tail mrr 0.197 →
 0.256, +7ms/search.
 
-The two rankings are fused with **Reciprocal Rank Fusion** (`k = 60`) over
-their union and normalized to `[0, 1]` — rank 1 in both pools maps to `1.0`.
+The two rankings are fused with **Reciprocal Rank Fusion** (`k = 10`, the
+semantic list weighted `0.75` against the keyword list's `1.0`) over their union
+and normalized to `[0, 1]` — rank 1 in both pools maps to `1.0`. It used to be
+the RRF paper's `k = 60` at equal weights; there rank 1 and rank 10 differed by
+about 13% in relevance, so freshness, access and confidence decided much of the
+order. Both constants were chosen on bench v2 (see the CHANGELOG for the numbers).
 Rank-based fusion avoids the score-compression problem of normalizing raw
 BM25 values. Without embeddings, relevance falls back to rank-based BM25
 alone.

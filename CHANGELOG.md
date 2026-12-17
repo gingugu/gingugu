@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Search fusion: RRF k=10 (was 60), semantic list weighted 0.75 (was 1.0).** At k=60
+  rank 1 and rank 10 differed by about 13% in relevance, so freshness, access and
+  confidence decided much of the order and a clear first-place match was routinely
+  out-ranked. Measured on a frozen real brain (bench v2, paired 95% CIs):
+  - real agent queries, prompts and latest-state questions (1,400, LLM-judged): MRR
+    0.540 -> 0.593, nDCG@10 0.480 -> 0.508, recall@10 0.532 -> 0.551; the newest
+    version ranked first in 63% of latest-state questions, up from 50.5%;
+  - LongMemEval M: recall_all@5 0.698 -> 0.721;
+  - exact-phrase lookup (bench track D): MRR 0.287 -> 0.352.
+
+  Affects `memory_recall`, relevance-sorted `memory_search`, and `memory_context`'s
+  task bucket. The involuntary-recall hook gates on raw similarity, not this score,
+  so its thresholds are unchanged.
+
 ### Added
 
 - **`memory_context` serves the resume note by identity.** The response has a new

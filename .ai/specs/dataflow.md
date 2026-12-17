@@ -196,7 +196,8 @@ different repos' `PR #12`.
 ```
 memory_recall(query, namespace | "ns1,ns2,…", filters)
   → search.py: independent BM25 (FTS5) + semantic (cosine) candidate pools,
-    RRF-fused over their union; semantic-only matches join above a 0.55
+    RRF-fused over their union (k=10, semantic list weighted 0.75 vs keyword
+    1.0); semantic-only matches join above a 0.55
     similarity floor (≤ 5 entrants), cohort members never displaced
   → the semantic cohort is a FIXED 40, never scaled by limit: a rank only
     means something against a fixed cohort, so sizing it by the caller's row

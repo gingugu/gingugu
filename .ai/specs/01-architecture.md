@@ -1709,8 +1709,10 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   recorded benchmark still describes the code. Requests deeper than the cohort
   fetch extra BM25 rows to have enough to return; those rows keep their BM25 rank
   and stay out of the semantic ranking, so a deep call cannot reshuffle a shallow
-  one. Ties break on id for the same reason: RRF maps swapped rank pairs to
-  identical floats, and the winner must not depend on set iteration order.
+  one. Ties break on id for the same reason: at equal weights RRF maps swapped
+  rank pairs to identical floats (since the semantic list is weighted 0.75 such
+  ties are rarer, not impossible), and the winner must not depend on set
+  iteration order.
 - **A superseded hit is replaced by its head, not demoted (2026-12-16).** Bench v2
   track C measured the burial: some version of the chain was ranked first in 118 of
   200 latest-state questions but the head in only 10, and `latest@1` was 0.05. A
