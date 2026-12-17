@@ -5,6 +5,10 @@ Every stage writes its output under ``--out`` (keep it in gitignored
 resumable - the judge cache means a rerun only pays for what is new.
 
     python -m bench.v2.run --db <snapshot.db> --out bench/local/v2 all
+
+Track D (unique-phrase probes) has its own two stages, ``mine-d`` and
+``score-d``: its labels are proven by a corpus scan, so it needs no judge and
+costs nothing to run. It writes only ``d_*`` files and ``report-d.json``.
 """
 
 from __future__ import annotations
@@ -31,6 +35,7 @@ from .pool import (
     logged_retriever,
     search_retriever,
 )
+from .probes import stage_mine_d, stage_score_d
 from .schema import Question, load_questions, save_questions
 from .score import aggregate
 
@@ -241,11 +246,16 @@ def _latest_block(qs, c_labels, ranked) -> dict[str, float]:
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="python -m bench.v2.run")
-    ap.add_argument("stage", choices=["mine", "pool", "judge", "agree", "score", "all"])
+    ap.add_argument(
+        "stage", choices=["mine", "pool", "judge", "agree", "score", "mine-d", "score-d", "all"]
+    )
     ap.add_argument("--db", type=Path, required=True)
     ap.add_argument("--out", type=Path, default=Path("bench/local/v2"))
     ap.add_argument("--n", type=int, default=600, help="questions per mined track (A, B)")
     ap.add_argument("--n-c", type=int, default=200, help="track C questions")
+    ap.add_argument(
+        "--n-d", type=int, default=None, help="track D probes (no LLM); default: all of them"
+    )
     ap.add_argument("--judge", default="sonnet")
     ap.add_argument("--check", default="haiku")
     ap.add_argument("--workers", type=int, default=6)
@@ -263,6 +273,10 @@ def main(argv: list[str] | None = None) -> None:
         stage_agree(conn, a.out, a.judge, a.check, a.workers)
     if a.stage in ("score", "all"):
         stage_score(conn, a.out, embedder, a.judge, a.workers)
+    if a.stage in ("mine-d", "all"):
+        stage_mine_d(conn, a.out, a.n_d, SEED)
+    if a.stage in ("score-d", "all"):
+        stage_score_d(a.out, retrievers(conn, embedder))
 
 
 if __name__ == "__main__":

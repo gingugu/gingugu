@@ -253,7 +253,13 @@ agreement (exact %, kappa on grade 2), and `score` lazily judges any top-10 hit
 the pool never saw, so a retrieval change is graded on what it actually returns.
 Run: `uv run python -m bench.v2.run --db <snapshot.db> --out bench/local/v2 all`
 (stages `mine`, `pool`, `judge`, `agree`, `score`; it draws on the caller's Claude
-quota). Track E, `bench/v2/longmemeval.py`, runs gingugu's hybrid retrieval over
+quota). Track D, `bench/v2/probes.py` (stages `mine-d`, `score-d`; also in `all`),
+asks for a phrase that occurs in exactly one memory of its namespace (the
+`bench/probes.py` generator proves it by a corpus scan), so it needs no judge, costs
+nothing and is scored closed-world: only the target counts. It runs every probe
+(1,006 on the 2026-12-15 snapshot; `--n-d` samples), split by where the phrase sits
+in its memory (head/middle/tail), and writes only `d_*` files and `report-d.json`.
+Track E, `bench/v2/longmemeval.py`, runs gingugu's hybrid retrieval over
 public LongMemEval (S or M) at session level, reporting `recall_any`/`recall_all`/
 `ndcg_any` at 5 and 10; `--embed-cache <file>` keeps session vectors in a sqlite
 file across runs, since M is 99% embedding time cold. Snapshots, questions,
