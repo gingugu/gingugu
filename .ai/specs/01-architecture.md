@@ -338,7 +338,9 @@ fetch by id, an excerpt, an update, a relation (both ends) or a forget writes a
 returned the memory (under the MCP session or the agent session, newest across both), and its rank there (NULL for an extra). That is the label the
 paraphrase question set needs, deterministic and with no model judging. The prompt
 hook strips Claude Code's `<task-notification>` blocks before it searches or logs
-(client and brain): they were 1,218 of 2,481 hook queries.
+(client and brain): they were 1,218 of 2,481 hook queries. Since 2026-12-17 it strips
+`<agent-message>` blocks (a background subagent's report) the same way: 368 of 4,176
+hook queries on the 2026-12-15 snapshot.
 
 Note the ceiling this inherits. `access_log` is pruned to a rolling 90-day
 window, so co-access is a moving picture. Anything built on it has to keep its

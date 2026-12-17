@@ -540,7 +540,8 @@ UserPromptSubmit event  →  .claude/hooks/user_prompt_recall.py (pure stdlib)
       → gate: bar 0.78 AND (score - median of the full sweep) >= 0.15
       → cap 3, minus anything already injected this session
   (first of all, recall_gate.strip_notifications drops Claude Code's
-   `<task-notification>` blocks - client and brain - so a notice alone recalls
+   `<task-notification>` and `<agent-message>` blocks - client and brain - so a notice
+   or a subagent's report alone recalls
    and logs nothing, and real text around one is what gets searched)
   → log_prompt: the affect-stripped prompt + the ids actually injected go to
     query_log (tool='hook'), BEFORE the early return, so a prompt that
