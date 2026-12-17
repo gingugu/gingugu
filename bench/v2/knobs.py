@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 
 from gingugu import decay
 from gingugu import embeddings as emb
+from gingugu import search as search_mod
 from gingugu import semantic_pool as sp
 from gingugu.chunking import cohort_vectors
 from gingugu.models import Memory
@@ -30,8 +31,8 @@ from gingugu.supersession import collapse_superseded
 class Knobs:
     """Production values are the defaults (src/gingugu/search.py, semantic_pool.py)."""
 
-    rrf_k: int = 60
-    w_sem: float = 1.0  # weight on the semantic RRF term; BM25's is 1
+    rrf_k: int = search_mod._RRF_K
+    w_sem: float = search_mod._SEMANTIC_WEIGHT  # weight on the semantic RRF term; BM25's is 1
     cohort: int = sp.SEMANTIC_COHORT
     entrant_cap: int = sp.ENTRANT_CAP
     floor: float = sp._SEMANTIC_ENTRY_MIN

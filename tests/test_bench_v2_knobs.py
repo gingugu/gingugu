@@ -138,7 +138,7 @@ def test_abc_knobs_scores_every_config_on_the_same_answerable_questions():
     from bench.v2.schema import Question
 
     assert parse_candidate("5,0.5") == Knobs(rrf_k=5, w_sem=0.5)
-    assert label(DEFAULT) == "k=60,w_sem=1.0"
+    assert label(DEFAULT) == "k=10,w_sem=0.75"
     qs = [
         Question(id="a", track="A", query="x", namespaces=(), asked_at=None, source="s"),
         Question(id="b", track="B", query="y", namespaces=(), asked_at=None, source="s"),

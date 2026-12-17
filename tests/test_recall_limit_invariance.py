@@ -137,7 +137,9 @@ def test_relevance_of_a_memory_does_not_move_with_limit(corpus, query):
             ), f"relevance of {mem.id} moved between limit={limit} and limit=10"
 
 
-def test_tied_scores_order_deterministically(store: MemoryStore, namespaces: NamespaceManager):
+def test_tied_scores_order_deterministically(
+    store: MemoryStore, namespaces: NamespaceManager, monkeypatch: pytest.MonkeyPatch
+):
     """Equal relevance must not mean arbitrary order.
 
     RRF maps a swapped rank pair to identical floats: a memory ranked (bm25 1,
@@ -151,7 +153,15 @@ def test_tied_scores_order_deterministically(store: MemoryStore, namespaces: Nam
     The corpus below forces that swap rather than hoping for one: "keyword
     heavy" wins BM25 on term frequency, "embedding twin" is exactly parallel to
     the query vector and so wins the semantic rank.
+
+    Since 2026-12-17 the semantic list is weighted 0.75, so a swapped pair no
+    longer ties by construction. Ties are still possible (any two rank pairs
+    whose weighted sums coincide), and tie order is what this test pins, so it
+    restores equal weights to force the swap-tie it was built around.
     """
+    from gingugu import search as search_mod
+
+    monkeypatch.setattr(search_mod, "_SEMANTIC_WEIGHT", 1.0)
     ns = namespaces.get_or_create("ties")
     estore = MemoryStore(store.conn, embedder=GradedEmbedder())
     for title, content in [

@@ -33,8 +33,15 @@ from .supersession import collapse_superseded
 
 logger = logging.getLogger(__name__)
 
-# RRF constant. 60 is the canonical value from the original RRF paper.
-_RRF_K = 60
+# RRF constant and the semantic list's weight against the keyword list's 1.0.
+# 60 is the RRF paper's value for merging many long lists; here two short lists
+# feed a composite that also weighs freshness, access and confidence, and at 60
+# rank 1 and rank 10 differ by ~13% in relevance, so those priors decided much of
+# the order. Measured on bench v2 (2026-12-17, tests/test_fusion_constants.py has
+# the numbers), k=10 with the semantic list at 0.75 won on every track; dropping
+# the semantic list entirely cost LongMemEval recall.
+_RRF_K = 10
+_SEMANTIC_WEIGHT = 0.75
 
 _TOKEN_RE = re.compile(r"[^\w]+", re.UNICODE)
 
@@ -77,8 +84,9 @@ def _fuse_ranks(
     """Combine BM25 and semantic ranks into a unified [0, 1] relevance.
 
     Items present in both rankings get the additive RRF benefit. Items in
-    only one still get a usable score. Output is normalized so the
-    theoretical maximum (rank 1 in both) maps to 1.0.
+    only one still get a usable score. The semantic term is weighted by
+    ``_SEMANTIC_WEIGHT``. Output is normalized so the theoretical maximum
+    (rank 1 in both) maps to 1.0.
     """
     ids = set(bm25_ranks)
     if semantic_ranks:
@@ -86,14 +94,14 @@ def _fuse_ranks(
     if not ids:
         return {}
     # Max possible: rank 1 in both rankings.
-    max_score = 2.0 * _rrf_score(1) if semantic_ranks else _rrf_score(1)
+    max_score = (1.0 + _SEMANTIC_WEIGHT) * _rrf_score(1) if semantic_ranks else _rrf_score(1)
     out: dict[str, float] = {}
     for mid in ids:
         score = 0.0
         if mid in bm25_ranks:
             score += _rrf_score(bm25_ranks[mid])
         if semantic_ranks and mid in semantic_ranks:
-            score += _rrf_score(semantic_ranks[mid])
+            score += _SEMANTIC_WEIGHT * _rrf_score(semantic_ranks[mid])
         out[mid] = min(1.0, score / max_score) if max_score else 0.0
     return out
 
