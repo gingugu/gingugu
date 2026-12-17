@@ -10,6 +10,9 @@ judging of new hits), with paired bootstrap CIs. The variant drops
 ``chunking.QUERY_STOPWORDS`` (production's own list) and keeps the query whole
 when every token is a stopword, so nothing that matched before returns nothing.
 
+Since build_match_query drops the same list (2026-12-17), both arms run the same
+production query; the harness stays as the record of how the switch was measured.
+
     python -m bench.v2.stopwords_ab --db <snapshot.db> --out bench/local/v2 [--count-only]
 """
 
