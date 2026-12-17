@@ -13,10 +13,10 @@ behind next to a server that owns the file.
 from __future__ import annotations
 
 import sqlite3
-import struct
 from pathlib import Path
 
 from .recall_gate import Candidate, GateConfig, lexical_terms
+from .vector_scan import cosine_many
 
 # Long enough to summarise, short enough that three of them are cheap.
 SUMMARY_CHARS = 200
@@ -68,26 +68,6 @@ def connect_readonly(db_path: Path) -> sqlite3.Connection:
     return sqlite3.connect(sqlite_uri(db_path, "ro"), uri=True)
 
 
-def _cosine(query: list[float], vec: tuple[float, ...], query_norm: float) -> float:
-    """Cosine, or 0.0 for anything not comparable.
-
-    A stored vector of a different width came from a different model, so the
-    two are not in the same space and the honest score is "no evidence". Left
-    to `zip`'s default that mismatch would silently truncate to the shorter of
-    the two and return a confident number about nothing.
-    """
-    if len(query) != len(vec):
-        return 0.0
-    dot = 0.0
-    norm = 0.0
-    for a, b in zip(query, vec, strict=True):
-        dot += a * b
-        norm += b * b
-    if not norm or not query_norm:
-        return 0.0
-    return dot / (query_norm * norm**0.5)
-
-
 def sweep(
     conn: sqlite3.Connection,
     query_vec: list[float],
@@ -114,13 +94,17 @@ def sweep(
     marks = ",".join("?" * len(namespaces))
     rows = conn.execute(_SWEEP_SQL.format(placeholders=marks), namespaces).fetchall()
 
-    query_norm = sum(x * x for x in query_vec) ** 0.5
+    rows = [r for r in rows if r[3] in cfg.types]
+    # One vectorized pass (vector_scan), same float64 arithmetic as the loop it
+    # replaced. A vector of another width came from another model, so it is in
+    # another space: it scores 0.0, "no evidence", and stays out of the matrix.
+    width = 4 * len(query_vec)
+    same = [i for i, r in enumerate(rows) if len(r[5] or b"") == width]
+    scores = [0.0] * len(rows)
+    for i, s in zip(same, cosine_many(query_vec, [rows[i][5] for i in same]), strict=True):
+        scores[i] = s
     out: list[Candidate] = []
-    for mem_id, title, content, mtype, namespace, blob in rows:
-        if mtype not in cfg.types:
-            continue
-        vec = struct.unpack(f"{len(blob) // 4}f", blob)
-        score = _cosine(query_vec, vec, query_norm)
+    for (mem_id, title, content, mtype, namespace, _), score in zip(rows, scores, strict=True):
         summary = " ".join((content or "").split())[:SUMMARY_CHARS]
         out.append(
             Candidate(

@@ -1,8 +1,21 @@
 # Project Status
 
-_Last updated: 2026-12-17 (X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75)_
+_Last updated: 2026-12-17 (X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
 
 ## In Flight
+
+**Vectorized cosine scans (2026-12-17, feature/numpy-semantic-scan; rebuild #4 latency).**
+Profiled first: `embeddings.cosine` was 81% of `search()` time, ~6,100 per-row Python calls
+per search on the 6,354-memory snapshot. New `vector_scan.cosine_many` (one float64 numpy
+pass, built-in floats out, overrides for cohort pieces) replaces the loops in
+`semantic_pool` (malformed blobs skipped) and `recall_sweep` (other-width vectors score
+0.0). numpy declared (`>=1.26,<3`); the hook still does not import it until the sweep
+runs (import time unchanged, ~30 ms). Real code, 2,122 A/B/C+D queries: search median
+135 -> 26 ms, p90 246 -> 39 ms, p99 336 -> 136 ms; top-10 ids + relevance identical on
+2,121; the one change is a near-tie between entrants. Root cause: fastembed returns the
+query as a list of float32, so the old loop ran float32-mixed math (up to 8.6e-7 off);
+the scan is float64. Recall sweep 104 -> 39 ms over 2,028 memories. Tests:
+`tests/test_vector_scan.py`, `tests/test_recall_sweep_scan.py`.
 
 **X-ray self-test, security review fixes (2026-12-17, across the three self-test branches; local, not pushed).**
 A `security-reviewer` pass on the stack found no injection, traversal, env-value leak or
@@ -81,7 +94,7 @@ Tests: `tests/test_xray_env_indirect.py`, `test_xray_tables_prose.py`, `test_xra
 
 **RRF fusion k=10, semantic weight 0.75 (2026-12-17, feature/rrf-fusion; rebuild #4).**
 
-**FTS query drops filler words (2026-12-17, feature/fts-stopwords; rebuild #4 lead 1).**
+**FTS query drops filler words (2026-12-17, #250, merged; unreleased; rebuild #4 lead 1).**
 `search.build_match_query` drops `chunking.QUERY_STOPWORDS` from the OR-ed FTS query,
 keeping all tokens if only stopwords remain; it feeds `search()` and `search_listing`.
 Measured first (`bench/v2/stopwords_ab.py`, paired CIs, base = RRF k=10/0.75): track B

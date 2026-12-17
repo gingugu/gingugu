@@ -252,9 +252,8 @@ def build_provider(
 # --- Binary serialization for SQLite BLOB storage --------------------------
 #
 # Float32 little-endian packed array. 384 dims × 4 bytes = 1.5KB per memory.
-# Decode is a single struct.unpack call — no numpy dependency required at
-# the storage layer (fastembed brings numpy in for encoding, but readers
-# stay stdlib-only).
+# Decode is a single struct.unpack call. The search scan reads blobs in bulk
+# with numpy instead (vector_scan.py); these per-vector helpers serve the rest.
 
 
 def pack(vec: list[float]) -> bytes:

@@ -2943,6 +2943,7 @@ src/gingugu/
 ├── search_filters.py       # advanced_search: picks the strategy sort_by asks for
 ├── search_listing.py       # Ordered retrieval: by column, score, match set, or id
 ├── embeddings.py           # Vector generation; providers and the encoders themselves
+├── vector_scan.py          # cosine_many: one float64 numpy pass over many stored vectors
 ├── embedding_text.py       # The one embedding_input() recipe every caller shares
 ├── embedding_sync.py       # Keeps memory_embeddings in step with memories
 ├── chunking.py             # Pieces: vectors for a memory's tail, past the encoder's window

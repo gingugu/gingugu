@@ -11,6 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Search is about 5x faster.** The semantic side scored every stored memory with a
+  Python loop, one cosine at a time: 81% of each search's time, growing with the size
+  of the brain. It is now one vectorized pass. On a 6,354-memory brain (2,122 real
+  queries): median 135 -> 26 ms, p90 246 -> 39 ms, p99 336 -> 136 ms. The prompt hook's
+  recall sweep uses the same pass: 104 -> 39 ms over 2,028 memories. Results are the
+  same: 2,121 of 2,122 top-10s identical; the one change is a near-tie the old code
+  settled with float32 rounding (the query vector arrives as float32), where the new
+  pass computes in float64. **numpy is now a declared dependency** (it always came in
+  through fastembed).
+
 - **Search ignores filler words in the query.** The keyword search OR-ed every word, so
   "what did we say about the ledger" matched nearly every memory on "what", "did",
   "we", "say", "about" and "the", and a wordy note could outrank the one about the
