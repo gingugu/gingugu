@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [0.64.0] - 2026-12-17
+
 ### Added
 
 - **`include_superseded` on `memory_recall` and `memory_search`** (default `false`):

@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-17 (bench v2 + track E on feature/bench-v2; supersession burial fix stacked on it as fix/supersession-heads, docs done; 0.63.0 released 2026-12-09)_
+_Last updated: 2026-12-17 (0.64.0 released; bench v2 + track E on feature/bench-v2; supersession burial fix stacked on it as fix/supersession-heads, docs done; 0.63.0 released 2026-12-09)_
 
 ## In Flight
 
@@ -19,7 +19,7 @@ test). Tests first on the main thread, Sonnet minion implementation, reviewed. B
 +0.006 (gate: no drop > 0.01). No migration. Tests: `tests/test_supersession.py`,
 `test_search_supersession.py`, `test_supersession_tools.py`, `test_context_buckets.py`.
 
-**Bench v2 + track E (2026-12-15..17, feature/bench-v2; local, not pushed).** Dev-only graded
+**Bench v2 + track E (2026-12-15..17, feature/bench-v2; local, not pushed; RELEASED in 0.64.0).** Dev-only graded
 benchmark in `bench/v2/` (see `.ai/memory.md`): tracks A/B mined from a frozen brain's query and
 prompt logs, track C latest-state questions from `supersedes` chains, top-20 pools per retriever,
 Sonnet judge 0-2 via `claude -p` with a grade cache and a reversed-order retry for a dropped grade,
