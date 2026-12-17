@@ -1,8 +1,13 @@
 # Project Status
 
-_Last updated: 2026-12-17 (0.64.0 released; bench v2 + track E on feature/bench-v2; supersession burial fix stacked on it as fix/supersession-heads, docs done; 0.63.0 released 2026-12-09)_
+_Last updated: 2026-12-17 (0.64.0 released: supersession head resolution + bench v2; release gate goes parallel)_
 
 ## In Flight
+
+**Release gate runs the suite in parallel (2026-12-17, chore/release-parallel-tests).**
+`scripts/release.py` `gates()` runs `pytest -q -n auto`, as `release.yml` does; serial, the 0.64.0
+release sat 13+ minutes in the test step (parallel: ~70 s). Test:
+`tests/test_release_scripts.py::test_the_release_gate_runs_the_suite_in_parallel`.
 
 **Supersession burial fix (2026-12-16..17, fix/supersession-heads, stacked on feature/bench-v2;
 local, not pushed).** New `supersession.py`: `collapse_superseded` replaces each ranked hit that has a

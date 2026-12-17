@@ -278,3 +278,12 @@ def test_a_service_host_is_restarted_not_warmed(tmp_path, monkeypatch):
 def test_a_warm_up_that_fails_never_fails_the_upgrade(tmp_path, monkeypatch, capsys):
     _upgrade_run(tmp_path, monkeypatch, {"name": "mac"}, fail_warm=True)
     assert "links warm-up skipped" in capsys.readouterr().out
+
+
+def test_the_release_gate_runs_the_suite_in_parallel(monkeypatch):
+    # Serial, the suite held a release for 13+ minutes; release.yml runs -n auto.
+    ran: list[list[str]] = []
+    monkeypatch.setattr(release, "run", lambda cmd, **_kw: ran.append(cmd) or "")
+    with pytest.raises(release.ReleaseError):  # no wheel is built under the fake run
+        release.gates()
+    assert ran[0][:3] == ["uv", "run", "pytest"] and "-n" in ran[0]
