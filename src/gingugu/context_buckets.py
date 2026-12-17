@@ -16,6 +16,7 @@ import sqlite3
 
 from . import grants
 from .models import Memory, memory_columns_sql
+from .supersession import superseded_clause
 
 # Hard ceiling on pinned memories loaded per namespace. Pins bypass ranking
 # entirely, so this is the only thing bounding their context cost. It is a
@@ -63,10 +64,15 @@ def recently_active(conn: sqlite3.Connection, namespace_id: str, limit: int) -> 
     asking. Which of two memories written inside the same tick is newer is not
     knowable from what is stored, and pretending otherwise would rank by
     creation under a name that promises writes.
+
+    A memory a newer live memory supersedes is filtered out in SQL, before the
+    LIMIT, for the same reason as pins: an old version edited after it was
+    replaced tops ``updated_at`` and would otherwise spend a slot on stale state.
     """
     rows = conn.execute(
         f"SELECT {_COLUMNS} FROM memories "
         "WHERE namespace_id = ? AND confidence != 'deprecated' AND pinned = 0 "
+        f"AND NOT {superseded_clause('memories')} "
         "ORDER BY updated_at DESC LIMIT ?",
         (namespace_id, limit),
     ).fetchall()

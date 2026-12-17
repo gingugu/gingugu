@@ -37,6 +37,20 @@ SUPERSEDERS_SQL = (
 )
 
 
+def superseded_clause(alias: str) -> str:
+    """SQL: the row ``alias`` has a followable superseder (the rules above).
+
+    For buckets that select by SQL and must filter BEFORE their LIMIT so they
+    stay full, where resolving after the fact would leave gaps.
+    """
+    return (
+        "EXISTS (SELECT 1 FROM relations r CROSS JOIN memories s ON s.id = r.source_id "
+        f"WHERE r.relation_type = 'supersedes' AND r.target_id = {alias}.id "
+        f"AND s.confidence != 'deprecated' AND s.namespace_id = {alias}.namespace_id "
+        f"AND s.created_at >= {alias}.created_at)"
+    )
+
+
 def _superseders(conn: sqlite3.Connection, ids: Sequence[str]) -> list[sqlite3.Row]:
     """Followable superseders of ``ids``: one query per chunk of the frontier."""
     out: list[sqlite3.Row] = []
