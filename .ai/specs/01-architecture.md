@@ -814,7 +814,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   Rejected: tree-sitter-language-pack (downloads native parsers on first use,
   no documented integrity check), SCIP (needs a working build, i.e. runs the
   repo's toolchain, and reindexes whole), stack-graphs (archived 2025-09).
-  *Terraform* (`lang/terraform`, `lang/terraform_parse`; `EXTRACTOR_VERSION` 8 when it arrived, 11 now): one linear
+  *Terraform* (`lang/terraform`, `lang/terraform_parse`; `EXTRACTOR_VERSION` 8 when it arrived, 12 now): one linear
   pass over a `.tf` file's bytes, no dependency, `terraform` never run. A directory is one
   module and one package node `terraform:<dir>` reaching its files (`member`); a `var.`,
   `local.`, `module.`, `data.` or resource reference leans on the file in the same

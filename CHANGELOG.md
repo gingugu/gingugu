@@ -25,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   task bucket. The involuntary-recall hook gates on raw similarity, not this score,
   so its thresholds are unchanged.
 
+- **`/sink-the-ship` ends with one resume note** tagged `resume,start-here,session-end`
+  that supersedes the previous one, which is what `memory_context` serves in `resume`.
+  A plain `gingugu init` now refreshes a stock copy of the skill, as it does for hooks;
+  a skill you edited is kept.
+
 ### Added
 
 - **`code_xray` `unused`: definitions nothing calls.** Lists definitions outside tests that
@@ -71,13 +76,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   memory) across every probe the snapshot yields whose target is still current: a
   superseded target is served as its newest version, so its probe would score the right
   answer as a miss.
-
-### Changed
-
-- **`/sink-the-ship` ends with one resume note** tagged `resume,start-here,session-end`
-  that supersedes the previous one, which is what `memory_context` serves in `resume`.
-  A plain `gingugu init` now refreshes a stock copy of the skill, as it does for hooks;
-  a skill you edited is kept.
 
 ### Fixed
 

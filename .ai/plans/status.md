@@ -46,7 +46,7 @@ inheritance, fields, constants, route tables and `http.server`.
 The 2026-12-17 dead-code scan of this repo found `code_xray` wrong on real code in ways its
 fixture tests cannot show, so `bench/xray` (`uv run python -m bench.xray [--out F] [--compare F]
 [--rescore]`) now runs every action in-process on a checkout, records counts, flagged names and
-response sizes, and scores them against 20 hand-verified facts about this repo (`bench/xray/checks.py`).
+response sizes, and scores them against hand-verified facts about this repo (20 at the d53f76d baseline, 21 now; the key is `bench/xray/key.json`, scored by `bench/xray/checks.py`).
 Baseline at d53f76d (extractor 10), committed as `bench/xray/runs/baseline-d53f76d.json`: 1/20.
 This PR fixes the env, table, dep and entry findings: 9/20. `env_py.py` (one `ast` pass) reads a Python
 env name through a same-file constant or wrapper (`MAX_WRAPPER_DEPTH` 8); names only test files touch
@@ -3440,7 +3440,7 @@ read never fires, and a write through the shell bypasses X-ray entirely. X1-X13
 describe what is stored; X14-X18 add how the map reaches the agent, how it
 stays current, and how it is seen.
 
-**Build order:** X14, X19, X20, X15, X16, X17 (all shipped by 0.40.0), X3 (0.41.0), X4/X6 (0.42.0; X4 drift slice 1 built 2026-12-07, unreleased), X22 docs map (0.45.0; hook surfaces 0.49.0), X23 cross-repo links (0.46.0; hook surfaces 0.47.0), then X7/X8, with X21 no later
+**Build order:** X14, X19, X20, X15, X16, X17 (all shipped by 0.40.0), X3 (0.41.0), X4/X6 (0.42.0; X4 drift slice 1 released in 0.63.0), X22 docs map (0.45.0; hook surfaces 0.49.0), X23 cross-repo links (0.46.0; hook surfaces 0.47.0), then X7/X8, with X21 no later
 than the first of X7/X9 that needs symbols on the brain. X18 ships in
 slices alongside them. IDs are stable references, not the order.
 
