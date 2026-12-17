@@ -124,6 +124,7 @@ def register_all(mcp, ctx: ServerContext) -> None:
         admin,
         board,
         consolidate,
+        context_tool,
         credentials,
         dream,
         excerpt,
@@ -144,6 +145,7 @@ def register_all(mcp, ctx: ServerContext) -> None:
     tripwires.register(mcp, ctx)
     board.register(mcp, ctx)
     recall.register(mcp, ctx)
+    context_tool.register(mcp, ctx)
     search.register(mcp, ctx)
     stats.register(mcp, ctx)
     excerpt.register(mcp, ctx)

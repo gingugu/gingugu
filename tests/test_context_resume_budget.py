@@ -1,15 +1,9 @@
-"""memory_context's ``resume`` field and ``max_chars`` budget (decision 2026-12-17).
+"""memory_context's ``resume`` field and ``max_chars`` budget (decision 2026-12-17;
+baseline in bench/v2/context_payload.py: resume top-3 in 1.8% of real startups).
 
-Measured before the change (bench/v2/context_payload.py, 339 real startups): the
-current resume note was in the top 3 of only 1.8% of loads, median position 38,
-and payloads ran a median 36K chars with 0.9% past Claude Code's 50K file cap.
-
-Contract pinned here:
-- ``resume``: {namespace: memory} for each loaded namespace that has a resume
-  note. A resume note carries BOTH ``resume`` and ``start-here`` tags; each
-  candidate resolves to the newest live head of its supersedes chain (the head
-  need not keep the tags) and the newest head per namespace wins. It is served
-  in full (``content``) even under ``compact``.
+- ``resume``: {namespace: memory}. A resume note carries BOTH ``resume`` and
+  ``start-here``; candidates resolve to their supersedes head (which need not
+  keep the tags), newest head per namespace, served in full even under compact.
 - Other resume notes leave the ranked ``memories`` list; so does the served one.
 - ``max_chars`` (default 40,000) bounds the JSON payload. Trim order: drop
   ``namespace_id``, cap tags at 5, then drop ranked memories from the tail. Pins and
@@ -44,10 +38,7 @@ def server(tmp_path, monkeypatch):
 
 @pytest.fixture
 def db(tmp_path):
-    def _conn() -> sqlite3.Connection:
-        return sqlite3.connect(tmp_path / "resume.db")
-
-    return _conn
+    return lambda: sqlite3.connect(tmp_path / "resume.db")
 
 
 async def _store(server, title, *, tags=None, namespace=None, content=None, type="workflow"):
@@ -185,11 +176,9 @@ async def test_resume_is_served_per_namespace(server, db):
 # --- the budget -------------------------------------------------------------
 
 
-async def _fill(server, n: int, size: int = 900) -> list[str]:
+async def _fill(server, n: int, size: int = 900, tags: str = "a,b,c,d,e,f,g,h") -> list[str]:
     return [
-        await _store(
-            server, f"filler {i}", content=f"filler {i} " + "x" * size, tags="a,b,c,d,e,f,g,h"
-        )
+        await _store(server, f"filler {i}", content=f"filler {i} " + "x" * size, tags=tags)
         for i in range(n)
     ]
 
@@ -235,13 +224,27 @@ TAG_CAP = 5
 
 @pytest.mark.asyncio
 async def test_tags_are_capped_before_any_memory(server):
-    """Second trim step: tags capped at TAG_CAP, still before any memory is cut."""
-    await _fill(server, 6, size=50)
+    """Second trim step: tags capped at TAG_CAP, still before any memory is cut.
+
+    The budget is set between "namespace_id dropped" and "namespace_id dropped
+    AND tags capped", and it pays for the ``truncated`` report itself, which
+    counts toward the budget like every other key.
+    """
+    many = ",".join(f"tag-number-{i:02d}" for i in range(20))
+    await _fill(server, 6, size=50, tags=many)
     full = await _context(server, limit=6)
     no_ns = sum(len(json.dumps({"namespace_id": m["namespace_id"]})) for m in full["memories"])
     extra_tags = sum(len(json.dumps(m["tags"][TAG_CAP:])) for m in full["memories"])
+    report = len(
+        json.dumps(
+            {"truncated": {"dropped": 0, "fields": ["namespace_id"], "tags_capped_at": TAG_CAP}}
+        )
+    )
+    assert extra_tags > 4 * report, "the fixture must give the tag step real room"
 
-    res = await _context(server, limit=6, max_chars=len(json.dumps(full)) - no_ns - extra_tags // 2)
+    res = await _context(
+        server, limit=6, max_chars=len(json.dumps(full)) - no_ns - extra_tags // 2 + report
+    )
 
     assert len(res["memories"]) == len(full["memories"])
     assert all(len(m["tags"]) <= TAG_CAP for m in res["memories"])
