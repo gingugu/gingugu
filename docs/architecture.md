@@ -703,13 +703,14 @@ destroys trust or retrievability. A memory left untouched goes *dormant*
 
 Two candidate pools are pulled **independently** for a query:
 
-- **Lexical:** FTS5 BM25, top `4 × limit` candidates. The query's words are
+- **Lexical:** FTS5 BM25, top `max(40, limit)` candidates. The query's words are
   OR-ed as quoted literals, minus filler words (`chunking.QUERY_STOPWORDS`, kept
   only when nothing else is left), so "what did we say about X" searches for X
   rather than matching every memory on its filler.
 - **Semantic:** cosine similarity over stored embeddings for the same
-  filtered corpus. Every BM25 candidate with an embedding keeps a semantic
-  rank (never displaced), and up to `limit / 2` additional memories with
+  filtered corpus. The top 40 BM25 candidates (a fixed cohort, so a rank means
+  the same thing whatever `limit` is) keep a semantic rank (never displaced);
+  rows past 40 keep their BM25 rank only. Up to 5 additional memories with
   **no** BM25 match join when their similarity clears a `0.55` floor — so a
   memory matching the query's *meaning* surfaces even when it shares no
   keywords with it, while weak lookalikes can't crowd out keyword matches.
