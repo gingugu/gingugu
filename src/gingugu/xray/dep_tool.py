@@ -60,6 +60,8 @@ def _rows(decls: list[Declared], imports: dict[str, list[tuple]]) -> tuple[list[
     per_file: dict[str, list[tuple[str, str]]] = {}
     for rel, items in imports.items():
         for lang, pkg in items:
+            if not dep_scan.valid_name(pkg):
+                continue  # rendered to the agent: only a package-shaped name
             hit = dep_scan.match(lang, pkg, decls)
             eco = dep_scan.eco_of(lang)
             key = _key(eco, hit.name if hit else pkg)

@@ -27,6 +27,7 @@ _READ_METHODS = frozenset({"get"})
 _SET_METHODS = frozenset({"setdefault"})
 _SELF = ("self", "cls")
 MAX_WRAPPER_DEPTH = 8  # wrapper-of-wrapper hops followed
+MAX_SAME_NAME = 8  # defs kept per function name
 
 
 class _Def(NamedTuple):
@@ -101,7 +102,11 @@ def _defs(tree: ast.Module) -> dict[str, list[_Def]]:
                 a = child.args
                 params = [p.arg for p in a.posonlyargs + a.args + a.kwonlyargs]
                 method = in_class and bool(params) and params[0] in _SELF
-                out.setdefault(child.name, []).append(_Def(params, method, {}))
+                same = out.setdefault(child.name, [])
+                # Deduped and capped: every call to a name visits each of its defs, so
+                # thousands of same-named defs would multiply against the calls.
+                if len(same) < MAX_SAME_NAME and all(d.params != params for d in same):
+                    same.append(_Def(params, method, {}))
             visit(child, isinstance(child, ast.ClassDef))
 
     visit(tree, False)

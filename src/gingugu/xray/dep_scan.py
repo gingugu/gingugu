@@ -84,11 +84,24 @@ def _parse(path: str, data: bytes) -> tuple[str, list[mf.Entry]]:
     return "", []
 
 
+MAX_NAME = 214  # npm's own cap; PyPI and Go names in a manifest fit it too
+_NAME_OK = re.compile(r"[A-Za-z0-9._@/+~!-]+")
+
+
+def valid_name(name: object) -> bool:
+    """A package name as a manifest or an import may spell one. Anything else is
+    dropped: the name is rendered into the agent's context, and a manifest key of
+    prose would be an instruction there."""
+    return isinstance(name, str) and 0 < len(name) <= MAX_NAME and bool(_NAME_OK.fullmatch(name))
+
+
 def declared(manifests: dict[str, bytes]) -> list[Declared]:
-    """Every dependency the manifests declare, in file then line order."""
+    """Every dependency the manifests declare, in file then line order; a name that
+    does not look like a package name is dropped (``valid_name``)."""
     out: list[Declared] = []
     for path in sorted(manifests):
         eco, entries = _parse(path, manifests[path])
+        entries = [e for e in entries if valid_name(e.name)]
         out += [
             Declared(eco, e.name, e.spec, path, e.line, e.dev, e.indirect, e.build) for e in entries
         ]

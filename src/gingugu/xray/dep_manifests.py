@@ -48,22 +48,43 @@ def _header(lines: list[str], table: str) -> int:
     return next((i for i, ln in enumerate(lines) if pat.match(ln)), 0)
 
 
+class _Cursor:
+    """Finds items in file order: each search starts where the last hit was, so a
+    list of N items costs one pass, not N (a hostile manifest holds thousands).
+    A miss leaves the cursor where it was; after ``_MISSES`` misses in a row the
+    rest are not searched, so a list of unfindable names cannot rescan either."""
+
+    _MISSES = 8
+
+    def __init__(self, lines: list[str], start: int) -> None:
+        self.lines, self.at, self.misses = lines, max(start, 0), 0
+
+    def find(self, *needles: str, after: str = "") -> int | None:
+        if self.misses >= self._MISSES:
+            return None
+        for i in range(self.at, len(self.lines)):
+            line = self.lines[i]
+            for needle in needles:
+                k = line.find(needle)
+                if k >= 0 and line[k + len(needle) :].lstrip().startswith(after):
+                    self.at, self.misses = i, 0  # stay: items may share a line
+                    return i + 1
+        self.misses += 1
+        return None
+
+
 def _toml_list(
     lines: list[str], items: object, start: int, dev: bool, build: bool = False
 ) -> list[Entry]:
     out: list[Entry] = []
     if not isinstance(items, list):
         return out
+    cursor = _Cursor(lines, start)
     for item in items:
         parsed = parse_requirement(item) if isinstance(item, str) else None
         if parsed is None:
             continue
-        at = start + 1
-        for quote in ('"', "'"):
-            hit = _find(lines, quote + item + quote, start)
-            if hit <= len(lines) and quote + item + quote in lines[hit - 1]:
-                at = hit
-                break
+        at = cursor.find(f'"{item}"', f"'{item}'") or start + 1
         out.append(Entry(parsed[0], parsed[1], at, dev, build=build))
     return out
 
@@ -132,9 +153,9 @@ def package_json(text: str) -> list[Entry]:
         if not isinstance(deps, dict):
             continue
         start = _find(lines, f'"{section}"', 0) - 1
+        cursor = _Cursor(lines, start)
         for name, ver in deps.items():
-            key = re.compile(rf'"{re.escape(name)}"\s*:')
-            at = next((i + 1 for i in range(start, len(lines)) if key.search(lines[i])), start + 1)
+            at = cursor.find(f'"{name}"', after=":") or start + 1
             out.append(Entry(name, ver if isinstance(ver, str) else "", at, dev))
     return out
 
