@@ -154,3 +154,21 @@ def test_no_n_keeps_every_probe(brain):
     every = make_questions(conn, n=None, seed="s")
     assert len(every) > 2
     assert [q.id for q, _ in make_questions(conn, n=2, seed="s")] == [q.id for q, _ in every[:2]]
+
+
+def test_a_probe_aimed_at_a_superseded_memory_is_not_asked(brain):
+    """Production serves a superseded memory's newest version (since 0.64.0), so
+    a probe whose target was replaced would score the right answer as a miss.
+    Measured on the 2026-12-15 snapshot: 284 of 1,006 probes."""
+    conn, ids = brain
+    old, new = ids["s1"], ids["s2"]
+    before = {next(iter(lab)) for _, lab in make_questions(conn, n=None, seed="s")}
+    assert old in before, "fixture must yield a probe at the soon-superseded memory"
+    conn.execute(
+        "INSERT INTO relations (id, source_id, target_id, relation_type, created_at) "
+        "VALUES ('r1', ?, ?, 'supersedes', '2026-12-17T00:00:00+00:00')",
+        (new, old),
+    )
+    after = {next(iter(lab)) for _, lab in make_questions(conn, n=None, seed="s")}
+    assert old not in after
+    assert new in after, "the superseder is live and keeps its probes"

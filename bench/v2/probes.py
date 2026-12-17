@@ -27,7 +27,10 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from bench import probes as v1_probes
+from gingugu.supersession import superseded_clause
 
+from .ci import paired_bootstrap
+from .metrics import mrr, recall_at_k
 from .pool import Retriever
 from .schema import Question, load_questions, save_questions
 from .score import aggregate
@@ -51,10 +54,22 @@ def make_questions(
 ) -> list[tuple[Question, dict[str, int]]]:
     """Generate probes from the corpus: every one (``n=None``, the default since
     2026-12-17 - they cost nothing, and 200 left a 0.03 MRR gap inside the noise),
-    or a deterministic sample of ``n``."""
+    or a deterministic sample of ``n``.
+
+    A probe whose target a live memory supersedes is not asked: production serves
+    the newest version (since 0.64.0), so the probe would score the right answer
+    as a miss. Measured on the 2026-12-15 snapshot: 284 of 1,006 probes."""
+    superseded = {
+        r[0]
+        for r in conn.execute(
+            f"SELECT memories.id FROM memories WHERE {superseded_clause('memories')}"
+        )
+    }
     made: list[tuple[Question, dict[str, int]]] = []
     for raw in v1_probes.generate(conn)["questions"]:
         (target,) = raw["relevant"]
+        if target in superseded:
+            continue
         kind = raw["kind"]
         q = Question(
             id=f"D-{target[:12]}-{kind[0]}",
@@ -100,10 +115,37 @@ def stage_score_d(out: Path, retrievers: Mapping[str, Retriever], k: int = 10) -
     """Rank every probe with every retriever and write ``report-d.json``."""
     qs = load_questions(out / QUESTIONS_FILE)
     labels = json.loads((out / LABELS_FILE).read_text())
-    report = {}
+    report: dict = {}
+    ranked_by: dict[str, dict[str, Sequence[str]]] = {}
     for name, retrieve in retrievers.items():
-        ranked = {q.id: retrieve(q, k) for q in qs}
-        report[name] = score_track(qs, labels, ranked)
+        ranked_by[name] = {q.id: retrieve(q, k) for q in qs}
+        report[name] = score_track(qs, labels, ranked_by[name])
         print(name, "D", json.dumps(report[name]["all"]))
+    if "hybrid" in ranked_by:
+        report["ci_vs_hybrid"] = paired_cis(qs, labels, ranked_by, base="hybrid")
     (out / REPORT_FILE).write_text(json.dumps(report, indent=1))
     return report
+
+
+def paired_cis(
+    qs: Sequence[Question],
+    labels: Mapping[str, Mapping[str, int]],
+    ranked_by: Mapping[str, Mapping[str, Sequence[str]]],
+    *,
+    base: str,
+) -> dict[str, dict[str, list[float]]]:
+    """{retriever: {metric: [delta, lo, hi]}} versus ``base``, paired by probe."""
+
+    def per_q(name: str, metric) -> list[float]:
+        return [metric(labels[q.id], ranked_by[name][q.id]) for q in qs]
+
+    metrics = {"mrr": mrr, "recall@10": lambda g, r: recall_at_k(g, r, 10)}
+    out = {}
+    for name in ranked_by:
+        if name == base:
+            continue
+        out[name] = {
+            m: [round(x, 4) for x in paired_bootstrap(per_q(name, f), per_q(base, f))]
+            for m, f in metrics.items()
+        }
+    return out

@@ -1,10 +1,26 @@
 # Project Status
 
-_Last updated: 2026-12-17 (rebuild: prompt hook skips subagent hand-backs; bench v2 track D; memory_context resume field + max_chars budget)_
+_Last updated: 2026-12-17 (rebuild: hook hand-backs, track D, memory_context resume + budget merged; RRF fusion k=10 / semantic 0.75)_
 
 ## In Flight
 
-**memory_context resume field + max_chars budget (2026-12-17, feature/context-resume-budget, stacked on feature/bench-track-d).**
+**RRF fusion k=10, semantic weight 0.75 (2026-12-17, feature/rrf-fusion; rebuild #4).**
+`search._RRF_K` 60 -> 10 and new `_SEMANTIC_WEIGHT` 0.75 in `_fuse_ranks` (max score
+normalized to `(1 + w)`), chosen by measurement: Phase 0 attribution (fusion lost 120
+of 148 BM25 #1 hits), Phase A grid (k 1-20 x w 0.5-1.0 on track D live + LongMemEval),
+Phase B judged A/B/C on three candidates, then a rerun on the real code. Real code:
+A/B/C MRR 0.540 -> 0.593, nDCG@10 0.480 -> 0.508, R@10 0.532 -> 0.551, latest@1 0.505 ->
+0.63 (hybrid now beats BM25-only there, 0.593 vs 0.568); track D live 0.287 -> 0.352
+(BM25 0.393); LongMemEval M recall_all@5 0.698 -> 0.721. Recall gate unaffected (it
+gates on cosine). Also: track D skips probes whose target is superseded (284 of 1,006),
+and the tuning rig (`bench/v2/knobs.py`, `ci.py`, `sweep.py`, `phase0_d.py`,
+`phase0_lme.py`, `abc_knobs.py`). Open: multi-session recall is a representation gap
+(31% of missed evidence sits past the 40-deep cohort), not a fusion one. Tests:
+`tests/test_fusion_constants.py`, `tests/test_bench_v2_knobs.py`,
+`tests/test_bench_v2_probes.py`; `tests/test_recall_limit_invariance.py`'s tie test now pins
+equal weights, since a weighted fusion no longer ties a swapped rank pair by construction.
+
+**memory_context resume field + max_chars budget (2026-12-17, #248, merged; unreleased).**
 `memory_context` moved to `handlers/context_tool.py` (`recall.py` keeps `memory_recall`); new
 `context_resume.find_resumes` and `handlers/context_budget.fit_payload`. The response gains
 `resume: {namespace: full memory}` (tags `resume` + `start-here`, newest live head of the
@@ -18,17 +34,19 @@ older resume notes ranked, max 39,981, 0 spills, ranked+pinned per load 42.1 -> 
 previous one) and `shipped.py` registers the skill so plain `init` refreshes a stock copy
 (`tests/test_sink_the_ship_resume.py`). Tests: `tests/test_context_resume_budget.py`, `tests/test_context_budget_log.py`. Unreleased.
 
-**Bench v2 track D (2026-12-17, feature/bench-track-d, stacked on fix/hook-agent-message).**
+**Bench v2 track D (2026-12-17, #247, merged; unreleased).**
 `bench/v2/probes.py` wires the v1 unique-phrase probes into v2: stages `mine-d`/`score-d`
 (and `all`), closed-world scoring (every non-target is grade 0, so no judge and $0),
 blocks per phrase position (head/middle/tail), every probe by default (`--n-d` samples;
-200 left a 0.03 MRR gap inside the noise). On the 2026-12-15 snapshot (1,006 probes):
+200 left a 0.03 MRR gap inside the noise); since feature/rrf-fusion, every probe whose
+target is not superseded (722 of 1,006; the live-only baseline is hybrid MRR 0.287).
+At merge, on the 2026-12-15 snapshot (1,006 probes, superseded targets included):
 hybrid MRR 0.206 vs BM25 0.223 vs dense 0.091; R@10 0.429 vs 0.465; dense falls head
 0.141 -> tail 0.040. The snapshot is fully pieced, so production hybrid in the run uses
 the lexically-selected pieces; the gap is the next retrieval target (rebuild item #4).
 Tests: `tests/test_bench_v2_probes.py`.
 
-**Prompt hook skips subagent hand-backs (2026-12-17, fix/hook-agent-message).**
+**Prompt hook skips subagent hand-backs (2026-12-17, #246, merged; unreleased).**
 `recall_gate.strip_notifications` strips `<agent-message from="...">` blocks as well as
 `<task-notification>` (one tag list, one regex; attributes allowed, matching close tag
 required, an unclosed block dropped to the end), so both callers - `prompt_hook._recall`

@@ -138,7 +138,7 @@
 | `storage_derived.py` | `DerivedTables`, the delegation surface for the four satellite tables a memory drags along (tags, access log, embeddings, claims), plus `log_query` for the query log and `log_act` for `query_acts` (which hangs off a question, not a memory row; it stamps the MCP session id, also passes the agent session via `agent_session.current()` so an act can find a hook prompt, and commits). Mixed into `MemoryStore` ahead of `TransactionParticipant`, so it declares what it borrows under `TYPE_CHECKING` only - a real stub would sit earlier in the MRO and shadow the `_commit` it means to call |
 | `tags.py` | The `tags` / `memory_tags` tables. Split from `storage.py` because `memory_import` writes tag rows too and had grown a byte-identical private copy of `get_or_create` |
 | `access.py` | The `access_log` table and the two ways to touch a memory: `record` (a real access, bumps `access_count`) vs `touch` (reactivation only, refreshes the dormancy clock). Conflating them lets a well-connected memory inflate its own ranking |
-| `search.py` | True hybrid engine: BM25 pool, RRF fusion, composite re-rank. Ties break on id, never on iteration order |
+| `search.py` | True hybrid engine: BM25 pool, RRF fusion (`_RRF_K` 10, `_SEMANTIC_WEIGHT` 0.75 on the semantic list; chosen on bench v2, 2026-12-17), composite re-rank. Ties break on id, never on iteration order |
 | `semantic_pool.py` | The cosine ranking cohort, split out when `search.py` crossed 300 lines. `SEMANTIC_COHORT` / `ENTRANT_CAP` are FIXED constants: sizing them by `limit` made a memory's relevance depend on how many rows the caller asked for |
 | `search_common.py` | Shared SQL columns + WHERE-fragment builders |
 | `supersession.py` | `supersedes` edges -> live head. `collapse_superseded` swaps each superseded search hit for its head (`resolved_from`, best score kept; a head failing the filters leaves the old version); `superseded_clause` is the SQL predicate the context buckets use. Edge counts only when the superseder is live, same namespace, not older; fork -> newest head |
@@ -258,9 +258,17 @@ quota). Track D, `bench/v2/probes.py` (stages `mine-d`, `score-d`; also in `all`
 asks for a phrase that occurs in exactly one memory of its namespace (the
 `bench/probes.py` generator proves it by a corpus scan), so it needs no judge, costs
 nothing and is scored closed-world: only the target counts. It runs every probe
-(1,006 on the 2026-12-15 snapshot; `--n-d` samples), split by where the phrase sits
+whose target is not superseded (a superseded target is served as its newest
+version, so its probe would score the right answer as a miss; 722 of 1,006 on the
+2026-12-15 snapshot; `--n-d` samples), split by where the phrase sits
 in its memory (head/middle/tail), and writes only `d_*` files and `report-d.json`.
-Track E, `bench/v2/longmemeval.py`, runs gingugu's hybrid retrieval over
+Tuning rig (dev-only): `knobs.py` is a traced replica of `search()` with the fusion
+knobs exposed (RRF k, semantic weight, cohort, entrant cap, floor), its defaults read
+from production and pinned equal to it by a test; `ci.py` gives paired bootstrap 95%
+CIs; `sweep.py` (`--grid knobs|rrf`) drives `phase0_d.py` (track D, with per-stage
+miss attribution) and `phase0_lme.py` (LongMemEval); `abc_knobs.py` scores candidates
+on the judged tracks A/B/C, lazily judging hits no pool nominated. All $0 except the
+lazy judging. Track E, `bench/v2/longmemeval.py`, runs gingugu's hybrid retrieval over
 public LongMemEval (S or M) at session level, reporting `recall_any`/`recall_all`/
 `ndcg_any` at 5 and 10; `--embed-cache <file>` keeps session vectors in a sqlite
 file across runs, since M is 99% embedding time cold. Snapshots, questions,
