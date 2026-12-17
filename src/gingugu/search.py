@@ -25,6 +25,7 @@ import re
 import sqlite3
 
 from . import decay
+from .chunking import QUERY_STOPWORDS
 from .embeddings import EmbeddingProvider
 from .models import Confidence, Memory
 from .search_common import COLUMNS, build_filters
@@ -54,11 +55,18 @@ def build_match_query(query: str) -> str | None:
     term, and BM25 ranks documents that match more terms higher. This favors
     recall (a natural-language query never returns nothing just because it
     includes words absent from the corpus). Returns None if no usable tokens.
+
+    Filler words (``QUERY_STOPWORDS``) are dropped first, unless nothing else
+    is left. OR-ed in, "what did we say about X" matched nearly every memory on
+    its filler and let a wordy note outrank the topic; on bench v2 dropping
+    them lifted real user prompts' nDCG@10 by 0.036 and left keyword-style
+    agent queries unchanged (tests/test_fts_stopwords.py).
     """
     tokens = [t for t in _TOKEN_RE.split(query.strip()) if t]
     if not tokens:
         return None
-    return " OR ".join(f'"{t}"' for t in tokens)
+    content = [t for t in tokens if t.lower() not in QUERY_STOPWORDS]
+    return " OR ".join(f'"{t}"' for t in (content or tokens))
 
 
 def normalize_bm25(raw: float) -> float:

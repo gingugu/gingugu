@@ -30,7 +30,10 @@ def test_build_match_query_quotes_tokens() -> None:
     assert build_match_query("hello world") == '"hello" OR "world"'
     assert build_match_query("  ") is None
     # A literal "OR" token stays quoted, so it can't act as an FTS operator.
-    assert build_match_query("a OR b") == '"a" OR "OR" OR "b"'
+    # An FTS operator in the text is quoted into a literal, never obeyed. (``or``
+    # and ``and`` are also filler words and are dropped since 2026-12-17, so
+    # NEAR stands in as the operator here.)
+    assert build_match_query("alpha NEAR beta") == '"alpha" OR "NEAR" OR "beta"'
 
 
 def test_search_natural_language_query_ignores_absent_words(

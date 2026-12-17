@@ -300,7 +300,8 @@ this is headed.
 <summary><strong>What happens when my memory store gets big?</strong></summary>
 
 SQLite FTS5 comfortably handles millions of rows. Gingugu adds composite
-re-ranking on top, but only over a small candidate pool (4× limit). For
+re-ranking on top, but only over a small candidate pool (40 keyword matches,
+or `limit` if larger, plus up to 5 semantic-only ones). For
 typical personal/team use it should hold up well — though we haven't
 yet benchmarked at the 100k+ memory scale. Use `memory_consolidate` to
 merge duplicates or summarize clusters when things sprawl.
