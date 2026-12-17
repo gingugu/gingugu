@@ -1,0 +1,92 @@
+"""Security review of the self-test stack (2026-12-17), ``unused``:
+
+- F2: ``git grep -o`` output is streamed and capped per batch
+  (``unused_refs.MAX_OUTPUT_BYTES``); past the cap git is stopped, and every name
+  of that batch not already seen in code is *unchecked*: never labelled dead (it
+  counts as referenced), and the answer says ``totals.unchecked`` and
+  ``complete: false``.
+- Batches are bounded by the total length of their ``-e`` arguments
+  (``unused_refs.ARGV_BUDGET``) as well as by count, so Windows' 32K command line
+  is never exceeded.
+- Source lines are split as ``ast``/``tokenize`` split them, so a form feed cannot
+  shift which line is read as a decorator.
+- ``store.importers`` pages each list by ``limit``/``offset`` and reports totals.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from gingugu.xray import unused_refs, unused_tool
+from tests.test_xray_edit_hook import _repo
+
+
+def test_batches_respect_the_argv_budget():
+    names = [f"name_{i:04d}_" + "x" * 200 for i in range(400)]
+    batches = list(unused_refs._batches(names))
+    assert sum(len(b) for b in batches) == 400
+    for b in batches:
+        assert sum(len(n) + 4 for n in b) <= unused_refs.ARGV_BUDGET
+        assert len(b) <= unused_refs.BATCH
+
+
+def test_capped_output_leaves_names_unchecked_never_dead(tmp_path, monkeypatch):
+    monkeypatch.setenv("MEMORY_DB_PATH", str(tmp_path / "x.db"))
+    monkeypatch.setattr(unused_refs, "MAX_OUTPUT_BYTES", 2_000)
+    files = {
+        "app.py": "def flood():\n    pass\n\ndef _lonely():\n    pass\n",
+        "noise.py": "flood = 1\n" + "flood\n" * 5000,
+    }
+    out = unused_tool.answer(str(_repo(tmp_path, files)), None, 200)
+    labels = {r["symbol"]: r["label"] for r in out["unused"]}
+    assert "flood" not in labels and "_lonely" not in labels  # same batch: unchecked
+    assert out["totals"]["unchecked"] >= 1 and out["complete"] is False
+    assert "unchecked" in out["text"]
+
+
+def test_an_uncapped_run_is_complete(tmp_path, monkeypatch):
+    monkeypatch.setenv("MEMORY_DB_PATH", str(tmp_path / "x.db"))
+    out = unused_tool.answer(str(_repo(tmp_path, {"a.py": "def _gone():\n    pass\n"})), None)
+    assert out["complete"] is True and out["totals"]["unchecked"] == 0
+    assert [r["symbol"] for r in out["unused"]] == ["_gone"]
+
+
+def test_a_form_feed_does_not_hide_a_decorator(tmp_path, monkeypatch):
+    monkeypatch.setenv("MEMORY_DB_PATH", str(tmp_path / "x.db"))
+    src = "x = 1\n\x0c\ndef reg(f):\n    return f\n\n@reg\ndef _hooked():\n    pass\n"
+    out = unused_tool.answer(str(_repo(tmp_path, {"a.py": src})), None)
+    assert "_hooked" not in {r["symbol"] for r in out["unused"]}
+    assert out["totals"]["decorated"] == 1
+
+
+def test_importers_pages_its_lists():
+    from tests.test_xray_new_actions import _brain
+
+    files = [("hub.py", False, False)] + [(f"m{i}.py", False, False) for i in range(30)]
+    edges = [(f"m{i}.py", "hub.py", False) for i in range(30)]
+    conn, sid = _brain(files, edges)
+    from gingugu.xray import store
+
+    out = store.importers(conn, sid, ["hub.py"], limit=10, offset=5)
+    f = out["files"][0]
+    assert f["importers_total"] == 30 and len(f["importers"]) == 10
+    assert f["importers"][0]["path"] == sorted(p for p, _, _ in files[1:])[5]
+
+
+@pytest.mark.parametrize("limit", [0, -1])
+def test_importers_never_returns_a_negative_or_unbounded_page(limit):
+    from gingugu.xray import store
+    from tests.test_xray_new_actions import _brain
+
+    conn, sid = _brain([("a.py", False, False), ("b.py", False, False)], [("b.py", "a.py", False)])
+    f = store.importers(conn, sid, ["a.py"], limit=limit)["files"][0]
+    assert f["importers"] == [] and f["importers_total"] == 1
+
+
+def test_a_timed_out_grep_is_an_error_not_a_partial_count(tmp_path, monkeypatch):
+    from gingugu.xray.scan import XrayError
+
+    monkeypatch.setattr(unused_refs, "TIMEOUT_S", 0.0)
+    repo = _repo(tmp_path, {"a.py": "def _gone():\n    pass\n" * 2000})
+    with pytest.raises(XrayError, match="took over"):
+        unused_refs.count(repo, ["_gone"])

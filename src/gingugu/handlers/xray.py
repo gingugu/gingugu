@@ -185,7 +185,9 @@ def register(mcp, ctx: ServerContext) -> None:
                         return _err(f"files is required for action '{action}'")
                     seeds = local.seeds(named, repo) if repo is not None else named
                     if action == "importers":
-                        out = store.importers(ctx.conn, sid, seeds)
+                        out = store.importers(
+                            ctx.conn, sid, seeds, limit=max(0, limit), offset=max(0, offset)
+                        )
                     else:
                         out = store.blast(ctx.conn, sid, seeds, limit=lim, offset=off)
                 return {"ok": True, "freshness": freshness, **out, "caveat": _CAVEAT}

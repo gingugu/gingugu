@@ -29,6 +29,9 @@ __all__ = ["KEEP", "XrayStoreError", "blast", "find", "importers", "ingest", "ov
 KEEP = 5
 
 
+MAX_FILES = 200  # files one importers call answers for
+
+
 def _meta(row: sqlite3.Row) -> dict:
     parse_errors, skipped = json.loads(row["parse_errors"]), json.loads(row["skipped"])
     missing = [s for s in skipped if s["reason"] not in DELIBERATE]
@@ -244,12 +247,16 @@ def overview(conn, snapshot_id: str, *, top: int = 20, limit=None, offset: int =
     }
 
 
-def importers(conn, snapshot_id: str, files: list[str]) -> dict:
-    """Per known file, its direct importers and direct imports in one snapshot.
-
-    Implicit edges and edges out of a package node are left out, as in
+def importers(
+    conn, snapshot_id: str, files: list[str], *, limit: int = 50, offset: int = 0
+) -> dict:
+    """Per known file, its direct importers and direct imports in one snapshot,
+    each list paged by ``limit``/``offset`` (totals whole), at most ``MAX_FILES``
+    files. Implicit edges and edges out of a package node are left out, as in
     ``overview``'s ``imported_by``; names the snapshot does not hold are ``unknown``.
     """
+    start, stop = max(0, offset), max(0, offset) + max(0, limit)
+    files = list(dict.fromkeys(files))[:MAX_FILES]
     row = _snapshot(conn, snapshot_id)
     _, _, _, links, nodes = _graph(conn, snapshot_id)
     packages = _packages(nodes)
@@ -269,13 +276,14 @@ def importers(conn, snapshot_id: str, files: list[str]) -> dict:
         out.setdefault(ln.src, []).append(ln.dst)
 
     def rows(paths: list[str], edge) -> list[dict]:
-        return [
-            {"path": p, "kind": kinds[edge(p)][0], "certain": kinds[edge(p)][1]}
-            for p in sorted(paths)
-        ]
+        out = []
+        for p in sorted(paths)[start:stop]:
+            kind, certain = kinds.get(edge(p), ("module", False))
+            out.append({"path": p, "kind": kind, "certain": certain})
+        return out
 
     known = []
-    for f in dict.fromkeys(files):
+    for f in files:
         if f not in nodes:
             continue
         a, b = into.get(f, []), out.get(f, [])
@@ -288,5 +296,5 @@ def importers(conn, snapshot_id: str, files: list[str]) -> dict:
                 "imports_total": len(b),
             }
         )
-    unknown = [f for f in dict.fromkeys(files) if f not in nodes]
+    unknown = [f for f in files if f not in nodes]
     return {"files": known, "unknown": unknown, "snapshot": _meta(row)}

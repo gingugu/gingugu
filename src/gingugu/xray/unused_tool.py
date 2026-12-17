@@ -14,6 +14,7 @@ handler, the proxy and the X-ray CLI, like ``callers_tool``.
 from __future__ import annotations
 
 import ast
+import io
 from pathlib import Path
 
 from . import dep_usage, hook_common, local, unused_refs
@@ -39,7 +40,9 @@ def _short(qual: str) -> str:
 
 def _lines(repo: Path, rel: str, cache: dict[str, list[str]]) -> list[str]:
     if rel not in cache:  # capped, and never through a symlink (dep_usage's reader)
-        cache[rel] = dep_usage._read(repo, rel).splitlines()
+        # Lines as ast and tokenize count them: splitlines() also breaks on \x0c and
+        # friends, which would shift which line reads as a decorator.
+        cache[rel] = io.StringIO(dep_usage._read(repo, rel)).readlines()
     return cache[rel]
 
 
@@ -59,8 +62,11 @@ def _foreign_bases(repo: Path, sym, cache: dict[str, list[str]]) -> set[tuple[st
         if not path.endswith(".py") or not any(d[0] == "class" for d in defs.values()):
             continue
         try:
-            tree = ast.parse("\n".join(_lines(repo, path, cache)))
+            tree = ast.parse("".join(_lines(repo, path, cache)))
         except (SyntaxError, ValueError, RecursionError):
+            # Unreadable here (or cut at the read cap): its classes cannot be shown
+            # ours, so none of them is called dead.
+            out |= {(path, q) for q, d in defs.items() if d[0] == "class"}
             continue
         stack: list[tuple[ast.AST, str]] = [(tree, "")]
         while stack:
@@ -150,6 +156,10 @@ def render(data: dict, repo: str) -> str:
         f"{t['maybe external']} maybe external ({t['referenced_by_name']} referenced by "
         f"name, {t['decorated']} decorated, not listed):"
     ]
+    if t["unchecked"]:
+        lines.insert(
+            1, f"{t['unchecked']} unchecked: git grep output passed its cap, none called dead"
+        )
     for r in data["unused"]:
         lines.append(
             f"- {r['label']} {r['kind']} {r['symbol']} {_show(r['path'])}:{r['line']}"
@@ -179,13 +189,18 @@ def answer(
     state = load_config().db_path.parent / "hook-sessions"
     sym = hook_common.symbols(repo, state, session_id)
     rows, decorated = _candidates(repo, sym, rel)
-    refs = unused_refs.count(repo, sorted({_short(r["symbol"]) for r in rows}))
     own = _own(sym)
+    asked = sorted({_short(r["symbol"]) for r in rows})
+    refs, unchecked = unused_refs.count(repo, asked, {n: own[n][0] for n in asked})
     foreign = _foreign_bases(repo, sym, {}) if rows else set()
-    totals = {label: 0 for label in LABELS} | {"referenced_by_name": 0, "decorated": decorated}
+    totals = {label: 0 for label in LABELS}
+    totals |= {"referenced_by_name": 0, "decorated": decorated, "unchecked": 0}
     found = []
     for r in rows:
         name = _short(r["symbol"])
+        if name in unchecked:
+            totals["unchecked"] += 1
+            continue
         code = max(0, refs[name][0] - own[name][0])
         tests = max(0, refs[name][1] - own[name][1])
         label = _label(r, code, tests, foreign)
@@ -197,4 +212,5 @@ def answer(
     found.sort(key=lambda r: (LABELS.index(r["label"]), r["path"], r["line"]))
     start, limit = max(0, offset), min(max(0, limit), MAX_LIMIT)
     out = {"unused": found[start : start + limit], "totals": totals}
+    out["complete"] = not totals["unchecked"]
     return {"ok": True, **out, "text": render(out, repo.name), "caveat": CAVEAT}
