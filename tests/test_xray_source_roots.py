@@ -68,18 +68,19 @@ def test_a_two_level_root_resolves():
 
 def test_a_three_level_directory_is_not_a_root():
     files = {
-        "a/b/c/main.py": "import core.db\n",
+        "main.py": "import core.db\n",  # G1: a file in a/b/c/ would find core as a sibling
         "a/b/c/core/__init__.py": "",
         "a/b/c/core/db.py": "",
     }
     out = _extract(files)
-    assert ("a/b/c/main.py", "a/b/c/core/db.py") not in _edges(out)
+    assert ("main.py", "a/b/c/core/db.py") not in _edges(out)
     assert out.external == 1
 
 
 def test_a_directory_inside_a_package_is_never_a_root():
     files = {
         "pkg/__init__.py": "",
+        "pkg/sub/__init__.py": "",  # G1: a dir with no __init__.py is its scripts' own root
         "pkg/sub/inner/__init__.py": "",
         "pkg/sub/inner/mod.py": "",
         "pkg/sub/user.py": "import inner.mod\n",
@@ -90,9 +91,10 @@ def test_a_directory_inside_a_package_is_never_a_root():
 
 
 def test_a_directory_of_plain_modules_is_not_a_root():
-    files = {"scripts/tool.py": "import helper\n", "scripts/helper.py": ""}
+    # G1: scripts/tool.py would find its sibling; a file elsewhere must not
+    files = {"main.py": "import helper\n", "scripts/tool.py": "", "scripts/helper.py": ""}
     out = _extract(files)
-    assert ("scripts/tool.py", "scripts/helper.py") not in _edges(out)
+    assert ("main.py", "scripts/helper.py") not in _edges(out)
     assert out.external == 1
 
 
@@ -163,8 +165,8 @@ def test_a_layout_with_no_inferred_root_is_byte_identical_to_before():
         "tests/test_a.py": "import pkg.a\n",
     }
     idx = ModuleIndex(list(files))
-    assert idx.view("tests/test_a.py") is idx
     assert idx.view("src/pkg/a.py") is idx
+    assert idx.view("tests/test_a.py").names["pkg.a"] == "src/pkg/a.py"  # G1: a script dir adds
     out = _extract(files)
     assert ("tests/test_a.py", "src/pkg/a.py") in _edges(out)
     assert out.external == 1

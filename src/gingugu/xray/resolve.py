@@ -58,7 +58,8 @@ class ModuleIndex:
         self._paths = paths
         self._inferred = tuple(infer_roots(paths)) if roots is None else ()
         self.roots = (*_SOURCE_ROOTS, *self._inferred) if roots is None else roots
-        self._views: dict[str, ModuleIndex] = {}
+        self._views: dict[tuple[str, ...], ModuleIndex] = {}
+        self._dirs_with_init: set[str] | None = None
         self.names: dict[str, str] = {}
         self._primary: dict[str, str] = {}
         for root in self.roots:  # src/ first: it wins a name collision
@@ -76,15 +77,35 @@ class ModuleIndex:
         self.tops = {n.split(".")[0] for n in self.names}
 
     def view(self, src_path: str) -> ModuleIndex:
-        """The index as seen from ``src_path``: its deepest inferred root first."""
+        """The index as seen from ``src_path``: its script directory first (a
+        directory with no ``__init__.py``, outside the repo root and ``src/``,
+        is on ``sys.path`` for the script it holds), then its deepest inferred
+        root, then the rest."""
         under = [r for r in self._inferred if src_path.startswith(r)]
-        if not under:
+        root = max(under, key=lambda r: r.count("/")) if under else ""
+        here = self._script_dir(src_path)
+        if not under and not here:
             return self
-        root = max(under, key=lambda r: r.count("/"))
-        if root not in self._views:
-            order = (root, *[r for r in self.roots if r != root])
-            self._views[root] = ModuleIndex(self._paths, order)
-        return self._views[root]
+        order = [root, *[r for r in self.roots if r != root]] if root else list(self.roots)
+        if here:
+            order = [here, *[r for r in order if r != here]]
+        key = tuple(order)  # one view per distinct root order, however it was reached
+        if key == self.roots:
+            return self
+        if key not in self._views:
+            self._views[key] = ModuleIndex(self._paths, key)
+        return self._views[key]
+
+    def _script_dir(self, src_path: str) -> str:
+        d = src_path.rpartition("/")[0]
+        if not d or d + "/" == "src/":
+            return ""
+        d += "/"
+        if self._dirs_with_init is None:
+            self._dirs_with_init = {
+                p.rpartition("/")[0] + "/" for p in self._paths if p.endswith("/__init__.py")
+            }
+        return "" if d in self._dirs_with_init else d
 
     @staticmethod
     def _name(path: str, root: str) -> str | None:
