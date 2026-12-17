@@ -52,7 +52,20 @@ def test_superseded_hit_is_replaced_by_its_head(store, namespaces, relations) ->
     assert results[0].resolved_from == [old]
 
 
-def test_head_takes_the_ancestor_rank_and_at_least_its_score(store, namespaces, relations):
+def test_head_takes_the_ancestor_rank_and_at_least_its_score(
+    store, namespaces, relations, monkeypatch
+):
+    # Two searches compare scores, and freshness decays between them: freeze the clock.
+    import gingugu.decay as decay_mod
+
+    frozen = decay_mod.datetime.now(decay_mod.UTC)
+
+    class _Frozen(decay_mod.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return frozen
+
+    monkeypatch.setattr(decay_mod, "datetime", _Frozen)
     ns, old, head = _chain(store, namespaces, relations)
     other = _mem(store, ns, "misc", "one passing zebra mention among many other words here")
     raw = search_mod.search(

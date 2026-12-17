@@ -52,6 +52,8 @@ def _memory_summary(mem: Memory) -> dict:
         data["age"] = age
     if mem.score is not None:
         data["score"] = round(mem.score, 4)
+    if mem.resolved_from:
+        data["resolved_from"] = mem.resolved_from
     return data
 
 
@@ -94,6 +96,8 @@ def _compact_summary(mem: Memory) -> dict:
         data["age"] = age
     if mem.score is not None:
         data["score"] = round(mem.score, 4)
+    if mem.resolved_from:
+        data["resolved_from"] = mem.resolved_from
     return data
 
 

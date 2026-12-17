@@ -47,6 +47,7 @@ def advanced_search(
     orphans: bool = False,
     pinned: bool | None = None,
     embedder: EmbeddingProvider | None = None,
+    include_superseded: bool = False,
 ) -> list[Memory]:
     """Filtered search. With a query, delegates to FTS5 + composite ranking;
     without one, lists by metadata filters ordered by ``sort_by``.
@@ -89,6 +90,7 @@ def advanced_search(
                 weights=weights,
                 decay_lambda=decay_lambda,
                 embedder=embedder,
+                include_superseded=include_superseded,
                 **filters,  # type: ignore[arg-type]
             )
         where, params = build_filters(**filters)  # type: ignore[arg-type]

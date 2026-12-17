@@ -155,3 +155,15 @@ def test_cycle_terminates(store, namespaces, relations) -> None:
 
 def test_unknown_ids_are_ignored(store) -> None:
     assert resolve_heads(store.conn, ["no-such-memory"]) == {}
+
+
+def test_superseder_lookup_drives_from_the_relations_target_index(store) -> None:
+    """Without ANALYZE stats SQLite picked `memories` first and scanned a whole
+    namespace per id (568 ms vs 1.4 ms per 200-id hop). Pin the plan."""
+    from gingugu.supersession import SUPERSEDERS_SQL
+
+    plan = store.conn.execute(
+        "EXPLAIN QUERY PLAN " + SUPERSEDERS_SQL.format(marks="?, ?"), ["a", "b"]
+    ).fetchall()
+    first = plan[0][-1]
+    assert "idx_relations_target" in first, [row[-1] for row in plan]

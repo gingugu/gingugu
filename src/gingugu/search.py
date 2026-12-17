@@ -29,6 +29,7 @@ from .embeddings import EmbeddingProvider
 from .models import Confidence, Memory
 from .search_common import COLUMNS, build_filters
 from .semantic_pool import ENTRANT_CAP, SEMANTIC_COHORT, semantic_pool
+from .supersession import collapse_superseded
 
 logger = logging.getLogger(__name__)
 
@@ -115,8 +116,12 @@ def search(
     orphans: bool = False,
     pinned: bool | None = None,
     embedder: EmbeddingProvider | None = None,
+    include_superseded: bool = False,
 ) -> list[Memory]:
     """True hybrid search re-ranked by the composite decay score.
+
+    Unless ``include_superseded``, a hit that a newer live memory supersedes
+    is replaced by its head before ``limit`` applies (see ``supersession``).
 
     A BM25 candidate pool (FTS5) and an independent semantic candidate
     pool (cosine over stored embeddings, same filters) are fused with RRF
@@ -221,4 +226,6 @@ def search(
     # the same thing every time it is asked, and "which one shows up first" is
     # not a place to leave a coin flip.
     results.sort(key=lambda m: (-(m.score or 0.0), m.id))
+    if not include_superseded:
+        results = collapse_superseded(conn, results, filters, filter_params)
     return results[:limit]
