@@ -193,6 +193,7 @@ src/gingugu/
   storage.py         → memory CRUD (store/update/forget)
   search.py          → hybrid BM25 (FTS5) + semantic ranking
   embeddings.py      → semantic vector generation
+  vector_scan.py     → one vectorized cosine pass (semantic pool + recall sweep)
   context.py         → session priming (memory_context) + spreading activation
   context_resume.py  → which memory is a namespace's resume note (served in `resume`)
   relations.py       → graph edges between memories
