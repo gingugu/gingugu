@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-17 (X-ray self-test: inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; rebuild: RRF fusion k=10 / semantic 0.75)_
+_Last updated: 2026-12-17 (X-ray self-test: inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75)_
 
 ## In Flight
 
@@ -44,6 +44,19 @@ Tests: `tests/test_xray_env_indirect.py`, `test_xray_tables_prose.py`, `test_xra
 `test_xray_entries_config.py`.
 
 **RRF fusion k=10, semantic weight 0.75 (2026-12-17, feature/rrf-fusion; rebuild #4).**
+
+**FTS query drops filler words (2026-12-17, feature/fts-stopwords; rebuild #4 lead 1).**
+`search.build_match_query` drops `chunking.QUERY_STOPWORDS` from the OR-ed FTS query,
+keeping all tokens if only stopwords remain; it feeds `search()` and `search_listing`.
+Measured first (`bench/v2/stopwords_ab.py`, paired CIs, base = RRF k=10/0.75): track B
+(real prompts) nDCG +0.036, R@10 +0.057; track A flat; nothing regressed. Real code after:
+A/B/C nDCG 0.508 -> 0.517, R@10 0.551 -> 0.562, B nDCG 0.378 -> 0.397, latest@1 0.63 ->
+0.64; track D MRR 0.352 -> 0.463 (BM25-only 0.535: it uses the same query builder);
+LongMemEval M recall_all@10 0.798 -> 0.811, multi-session all@10 0.636 -> 0.669. Tests:
+`tests/test_fts_stopwords.py`, `tests/test_bench_v2_stopwords.py`; `tests/test_search.py`'s
+operator-quoting check now uses NEAR (`or` is a stopword).
+
+**RRF fusion k=10, semantic weight 0.75 (2026-12-17, #249, merged; unreleased; rebuild #4).**
 `search._RRF_K` 60 -> 10 and new `_SEMANTIC_WEIGHT` 0.75 in `_fuse_ranks` (max score
 normalized to `(1 + w)`), chosen by measurement: Phase 0 attribution (fusion lost 120
 of 148 BM25 #1 hits), Phase A grid (k 1-20 x w 0.5-1.0 on track D live + LongMemEval),

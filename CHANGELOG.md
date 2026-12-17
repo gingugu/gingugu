@@ -11,6 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Search ignores filler words in the query.** The keyword search OR-ed every word, so
+  "what did we say about the ledger" matched nearly every memory on "what", "did",
+  "we", "say", "about" and "the", and a wordy note could outrank the one about the
+  ledger. Filler words (the same list used to pick which part of a long memory to
+  embed-score) are now dropped unless nothing else is left. Measured on a frozen real
+  brain, on top of the fusion change below: real user prompts nDCG@10 0.378 -> 0.397 and
+  recall@10 0.460 -> 0.488 (+0.036 / +0.057 in the paired A/B, 95% CIs above zero);
+  keyword-style agent queries unchanged; LongMemEval M recall_all@10 0.798 -> 0.811;
+  exact-phrase lookup MRR 0.352 -> 0.463.
+
 - **Search fusion: RRF k=10 (was 60), semantic list weighted 0.75 (was 1.0).** At k=60
   rank 1 and rank 10 differed by about 13% in relevance, so freshness, access and
   confidence decided much of the order and a clear first-place match was routinely
