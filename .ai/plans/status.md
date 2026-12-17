@@ -1,8 +1,23 @@
 # Project Status
 
-_Last updated: 2026-12-17 (bench v2 + track E on feature/bench-v2; supersession burial fix stacked on it as fix/supersession-heads; 0.63.0 released 2026-12-09)_
+_Last updated: 2026-12-17 (bench v2 + track E on feature/bench-v2; supersession burial fix stacked on it as fix/supersession-heads, docs done; 0.63.0 released 2026-12-09)_
 
 ## In Flight
+
+**Supersession burial fix (2026-12-16..17, fix/supersession-heads, stacked on feature/bench-v2;
+local, not pushed).** New `supersession.py`: `collapse_superseded` replaces each ranked hit that has a
+live `supersedes` superseder (not deprecated, same namespace, not older) with its head, walked hop by
+hop; fork -> newest head; an unranked head takes the best replaced score, a ranked one only when
+higher; `resolved_from` (excluded from serialization, added by the summary shapes when set) lists the
+replaced ids; a head failing the call's filters leaves the old version. Runs in `search()` after the
+sort, so `memory_recall`, relevance-sorted `memory_search` and `memory_context`'s task bucket all get
+it; `include_superseded=True` on recall/search keeps the raw ranking (exposed on the tools by
+decision). `superseded_clause` filters the context recency and cross-namespace buckets in SQL. The
+superseder lookup CROSS JOINs from `relations` (568 ms -> 1.4 ms per 200-id hop; plan pinned by a
+test). Tests first on the main thread, Sonnet minion implementation, reviewed. Bench v2: `latest@1`
+0.05 -> 0.505, stale above head 0.825 -> 0.075, overall MRR 0.468 -> 0.540, track A +0.002, B
++0.006 (gate: no drop > 0.01). No migration. Tests: `tests/test_supersession.py`,
+`test_search_supersession.py`, `test_supersession_tools.py`, `test_context_buckets.py`.
 
 **Bench v2 + track E (2026-12-15..17, feature/bench-v2; local, not pushed).** Dev-only graded
 benchmark in `bench/v2/` (see `.ai/memory.md`): tracks A/B mined from a frozen brain's query and

@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`include_superseded` on `memory_recall` and `memory_search`** (default `false`):
+  `true` returns the raw ranking with every version, for history lookups.
 - **Retrieval benchmark v2 (dev-only, `bench/v2/`, not shipped in the wheel).** The v1
   golden sets saturated, so v2 grades rankings instead of checking one target. Questions
   are mined from a frozen brain's own query and prompt logs (tracks A and B) and from its
@@ -23,6 +25,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `latest@1` 0.05 for every retriever: the newest version of a fact was almost never
   ranked first. On LongMemEval M the hybrid retriever finds every relevant session in the
   top 10 for 0.796 of questions, against 0.710 for the paper's BM25.
+
+### Fixed
+
+- **A superseded memory no longer outranks the version that replaced it.** Retrieval
+  scored every version of a fact on its own text, so the old one (usually longer and more
+  read) kept winning: on the bench v2 latest-state track the newest version was ranked
+  first only 5% of the time, with a stale version above it 82.5% of the time.
+  `memory_recall`, `memory_search` (a `query` sorted by relevance) and `memory_context`'s
+  task bucket now replace each superseded hit with its newest live head. The head takes
+  the old version's score (a head already in the results keeps its own when that is
+  higher) and lists the ids it replaced in `resolved_from`; a head the call's filters
+  exclude leaves the old version in place. An edge is followed only when the superseder is not deprecated, lives
+  in the same namespace and is not older than the memory it supersedes; a fork resolves to
+  the newest head. After the fix the newest version is first 50.5% of the time, a stale one
+  above it 7.5%, and overall MRR rises 0.468 to 0.540 with the agent-query and prompt
+  tracks unchanged (+0.002, +0.006).
+- **`memory_context`'s recency and cross-namespace buckets skip superseded memories.** An
+  old version edited after it was replaced topped the recency bucket, and the old version
+  of a pattern held the access history the cross-namespace bucket ranks by. Both are
+  filtered in SQL, so each bucket stays full.
 
 ---
 

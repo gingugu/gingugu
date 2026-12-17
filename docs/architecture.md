@@ -1140,6 +1140,10 @@ recorded in `query_log`, including one that returns nothing.
 - `limit` (optional) — max results (default 10)
 - `include_deprecated` (optional) — also return deprecated memories (stale
   ones are always included; the minimum-confidence filter excludes them)
+- `include_superseded` (optional, default `false`) — return superseded
+  versions as ranked. By default each superseded hit is replaced by its newest
+  live head, which takes the old slot (and score, when higher) and lists the
+  replaced ids in `resolved_from` - see [Superseded hits](#superseded-hits)
 - `include_related` (optional) — also surface memories directly linked to the
   top hits via relations
 - `compact` (optional, default `false`) - same lightweight payload as
@@ -1148,6 +1152,28 @@ recorded in `query_log`, including one that returns nothing.
   compacted too. Use for broad exploratory queries that would otherwise
   exceed MCP clients' tool-result token budgets; compact recalls still
   credit access.
+
+#### Superseded hits
+
+A `supersedes` edge records that one memory replaced another, but each version
+is still ranked on its own text, and the old one usually has more of it and
+more reads. Left alone, the version a caller should not act on wins. After
+ranking, `supersession.collapse_superseded` follows each hit's `supersedes`
+edges to its live head and puts the head in the hit's place:
+
+- an edge counts only when the superseder is not deprecated, is in the same
+  namespace, and is not older than the memory it replaces (misdirected edges
+  exist in real data);
+- a fork (two live replacements) resolves to the newest head;
+- a head that was not ranked takes the best replaced version's score and
+  breakdown; a head already in the list drops the versions it replaced and
+  moves up to their best score when that is higher than its own;
+- `resolved_from` lists the replaced ids in rank order;
+- a head that fails the call's filters (type, tags, dates, confidence,
+  namespace) is not substituted, and the old version stays.
+
+The same applies to `memory_search` with a `query` and to `memory_context`'s
+task bucket. `include_superseded=true` turns it off.
 
 **`capabilities`.** Unless `type` is passed, a second pass scores every
 `capability` memory in the same scope against the query by cosine and returns
@@ -1238,13 +1264,16 @@ memories — the "where we left off" signal — at session start.
 1. **Task-relevant (if `task_hint` provided)** — FTS5 search scoped to
    `namespace`, ranked by composite score. Quota `ceil(limit × 0.5)`.
 2. **Recently written in this namespace** - memories ordered by
-   `updated_at DESC` (pure write recency), excluding `deprecated`. Quota
+   `updated_at DESC` (pure write recency), excluding `deprecated` and
+   superseded memories (an old version edited after it was replaced would
+   otherwise top the bucket). Quota
    `ceil(limit × 0.3)`. Ordered by a *write* timestamp, not `last_accessed`,
    so a freshly-stored memory nobody has read yet still surfaces - which is
    the whole reason this bucket exists. `last_accessed` remains the signal
    for dormancy and access counting.
 3. **Cross-namespace high-confidence patterns** — `type IN ('pattern',
-   'preference')` with `confidence='verified'`, ranked by `access_count`.
+   'preference')` with `confidence='verified'`, ranked by `access_count`,
+   excluding superseded memories (the old version holds the access history).
    Quota 3. Lets a pattern learned in repo A surface in repo B.
 
 Quotas are filled **recency-first**, then task relevance, then cross-namespace
@@ -1734,6 +1763,8 @@ filter/sort listing is not.
 - `created_before` (optional) — date filter
 - `sort_by` (optional) — relevance|created|accessed|decay_score
 - `include_deprecated` (optional) — also return deprecated memories
+- `include_superseded` (optional, default `false`) — same as `memory_recall`'s;
+  applies only to a `query` sorted by relevance
 - `limit` (optional) — max results
 - `compact` (optional, default `false`) — title + ~200-char `summary`
   instead of full content (same semantics as `memory_recall`'s compact mode)
@@ -2856,6 +2887,7 @@ src/gingugu/
 ├── search.py               # Hybrid engine: BM25 pool, RRF fusion, composite re-rank
 ├── semantic_pool.py        # The cosine cohort; fixed constants, not sized by limit
 ├── search_common.py        # Shared SQL columns + WHERE-fragment builders
+├── supersession.py         # Superseded hit -> live head; superseded_clause for SQL buckets
 ├── search_filters.py       # advanced_search: picks the strategy sort_by asks for
 ├── search_listing.py       # Ordered retrieval: by column, score, match set, or id
 ├── embeddings.py           # Vector generation; providers and the encoders themselves

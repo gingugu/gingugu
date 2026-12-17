@@ -403,6 +403,12 @@ read-only suggest half against the write half - to keep both under the
   carries a real search relevance, the others carry a `relevance=0.5`
   placeholder, and pins carry no score at all. Sorting the payload on it sank
   every pin to the bottom.
+- **Retrieval returns the newest version of a superseded fact.**
+  `supersession.collapse_superseded` replaces a ranked hit that has a live
+  `supersedes` superseder with its head (`resolved_from` names what it
+  replaced), and `memory_context`'s recency and cross-namespace buckets drop
+  superseded rows in SQL. `include_superseded=True` on recall/search keeps the
+  raw ranking.
 - `memory_search` is the precision path: explicit filters (tags, type, date,
   confidence), sort order, and exact fetch-by-`ids` (requested order,
   deprecated included, `missing` reported) - the companion to
@@ -1690,6 +1696,19 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   and stay out of the semantic ranking, so a deep call cannot reshuffle a shallow
   one. Ties break on id for the same reason: RRF maps swapped rank pairs to
   identical floats, and the winner must not depend on set iteration order.
+- **A superseded hit is replaced by its head, not demoted (2026-12-16).** Bench v2
+  track C measured the burial: some version of the chain was ranked first in 118 of
+  200 latest-state questions but the head in only 10, and `latest@1` was 0.05. A
+  score penalty would still let a strongly matching old version win and would need
+  tuning; replacing it puts the head where the evidence said the fact belongs, and
+  `resolved_from` keeps the substitution visible. The head takes the better score,
+  so it never ranks lower than the version it replaced. Forks go to the newest head.
+  Edge rules (superseder not deprecated, same namespace, not older) come from the
+  real graph: of 1,631 edges, 92 had a deprecated superseder, 27 crossed namespaces
+  and 4 pointed backwards in time. `include_superseded` is exposed on the tools, not
+  kept internal, so a history lookup is possible without a separate path. Measured:
+  `latest@1` 0.05 -> 0.505, stale above the head 0.825 -> 0.075, track A/B MRR
+  within +0.01.
 - **A long memory gets vectors for what the encoder never read, and cosine never
   picks among them.** The encoder truncates at a fixed token window - 512 for
   bge-small, 510 of content - with no error and no log; measured on a real
