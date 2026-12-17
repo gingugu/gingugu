@@ -11,6 +11,10 @@ from __future__ import annotations
 import json
 
 import pytest
+
+from bench.dataset import FixtureMemory, FixtureRelation, GoldenDataset
+from bench.dataset import Question as V1Question
+from bench.runner import build_fixture_db
 from bench.v2.latest import (
     build_question_prompt,
     find_chains,
@@ -19,10 +23,6 @@ from bench.v2.latest import (
     parse_question,
     stale_above_head,
 )
-
-from bench.dataset import FixtureMemory, FixtureRelation, GoldenDataset
-from bench.dataset import Question as V1Question
-from bench.runner import build_fixture_db
 
 
 def _m(key, age, ns="gingugu", conf="verified"):
