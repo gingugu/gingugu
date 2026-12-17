@@ -10,7 +10,7 @@ the checkout is, like ``table_tool``; switch ``MEMORY_XRAY_DEPS``.
 from __future__ import annotations
 
 from ..config import load_config
-from . import dep_locks, dep_map, dep_reach, dep_reach_tool, dep_scan, local
+from . import dep_locks, dep_map, dep_reach, dep_reach_tool, dep_scan, dep_usage, local
 from .brief import _safe
 from .dep_facts import (  # noqa: F401 - re-exported
     MAX_FILE_BYTES,
@@ -34,13 +34,18 @@ CAVEAT = (
     "Packages are matched to manifests by name: PEP 503 spelling and a short alias table "
     "for Python, the module path prefix for Go. Any manifest in the repo counts for "
     "its ecosystem, not only the nearest one. A package imported only dynamically, or "
-    "used only as a CLI or plugin, shows as 'imported nowhere'. Names and line numbers only."
+    "used in no way the scan recognises shows as 'imported nowhere'. Use as a CLI (package.json "
+    "scripts), a pytest plugin, a config ([tool.x] table, x.config.* file), a @types pack or a "
+    "stylesheet import is recognised from those signals and shown as used_as. Names and line "
+    "numbers only."
 )
 
 
 def _flag(decls: list[Declared], importers: int, source: int) -> str | None:
     if not decls:
         return NOT_DECLARED
+    if all(d.build for d in decls):
+        return None  # a build requirement: needed to build, imported or not
     if all(d.dev for d in decls) and source:
         return DEV_IN_SOURCE
     return NOWHERE if importers == 0 else None
@@ -80,6 +85,11 @@ def _rows(decls: list[Declared], imports: dict[str, list[tuple]]) -> tuple[list[
                 "_files": files,
             }
         )
+    _sort(rows)
+    return rows, per_file
+
+
+def _sort(rows: list[dict]) -> None:
     rows.sort(
         key=lambda r: (
             r["flag"] is None,
@@ -89,7 +99,19 @@ def _rows(decls: list[Declared], imports: dict[str, list[tuple]]) -> tuple[list[
             r["name"],
         )
     )
-    return rows, per_file
+
+
+def _mark_used(repo, manifests: dict, decls: list[Declared], rows: list[dict]) -> None:
+    """Rows declared but imported nowhere that the repo shows used another way
+    (CLI, plugin, config, types, css) lose the flag and gain ``used_as``."""
+    try:
+        found = dep_usage.find(repo, manifests, decls, rows)
+    except Exception:  # noqa: BLE001 - evidence is a bonus: the plain flag stands without it
+        return
+    for r in rows:
+        if r["_key"] in found and r["flag"] == NOWHERE:
+            r["flag"], r["used_as"] = None, found[r["_key"]]
+    _sort(rows)
 
 
 def _enrich(rows: list[dict], idx: dep_locks.Index) -> None:
@@ -141,7 +163,9 @@ def answer(
     rel = [p for p in local.seeds(named, repo) if p] if named else None
     manifests, lockfiles = _read(repo)
     imap = dep_map.read(repo, load_config().db_path.parent / "hook-sessions")
-    rows, per_file = _rows(dep_scan.declared(manifests), dep_map.third_party(imap, manifests))
+    decls = dep_scan.declared(manifests)
+    rows, per_file = _rows(decls, dep_map.third_party(imap, manifests))
+    _mark_used(repo, manifests, decls, rows)
     locks = dep_locks.locked(lockfiles)
     idx = dep_locks.Index(locks)
     _enrich(rows, idx)

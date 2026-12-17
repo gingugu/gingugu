@@ -10,13 +10,15 @@ SQL is not read: prose and Python imports look the same. No value is kept.
 
 from __future__ import annotations
 
+import io
 import re
+import tokenize
 from typing import NamedTuple
 
 Pairs = list[tuple[str, int]]
 
 # Bump on any change to what a file yields: it retires every cached entry.
-SCAN_VERSION = 2
+SCAN_VERSION = 3
 
 # An identifier: optional quote, optional ``schema.`` prefix, the name, optional quote.
 # The name must end where an identifier ends: one running into ``{``/``$`` is a
@@ -154,6 +156,28 @@ def _add(out: Pairs, found: list[tuple[int, str]], number: int) -> None:
             out.append((name, number))
 
 
+def _blank_py(text: str) -> str:
+    """``text`` with each Python comment replaced by spaces; lines do not move."""
+    lines = text.splitlines(keepends=True)
+    try:
+        for tok in tokenize.generate_tokens(io.StringIO(text).readline):
+            if tok.type == tokenize.COMMENT:
+                row, col = tok.start[0] - 1, tok.start[1]
+                line = lines[row]
+                end = len(line.rstrip("\r\n"))
+                lines[row] = line[:col] + " " * (end - col) + line[end:]
+    except (tokenize.TokenError, IndentationError, SyntaxError):
+        return text
+    return "".join(lines)
+
+
+def _blank_c(text: str) -> str:
+    """``text`` with each ``//``, ``/*`` or ``*`` comment line emptied."""
+    return "\n".join(
+        "" if ln.lstrip().startswith(("//", "/*", "*")) else ln for ln in text.split("\n")
+    )
+
+
 def scan_text(rel: str, text: str) -> tuple[Pairs, Pairs, Pairs]:
     """(defines, drops, uses) of ``text`` as the file ``rel``."""
     defines: Pairs = []
@@ -163,6 +187,10 @@ def scan_text(rel: str, text: str) -> tuple[Pairs, Pairs, Pairs]:
     if which is None:
         return defines, drops, uses
     kw = _ANY_CASE if which == "sql" else _UPPER
+    if which == "py":
+        text = _blank_py(text)
+    elif which in ("js", "go"):
+        text = _blank_c(text)
     for number, line in enumerate(text.splitlines(), 1):
         d, x, u = _line(line, kw)
         _add(defines, d, number)

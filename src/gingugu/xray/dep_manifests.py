@@ -18,6 +18,7 @@ class Entry(NamedTuple):
     line: int  # 1-based
     dev: bool = False
     indirect: bool = False
+    build: bool = False  # [build-system].requires: needed to build, never one-sided
 
 
 _REQ = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*(.*)$")
@@ -47,7 +48,9 @@ def _header(lines: list[str], table: str) -> int:
     return next((i for i, ln in enumerate(lines) if pat.match(ln)), 0)
 
 
-def _toml_list(lines: list[str], items: object, start: int, dev: bool) -> list[Entry]:
+def _toml_list(
+    lines: list[str], items: object, start: int, dev: bool, build: bool = False
+) -> list[Entry]:
     out: list[Entry] = []
     if not isinstance(items, list):
         return out
@@ -61,7 +64,7 @@ def _toml_list(lines: list[str], items: object, start: int, dev: bool) -> list[E
             if hit <= len(lines) and quote + item + quote in lines[hit - 1]:
                 at = hit
                 break
-        out.append(Entry(parsed[0], parsed[1], at, dev))
+        out.append(Entry(parsed[0], parsed[1], at, dev, build=build))
     return out
 
 
@@ -80,6 +83,11 @@ def pyproject(text: str) -> list[Entry]:
             start = _header(lines, "project.optional-dependencies")
             for items in extras.values():
                 out += _toml_list(lines, items, start, False)
+    system = data.get("build-system")
+    if isinstance(system, dict):
+        out += _toml_list(
+            lines, system.get("requires"), _header(lines, "build-system"), False, True
+        )
     groups = data.get("dependency-groups")
     if isinstance(groups, dict):
         start = _header(lines, "dependency-groups")

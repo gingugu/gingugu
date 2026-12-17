@@ -26,6 +26,7 @@ class Declared(NamedTuple):
     line: int  # 1-based line of the declaration
     dev: bool = False  # a dev group, devDependencies, requirements-dev*.txt
     indirect: bool = False  # go.mod `// indirect`: transitive, never "imported nowhere"
+    build: bool = False  # [build-system].requires: never a one-sided finding
 
 
 MANIFESTS = ("pyproject.toml", "requirements*.txt", "package.json", "go.mod")
@@ -88,7 +89,9 @@ def declared(manifests: dict[str, bytes]) -> list[Declared]:
     out: list[Declared] = []
     for path in sorted(manifests):
         eco, entries = _parse(path, manifests[path])
-        out += [Declared(eco, e.name, e.spec, path, e.line, e.dev, e.indirect) for e in entries]
+        out += [
+            Declared(eco, e.name, e.spec, path, e.line, e.dev, e.indirect, e.build) for e in entries
+        ]
     return out
 
 

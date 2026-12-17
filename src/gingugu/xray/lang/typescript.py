@@ -32,6 +32,16 @@ _TEST_FILE = re.compile(r"\.(test|spec)\.[cm]?[jt]sx?$")
 _TEST_DIRS = ("__tests__", "tests", "test")
 
 
+_TOOL_CONFIG = re.compile(r"^[^.].*\.config\.(?:js|cjs|mjs|ts|cts|mts)$")
+
+
+def _loaded_by_tool(rel: str) -> bool:
+    """A ``<name>.config.<js|ts...>`` file or a ``.d.ts``: a tool or the compiler
+    loads it, nothing imports it."""
+    base = rel.rsplit("/", 1)[-1]
+    return base.endswith(".d.ts") or _TOOL_CONFIG.match(base) is not None
+
+
 def is_test(path: str) -> bool:
     p = PurePosixPath(path)
     return any(part in _TEST_DIRS for part in p.parts[:-1]) or bool(_TEST_FILE.search(p.name))
@@ -85,7 +95,9 @@ class TypeScriptAdapter:
         entries = mf.entries(raws)
         for rel, raw in raws.items():
             lang = "typescript" if rel.endswith(TS_EXTENSIONS) else "javascript"
-            out.files.append(FileInfo(rel, is_test(rel), rel in entries, lang))
+            out.files.append(
+                FileInfo(rel, is_test(rel), rel in entries or _loaded_by_tool(rel), lang)
+            )
             if raw["err"]:
                 out.parse_errors.append(rel)
             out.dynamic += raw["dyn"]

@@ -89,6 +89,9 @@ def render(data: dict, name: str) -> str:
         flag = f" - {r['flag']}" if r["flag"] else ""
         used = f"used {r['uses']}x in {r['files']} files"
         lines.append(f"- {r['name']}: defined in {r['defines']}, {used}{flag}")
+    n = t.get("tests_only", 0)
+    if n:
+        lines.append(f"{n} test-fixture table{'s' if n != 1 else ''} not listed")
     return _fit(lines)
 
 
@@ -130,9 +133,11 @@ def _flag(m: table_map.TableMap, name: str) -> str | None:
         return "not in the files read" if m.unread else "defined nowhere here"
     if uses and table_map.dropped(m, name):
         return "dropped, still used"
+    if defines and not uses:
+        return "used nowhere here"
     defining = {f for f, _ in defines}
     if defines and not any(f not in defining for f, _ in uses):
-        return "used nowhere here"
+        return "used only where defined"
     return None
 
 
@@ -153,16 +158,19 @@ def _tables(m: table_map.TableMap, limit: int) -> dict:
         "dropped, still used": 1,
         "used nowhere here": 2,
         None: 3,
+        "used only where defined": 3,
         "tests only": 4,
     }
     rows.sort(key=lambda r: (order[r["flag"]], r["name"]))
+    listed = [r for r in rows if r["flag"] != "tests only"]
     return {
-        "tables": rows[: min(max(0, limit), MAX_LIMIT)],
+        "tables": listed[: min(max(0, limit), MAX_LIMIT)],
         "totals": {
             "tables": len(rows),
             "defined_nowhere": sum(r["flag"] == "defined nowhere here" for r in rows),
             "dropped_still_used": sum(r["flag"] == "dropped, still used" for r in rows),
             "used_nowhere": sum(r["flag"] == "used nowhere here" for r in rows),
+            "used_only_where_defined": sum(r["flag"] == "used only where defined" for r in rows),
             "tests_only": sum(r["flag"] == "tests only" for r in rows),
         },
     }
