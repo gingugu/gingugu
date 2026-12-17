@@ -120,3 +120,21 @@ def test_stdlib_http_server_methods_are_entries_with_their_routes(repo):
     out = surface_tool.answer(repo, None, 200)
     posts = [e for e in out["entries"] if e["path"] == "app/webui.py" and e["method"] == "POST"]
     assert len(posts) == 1 and posts[0]["route"] == ""
+
+
+def test_a_registrar_handed_a_factory_call_serves_the_route(tmp_path, monkeypatch):
+    monkeypatch.setenv("MEMORY_DB_PATH", str(tmp_path / "x.db"))
+    files = {
+        "svc/__init__.py": "",
+        "svc/paths.py": 'TOKEN_PATH = "/token/derive"\n',
+        "svc/app.py": (
+            "def endpoint(store):\n    def handle(request):\n        return store\n    return handle\n"
+            "def build(app, store):\n"
+            "    from .paths import TOKEN_PATH\n"
+            '    app.add_route(TOKEN_PATH, endpoint(store), methods=["POST"])\n'
+        ),
+    }
+    repo = str(_repo(tmp_path, files))
+    assert "POST /token/derive" in " | ".join(_served(repo))
+    entry = next(e for e in surface_tool.answer(repo, None, 50)["entries"] if e["kind"] == "http")
+    assert entry["resolved"] and entry["handler"].endswith("endpoint")

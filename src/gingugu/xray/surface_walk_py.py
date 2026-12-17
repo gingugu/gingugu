@@ -230,8 +230,13 @@ class Surface:
             if "." not in label and not (args and self._names.text(args[0]) is not None):
                 return  # a bare `path(x)` is Django's only with a literal route
             args = args[1:]
+        # A factory call answers only on a receiver registrar (app.add_route): Django's
+        # bare path("x/", include(...)) hands over a URLconf, not a handler.
+        factory = "." in label and cat.entry_kind("python", label) == "http"
         for arg in [*args, *(k.value for k in node.keywords)]:
             target = klass.handler(arg, cls)
+            if target is None and factory and isinstance(arg, ast.Call):
+                target = klass.handler(arg.func, cls)  # endpoint(store): the factory answers
             if target is None:
                 continue
             form, x, y = target
