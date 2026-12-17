@@ -10,7 +10,18 @@ from .knobs import DEFAULT, Knobs
 BASE = "base"
 
 
-def configs() -> dict[str, Knobs]:
+def configs(grid: str = "knobs") -> dict[str, Knobs]:
+    """``knobs``: one variable at a time. ``rrf``: RRF k x semantic weight.
+
+    The ``rrf`` grid exists because the one-at-a-time sweep found k still
+    improving at its smallest value (10) and never tried k with w_sem together.
+    """
+    if grid == "rrf":
+        out = {BASE: DEFAULT}
+        for k in (1, 3, 5, 10, 15, 20):
+            for w in (0.5, 0.75, 1.0):
+                out[f"rrf_k={k},w_sem={w}"] = Knobs(rrf_k=k, w_sem=w)
+        return out
     out = {BASE: DEFAULT}
     for v in (10, 20, 30, 100):
         out[f"rrf_k={v}"] = Knobs(rrf_k=v)

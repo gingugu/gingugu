@@ -54,7 +54,12 @@ def _score(target: str, final: list[str]) -> dict[str, float]:
 
 
 def run(
-    conn: sqlite3.Connection, out: Path, embedder, limit: int | None = None, live: bool = False
+    conn: sqlite3.Connection,
+    out: Path,
+    embedder,
+    limit: int | None = None,
+    live: bool = False,
+    grid: str = "knobs",
 ) -> dict:
     qs = load_questions(out / QUESTIONS_FILE)[:limit]
     labels = json.loads((out / LABELS_FILE).read_text())
@@ -64,7 +69,7 @@ def run(
         # 1,006 probes. ``live`` keeps only probes whose target is current.
         qs = [q for q in qs if not _superseded(conn, next(iter(labels[q.id])))]
     w = dict(_DEFAULT_WEIGHTS)
-    cfgs = configs()
+    cfgs = configs(grid)
     scores = {name: {m: [] for m in METRICS} for name in [*cfgs, "rel_only"]}
     rows, mismatches = [], 0
     for q in qs:
@@ -103,7 +108,13 @@ def run(
         "top1_lost": _counts(rows, "top1_lost"),
         "sweep": summarize(scores, METRICS),
     }
-    name = "phase0-d" + ("-live" if live else "") + (f"-smoke{limit}" if limit else "") + ".json"
+    name = (
+        "phase0-d"
+        + ("-live" if live else "")
+        + ("" if grid == "knobs" else f"-{grid}")
+        + (f"-smoke{limit}" if limit else "")
+        + ".json"
+    )
     (out / name).write_text(json.dumps({**report, "rows": rows}, indent=1))
     return report
 
@@ -150,12 +161,13 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--limit", type=int)
     ap.add_argument("--live", action="store_true", help="only probes whose target is current")
+    ap.add_argument("--grid", default="knobs", choices=["knobs", "rrf"])
     a = ap.parse_args()
     from gingugu.embeddings import FastEmbedProvider
 
     conn = sqlite3.connect(f"file:{a.db}?immutable=1", uri=True)
     conn.row_factory = sqlite3.Row
-    report = run(conn, a.out, FastEmbedProvider(), a.limit, a.live)
+    report = run(conn, a.out, FastEmbedProvider(), a.limit, a.live, a.grid)
     print(json.dumps({k: v for k, v in report.items() if k != "sweep"}, indent=1))
 
 

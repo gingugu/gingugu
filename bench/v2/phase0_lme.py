@@ -65,9 +65,9 @@ def evidence_rows(inst, conn, sid_to_mid, prep, base) -> list[dict]:
     return out
 
 
-def run(instances, embedder, out: Path, tag: str) -> dict:
+def run(instances, embedder, out: Path, tag: str, grid: str = "knobs") -> dict:
     w = dict(_DEFAULT_WEIGHTS)
-    cfgs = configs()
+    cfgs = configs(grid)
     scores = {n: {m: [] for m in METRICS} for n in [*cfgs, "rel_only"]}
     rows, mismatches, t0 = [], 0, time.time()
     for i, inst in enumerate(instances):
@@ -162,6 +162,7 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--limit", type=int)
     ap.add_argument("--type", help="only this question_type")
+    ap.add_argument("--grid", default="knobs", choices=["knobs", "rrf"])
     a = ap.parse_args()
     from gingugu.embeddings import FastEmbedProvider
 
@@ -173,7 +174,9 @@ def main() -> None:
     insts = insts[: a.limit]
     tag = "" if a.limit is None and a.type is None else f"-{a.type or 'all'}-{a.limit or 'n'}"
     emb = CachedEmbedder(FastEmbedProvider(), a.embed_cache)
-    report = run(insts, emb, a.out, tag)
+    if a.grid != "knobs":
+        tag += f"-{a.grid}"
+    report = run(insts, emb, a.out, tag, a.grid)
     print(json.dumps({k: v for k, v in report.items() if not k.startswith("sweep")}, indent=1))
 
 

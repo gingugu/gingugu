@@ -119,3 +119,15 @@ def test_track_d_report_carries_paired_cis_against_hybrid():
     cis = paired_cis(qs, labels, {"hybrid": hybrid, "bm25": worse}, base="hybrid")
     delta, lo, hi = cis["bm25"]["mrr"]
     assert delta == -0.5 and lo == hi == -0.5
+
+
+def test_rrf_grid_crosses_k_with_semantic_weight_around_base():
+    from bench.v2.sweep import BASE, configs
+
+    grid = configs("rrf")
+    assert grid[BASE] == DEFAULT
+    assert grid["rrf_k=5,w_sem=0.5"] == Knobs(rrf_k=5, w_sem=0.5)
+    ks = {c.rrf_k for n, c in grid.items() if n != BASE}
+    assert ks == {1, 3, 5, 10, 15, 20}
+    assert len(grid) == 1 + 6 * 3
+    assert configs() == configs("knobs"), "the default grid is unchanged"
