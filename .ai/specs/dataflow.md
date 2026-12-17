@@ -943,7 +943,8 @@ read `env_map.read` (no budget: every handled file) and answer locally:
 ```
 files given -> per file: reads [{name, set_in: [path:line]}], sets [{name, read_by: [...]}]
 no files    -> every name {reads, sets, flag}: 'never set here' first, then 'never read
-               here', then by name; limit capped at 200; text <= 8800 chars
+               here', then by name; names only test files touch are counted in totals.tests_only,
+               not listed; limit capped at 200; text <= 8800 chars
 both        -> unread: up to 10 files too big to read or cut at the name cap; while any
                exist the files mode says 'set in no file read' / 'read by no file read', the
                no-files flags become 'not set / not read in any file read', and
@@ -981,8 +982,10 @@ files given -> per file: defines [{name, used_by: [...]}], drops [{name, used_by
                uses [{name, defined_in: [path:line], dropped_in: [path:line]}]
 no files    -> every table {name, defines, uses, files, flag} (counts): 'defined nowhere here'
                (or 'not in the files read' while any file is unread), 'dropped, still used',
-               'used nowhere here' first, then by name, 'tests only' last; totals {tables,
-               defined_nowhere, dropped_still_used, used_nowhere, tests_only};
+               'used nowhere here' first, then by name ('used only where defined' sorts with
+               the unflagged), 'tests only' counted and not listed; totals {tables,
+               defined_nowhere, dropped_still_used, used_nowhere, used_only_where_defined,
+               tests_only};
                limit capped at 200; text <= 8800 chars
 both        -> unread: files too big to read or cut at the 200-name cap (TableMap.unread);
                while any exist nothing is called 'defined nowhere', and the text names them
@@ -1015,7 +1018,8 @@ lookup      -> python import -> distribution via the alias table; go import path
                (declared packages bringing in a locked undeclared import) and depth
                (0 declared+locked; shortest hops from via otherwise; None without a graph)
 no files    -> every package, flagged ones first ('not declared', 'dev dependency, imported
-               by source', 'declared, imported nowhere'), then by source importers; totals
+               by source', 'declared, imported nowhere'; a row used without an import carries used_as
+               {how, path, line} and no flag, see dep_usage), then by source importers; totals
                {packages, not_declared, dev_in_source, imported_nowhere, locked, lockfiles}; limit capped at
                200; text <= 8800 chars; each row + exposed_entries (entries whose call-graph
                reach touches its source importers; null when the symbol graph cannot build)
