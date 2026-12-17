@@ -356,7 +356,7 @@ memory_excerpt(memory_id, query? , start?, end?, max_matches, context_chars)
 ## Context (session priming)
 
 ```
-memory_context(namespace | "ns1,ns2,…", task_hint, limit, compact)
+memory_context(namespace | "ns1,ns2,…", task_hint, limit, compact, max_chars)
   → pinned memories load FIRST, unranked and additive to limit (cap 20/ns)
   → context.py selects top-N per namespace by relevance-to-hint + value signals
   → the recency and cross-namespace buckets drop superseded memories in SQL
@@ -368,7 +368,13 @@ memory_context(namespace | "ns1,ns2,…", task_hint, limit, compact)
     each memory is stamped with its home namespace
   → the pin loop emits its OWN instance; "highest-scoring wins" governs only
     the ranked tails, so a pin never arrives carrying another bucket's score
-  → spreading activation wakes related dormant memories
+  → context_resume.find_resumes: each namespace's resume note (tags resume + start-here,
+    newest live head of its supersedes chain) is served in full under `resume`, and every
+    candidate/head id is kept out of the ranked list
+  → context_budget.fit_payload trims to max_chars (default 40,000): drop namespace_id,
+    cap tags at 5, drop ranked memories from the end; pins and `resume` never trim;
+    `truncated` / `over_budget` report it
+  → touch, query_log and spreading activation run on the memories actually returned
   → returns the working set the agent should hold for the session
     (compact=true: title + ~200-char summary instead of full content,
     plus the derived `age` - the protocol mandates compact here, so dropping
@@ -1796,6 +1802,8 @@ memory_store with metadata.promoted_from   (handlers/memory.py → promote.store
 
 memory_context (multi-namespace)
   → merge_namespace_context → drop_promoted_copies: a copy whose source id is in the load goes
+  → find_resumes over the loaded namespaces: resume notes leave the merged list, each
+    namespace's current one goes to the `resume` field; fit_payload trims to max_chars
 ```
 
 Stage 1 = insert + skip-already-promoted. Stage 2 (consolidate near-dupes into

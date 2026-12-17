@@ -946,8 +946,8 @@ The cost of these filters is real and bounded: a wait on an unnamed lowercase
 noun ("waiting on the vendor") no longer fires. Measured against a live
 751-memory corpus the trade moved precision from 0.65 to 0.79.
 
-Surfaced in two places: each `memory_context` result may carry
-`review_hints: [...]`, and `memory_stats` returns a `review` block
+Surfaced in two places: each `memory_context` result in `memories` may carry
+`review_hints: [...]` (the `resume` entry does not), and `memory_stats` returns a `review` block
 (`review_suggested` count + a sample of entries, 5 by default, plus
 `reviewed_as_history`, the memories a reviewer marked) for a
 namespace-wide audit. For a full reconciliation sweep, raise the sample cap
@@ -1206,6 +1206,25 @@ A `task_hint`, when given, is recorded in `query_log` (`tool='context'`).
   full `content` is replaced by a whitespace-normalized ~200-char `summary`
   excerpt and bookkeeping fields (raw timestamps, `access_count`) are dropped.
   Pull the full body with `memory_recall` when a memory matters.
+- `max_chars` (optional, default 40,000; `<= 0` is a structured error) - budget
+  for the JSON payload. Claude Code saves an MCP text result over 50,000
+  characters to a file, so an oversized load defeats its purpose. When over, the
+  payload drops `namespace_id` from each memory, caps tags at 5, then drops ranked
+  memories from the end. Pins and `resume` are never trimmed. `truncated`
+  (`dropped`, `fields`, `tags_capped_at`) reports what was cut, and `over_budget`
+  (`max_chars`, `pinned_chars`, `resume_chars`) appears when pins plus the resume
+  note alone exceed it. Touch, `query_log` and spreading activation run on the
+  memories actually returned.
+
+**`resume`.** The response always carries `resume: {namespace: memory}` - the full
+resume note for each loaded namespace that has one, even under `compact`, `{}` when
+none. A resume note carries both tags `resume` and `start-here`; if it has been
+superseded, the newest live head of its chain is served (the head need not keep the
+tags), and the newest head per namespace wins. Every resume candidate and served head
+is removed from the ranked `memories`, without refilling the slot. Ranking could not
+find it: on 339 real session starts it was in the top 3 of 1.8% of loads (median
+position 38), and payloads reached 58.3K characters (0.9% past 50K); with `resume` and
+`max_chars` it was delivered 276/276 and the largest payload was 39,981.
 
 Every returned memory carries `age` — a human-readable interval such as
 `"2 days ago"`, derived at serialization time. It survives `compact` mode
@@ -2844,7 +2863,7 @@ src/gingugu/
 │   ├── harness_global.py   # User-level delegation block in ~/.claude/CLAUDE.md + docs/delegation.md
 │   ├── harness_claude_md.py # The harness block in a repo's CLAUDE.md
 │   ├── settings.py         # Non-destructive .claude/settings.json merge
-│   ├── shipped.py          # sha256 of every shipped hook template; a stock old copy is refreshed
+│   ├── shipped.py          # sha256 of every shipped hook + skill template; a stock old copy is refreshed
 │   └── templates/harness/  # Hooks, minions, skill, .ai/ scaffold, CLAUDE.md block
 │
 │   # ── CLI face (human-facing commands only; machine paths never import it) ──
@@ -2901,6 +2920,7 @@ src/gingugu/
 ├── excerpt.py              # Reading inside one memory: offsets + literal matches
 ├── context.py              # memory_context: pinned tier + quota'd intent buckets
 ├── context_buckets.py      # Where those buckets' rows come from, one fetcher per intent
+├── context_resume.py       # Which memory is a namespace's resume note (resume+start-here, chain head)
 │
 │   # ── Graph ─────────────────────────────────────────────────────
 ├── relations.py            # Typed edges + hub-dampened 1-hop traversal
@@ -2988,7 +3008,9 @@ src/gingugu/
     ├── forget.py           # memory_forget; a hard delete takes `confirm`
     ├── hints.py            # Write-time similar + relation hints; memory_update's follow-ups
     ├── review_update.py    # memory_update(review=) -> the metadata the mark implies
-    ├── recall.py           # recall / context
+    ├── recall.py           # memory_recall
+    ├── context_tool.py     # memory_context: loads, merge, resume field, budget
+    ├── context_budget.py   # fit_payload: trims a context payload to max_chars
     ├── capability_view.py  # Stamps capability {run, path, exists} onto reads + the lane entries
     ├── context_merge.py    # Pure merge of per-namespace context loads: pins, then ranked tails; drops a crew copy whose source is loaded
     ├── search.py           # search
@@ -3012,7 +3034,7 @@ src/gingugu/
 
 Dev-only tooling lives at the repo root and never ships in the wheel: `bench/`
 (the golden-set retrieval benchmark, plus `bench/v2/`: LLM-graded tracks mined from a frozen brain,
-a judge-free unique-phrase probe track and a LongMemEval adapter), `scripts/` (`release.py`, `fleet.py`, `cli_demo.py` (plays every
+a judge-free unique-phrase probe track, a LongMemEval adapter and `context_payload.py`, which replays real `memory_context` calls and reports payload size and resume delivery), `scripts/` (`release.py`, `fleet.py`, `cli_demo.py` (plays every
 CLI effect and the loop), and `live_rig.py`, which runs this checkout's hook doorway, hook and server live in a
 throwaway Claude Code project on a scratch brain) and `ui/` (the Memory Explorer source,
 whose built bundle is what `webui.py` serves).

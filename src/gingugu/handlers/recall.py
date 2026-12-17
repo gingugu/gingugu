@@ -1,10 +1,8 @@
-"""Memory retrieval tool handlers: recall, context.
+"""Memory retrieval tool handler: recall.
 
-The read side of the memory surface. Both tools fetch existing memories and
-fire spreading activation to wake the related cluster. ``memory_recall``
-credits its seeds as a real access; ``memory_context`` is a protocol-driven
-read and only refreshes the dormancy clock (see the handler docstring).
-Mutating handlers live in ``memory.py``.
+Fetches existing memories and fires spreading activation to wake the related
+cluster, crediting its seeds as a real access. ``memory_context`` lives in
+``context_tool.py``. Mutating handlers live in ``memory.py``.
 
 All handlers wrap their work in try/except and return structured dict
 responses — the MCP server must never crash the client flow.
@@ -14,14 +12,10 @@ from __future__ import annotations
 
 import logging
 
-from .. import context as context_mod
-from .. import grants
 from .. import search as search_mod
-from ..models import Confidence, Memory, MemoryType
+from ..models import Confidence, MemoryType
 from . import ServerContext
-from .board import unread_note
 from .capability_view import lane_entries, stamp_capabilities
-from .context_merge import merge_namespace_context
 from .helpers import (
     _attach_review_hints,
     _collect_related,
@@ -34,15 +28,6 @@ from .scope import read_scope, run_widening
 from .summaries import _summarizer
 
 logger = logging.getLogger(__name__)
-
-
-def _default_context_names(ctx: ServerContext) -> list[str]:
-    """What an omitted ``namespace`` loads: the configured one, or under a
-    scoped token whose grant does not cover it, every namespace it can read."""
-    try:
-        return [ctx.namespaces.resolve_name(None)]
-    except grants.AccessDenied:
-        return [ns.name for ns in ctx.namespaces.list()]
 
 
 def register(mcp, ctx: ServerContext) -> None:
@@ -181,120 +166,3 @@ def register(mcp, ctx: ServerContext) -> None:
         except Exception as exc:
             logger.exception("memory_recall failed")
             return _err(f"memory_recall failed: {exc}")
-
-    @mcp.tool()
-    def memory_context(
-        namespace: str | None = None,
-        task_hint: str | None = None,
-        limit: int | None = None,
-        compact: bool = False,
-        explain: bool = False,
-    ) -> dict:
-        """Load the most relevant memories for the current session. Call this at session
-        start with a brief description of the current task to prime the agent with
-        useful context. Combines relevance to the task hint with recency, confidence,
-        and access frequency to select the top memories. Also triggers spreading
-        activation to wake related dormant memories.
-
-        ``namespace`` accepts a single name or a comma-separated list (e.g.
-        "crow,my-project"): a multi-namespace call loads every namespace in one
-        shot and de-duplicates memories that surface in more than one, and each
-        memory is stamped with its source ``namespace``. ``limit`` applies per
-        namespace and defaults to MEMORY_AUTO_CONTEXT_LIMIT (10). ``task_hint``
-        is a short description of what you are working on (e.g. "fix auth bug")
-        — omit to surface generally high-value memories. ``compact=True``
-        returns title + a ~200-char ``summary`` instead of full content — pull
-        the full body with memory_recall when a memory matters.
-
-        Context loads refresh each surfaced memory's dormancy clock but do not
-        count as real accesses: ``access_count`` is reserved for
-        memory_recall/memory_search hits, so protocol-driven session-start
-        loads don't inflate ranking signals.
-
-        A surfaced memory may carry ``review_hints`` — advisory signals that
-        its content describes point-in-time state (an open PR, a "waiting on"
-        note, a passed expiry date) that hasn't been confirmed recently.
-        Reconcile with memory_update / memory_forget if it's no longer true.
-
-        ``explain=True`` adds a ``score_breakdown`` to each memory: the weighted
-        terms ``score`` is the sum of, plus ``type_boost`` where the
-        architecture/decision boost applied. It is the way to see which bucket a
-        memory came from: the recency and cross-namespace buckets are scored
-        with a synthetic relevance, so a constant relevance term across several
-        hits means they were selected for recency or reach, not for matching the
-        task hint. Pinned memories carry no breakdown: they never entered the
-        ranking at all."""
-        try:
-            requested = _split_csv(namespace)
-            ns_names = list(dict.fromkeys(requested)) or _default_context_names(ctx)
-            eff_limit = limit if limit is not None else ctx.config.auto_context_limit
-
-            # Load each namespace, de-duplicating across them: a memory that
-            # surfaces in several loads (typically via the cross-namespace
-            # pattern bucket) keeps its highest-scoring instance. De-dup decides
-            # which *instance* survives, never where it sits - ordering is the
-            # merge's job below.
-            best: dict[str, Memory] = {}
-            pins: list[Memory] = []
-            tails: list[list[Memory]] = []
-            loaded_total = 0
-            for name in ns_names:
-                # Session start in a fresh workspace is the one read that should
-                # bootstrap its namespace, so get_or_create is intentional here.
-                ns = ctx.namespaces.get_or_create(name)
-                loaded = context_mod.build_context(
-                    ctx.conn,
-                    namespace_id=ns.id,
-                    task_hint=task_hint,
-                    limit=eff_limit,
-                    weights=ctx.config.weights,
-                    decay_lambda=ctx.config.decay_lambda,
-                    embedder=ctx.store.embedder,
-                )
-                loaded_total += len(loaded)
-                # build_context prepends this namespace's own pins. A memory
-                # pinned in a *different* namespace can also reach the ranked
-                # tail via the cross-namespace bucket, so match on namespace_id
-                # too rather than trusting the flag alone.
-                ns_pins = [m for m in loaded if m.pinned and m.namespace_id == ns.id]
-                pin_ids = {m.id for m in ns_pins}
-                pins.extend(ns_pins)
-                tails.append([m for m in loaded if m.id not in pin_ids])
-                for mem in loaded:
-                    current = best.get(mem.id)
-                    if current is None or (mem.score or 0.0) > (current.score or 0.0):
-                        best[mem.id] = mem
-
-            results = merge_namespace_context(pins, tails, best)
-            ctx.store.load_tags(results)
-            seed_ids = [m.id for m in results]
-            # A context load is a protocol-driven read, not a real access:
-            # refresh the dormancy clock only (no access_count bump, no
-            # access_log row) so session-start loads don't inflate ranking.
-            ctx.store.touch_many(seed_ids)
-            ctx.store.log_query("context", task_hint, seed_ids, ns_names)
-            # Spreading activation: surfacing context wakes the related cluster.
-            _spread_activation(ctx, seed_ids)
-
-            ns_name_by_id = {n.id: n.name for n in ctx.namespaces.list()}
-            summarize = _summarizer(compact=compact, explain=explain)
-            summaries = []
-            for mem in results:
-                summary = summarize(mem)
-                summary["namespace"] = ns_name_by_id.get(mem.namespace_id, mem.namespace_id)
-                summaries.append(_attach_review_hints(summary, mem, ctx.conn))
-            stamp_capabilities(ctx, summaries)
-
-            payload: dict = {"ok": True, "count": len(results), "memories": summaries}
-            if len(ns_names) == 1:
-                payload["namespace"] = ns_names[0]
-            else:
-                payload["namespaces"] = ns_names
-                payload["duplicates_removed"] = loaded_total - len(results)
-            mail = unread_note(ctx)
-            if mail is not None:
-                payload["board"] = mail
-            return payload
-        except Exception as exc:
-            logger.exception("memory_context failed")
-            return _err(f"memory_context failed: {exc}")

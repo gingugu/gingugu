@@ -32,8 +32,9 @@ Gingugu is your long-term brain. Memory is split into **three layers**:
 ### Session start
 1. `memory_context(namespace="crow[,<persona>],<project>[,<project2>…]", task_hint=…)`
    — one call loads the shared layer, your persona, and every repo in the workspace,
-   de-duplicated across namespaces. Load them all speculatively rather than
-   asking which one to focus on. Add `compact=true` for a lighter payload and
+   de-duplicated across namespaces; each project's current resume note arrives in
+   the `resume` field, and the payload stays under `max_chars` (40,000). Load them
+   all speculatively rather than asking which one to focus on. Add `compact=true` for a lighter payload and
    pull full bodies with `memory_recall` as needed.
 2. `memory_stats(namespace="crow[,<persona>],<project>[,<project2>…]")` - the same
    namespace list as step 1, in one call: global health once plus each
@@ -193,6 +194,7 @@ src/gingugu/
   search.py          → hybrid BM25 (FTS5) + semantic ranking
   embeddings.py      → semantic vector generation
   context.py         → session priming (memory_context) + spreading activation
+  context_resume.py  → which memory is a namespace's resume note (served in `resume`)
   relations.py       → graph edges between memories
   consolidation.py   → merge / summarize / deduplicate clusters
   decay.py           → dormancy as a resting signal (NEVER auto-forgets)
@@ -228,6 +230,7 @@ src/gingugu/
   handlers/          → MCP tool handlers: memory.py, promote.py (memory_promote),
                        fence.py, capability_view.py, forget.py, hints.py,
                        recall.py, search.py, stats.py, scope.py, excerpt.py,
+                       context_tool.py (memory_context), context_budget.py,
                        context_merge.py, relations.py, relation_ops.py,
                        consolidate.py, dream.py, admin.py, credentials.py,
                        tripwires.py, review_update.py (`memory_update(review=)`),
