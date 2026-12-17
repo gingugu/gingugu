@@ -4,6 +4,22 @@ _Last updated: 2026-12-17 (X-ray self-test: `unused`, `importers`, `summary`, ov
 
 ## In Flight
 
+**X-ray self-test, security review fixes (2026-12-17, across the three self-test branches; local, not pushed).**
+A `security-reviewer` pass on the stack found no injection, traversal, env-value leak or
+cross-namespace exposure, and seven resource and hygiene findings, all fixed with tests
+(`tests/test_xray_hostile_deps_env.py`, `tests/test_xray_resolve_overlay.py`,
+`tests/test_xray_unused_hostile.py`). PR1: manifest lines by a moving cursor that stays on its
+line (20,000 package.json deps 17 s -> <1 s), `dep_scan.valid_name` (<=214 chars of
+`[A-Za-z0-9._@/+~!-]`, else dropped before rendering), `dep_usage` indexes each file once and
+caps idle rows at 2,000 and fstat-checks reads, `env_py` caps same-named defs at 8; the
+committed baseline run was scrubbed of a local path in the commit that added it, and the harness
+records only an exception's class. PR2: `resolve._Overlay` - a script directory's view is its own
+subtree on the shared view (3,000 dirs 65 s -> <1 s, answers identical). PR3: `unused_refs`
+streams `git grep` under a 64 MB cap per batch and a tracked timer kill, batches by argv length
+(24,000) for Windows, and leaves capped names `unchecked` (never dead; `complete: false`);
+`unused_tool` splits lines as tokenize does; `store.importers` pages by `limit`/`offset`, at most
+200 files. Self-test still 21/21; suite 6174 passed.
+
 **X-ray self-test, PR3: unused, importers, summary (2026-12-17, feature/xray-selftest-unused, stacked on feature/xray-selftest-calls-routes; local, not pushed).**
 Self-test 15/20 -> 21/21 (check U4 added; the answer key moved from `bench/xray/checks.py` to
 `bench/xray/key.json`, because a code file naming a dead fixture is a text reference that `unused` rightly

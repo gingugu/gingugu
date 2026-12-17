@@ -1011,13 +1011,18 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   outside test files that has no non-test caller (a self call and test callers do not count; dunder
   names, entry-point handlers and decorated definitions are skipped, the decorated counted), counts each
   remaining short name's word-bounded text occurrences in tracked code (`git grep -I -o -w -F`, one
-  call per 500 names, 60 s, argv list never a shell, results minus the definitions' own occurrences)
+  streamed call per batch of 500 names or 24,000 argument characters - Windows' 32K command line -
+  60 s with the timer kill tracked explicitly, output capped at 64 MB a batch, argv list never a
+  shell, results minus the definitions' own occurrences; past the cap a name with no code occurrence
+  beyond its definitions is `unchecked`: never labelled, counted in `totals.unchecked`, and the
+  answer says `complete: false`)
   and labels the rest: a name still in code is `referenced_by_name` (counted, not listed); no code
   mention but a test caller or test mention is `tests only`; else `maybe external` for a public
   method or a class with a base no repo class is named (a library subclass; by short name, a lower
   bound), else `dead`. Rows carry `text_refs` `{code, tests}` and `test_callers`, sort by label then
   path and line, and page by `limit` (cap 200) and `offset`; text <= 8800 chars. Source is read through
-  `dep_usage`'s capped no-symlink reader. `importers` is `store.importers(conn, snapshot_id, files)`:
+  `dep_usage`'s capped no-symlink reader. `importers` is `store.importers(conn, snapshot_id, files, limit=, offset=)` (each list paged,
+  totals whole, at most 200 files):
   per known file its direct importers and imports (`path`, `kind`, `certain`) with totals, implicit
   edges and edges out of a package node left out, as in `overview`'s `imported_by`; names the snapshot
   does not hold are `unknown`. Being snapshot-backed it needs no disk, so it takes a `fingerprint`,

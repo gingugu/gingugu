@@ -852,14 +852,17 @@ code_xray unused (stdio handler, or the proxy; serve refuses) | the xray CLI
   → candidates: every definition outside test files, minus dunder names, entry-point handlers
     and decorated ones (counted), with no non-test caller (a self call does not count);
     `files` keeps only definitions in them
-  → unused_refs.count: per batch of 500 short names, one `git grep -I -o -w -F` over tracked code
-    files (60 s), occurrences as [code, tests]; each definition's own occurrence is subtracted
+  → unused_refs.count: per batch (500 short names or 24,000 argument chars), one streamed
+    `git grep -I -o -w -F` over tracked code files (60 s, 64 MB output cap), occurrences as
+    [code, tests]; each definition's own occurrence is subtracted; past the cap, names with no
+    code occurrence beyond their definitions are unchecked (never labelled; totals.unchecked,
+    complete: false)
   → label: code mention left -> dropped, counted in referenced_by_name; else test caller or
     test mention -> 'tests only'; else public method or library subclass (a Python class with a
     base no repo class is named) -> 'maybe external'; else 'dead'
   → rows {path, symbol, kind, line, test_callers, label, text_refs{code, tests}} sorted by label,
     path, line; paged by limit (cap 200) / offset; totals {dead, tests only, maybe external,
-    referenced_by_name, decorated} are whole; text <= 8800 chars
+    referenced_by_name, decorated, unchecked} are whole; complete; text <= 8800 chars
 summary=True (any action, handler or proxy) -> summary.shrink: scalars + totals/text/caveat/
   freshness/snapshot, `summary: true` added; an answer with ok not true is returned unchanged
 ```

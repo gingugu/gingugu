@@ -1978,7 +1978,8 @@ tests, each with minimum hops, rank and `certain`. `overview` (`top`, `limit`,
 `imported_by`, `lang` and `kind`, the file count per language (`languages`),
 files no test or entry point reaches, and `test_only` (code tests reach and no entry point does,
 with `test_only_total`). `importers` (`files`) lists each file's direct importers and direct imports
-with edge kind and certainty, read from the snapshot like `blast`, so it takes a `fingerprint`. Any
+with edge kind and certainty, each list paged by `limit`/`offset` with whole totals (at most 200
+files a call), read from the snapshot like `blast`, so it takes a `fingerprint`. Any
 action takes `summary: true`, which keeps only its scalars, `totals`, `text`, `caveat`, `freshness`
 and `snapshot` (`xray/summary.py`). `refresh` rebuilds
 (replacing a snapshot whose graph differs); `ingest` stores a `payload`.
@@ -1998,7 +1999,9 @@ library has no call edge. `code_xray` `unused` (`xray/unused_tool.py`, `unused_r
 `callers`: `gingugu serve` refuses it, the proxy answers it, `gingugu xray unused` prints it) takes
 every definition outside test files with no non-test caller, skipping dunder names, entry-point
 handlers and decorated definitions, and counts the word-bounded occurrences of its name in tracked
-code with one `git grep` per 500 names. A name still mentioned in code is counted (`referenced_by_name`)
+code with one streamed `git grep` per batch (500 names or 24,000 characters of arguments, output
+capped per batch; past the cap a name not yet seen in code is `unchecked`, never called dead, and
+the answer says `complete: false`). A name still mentioned in code is counted (`referenced_by_name`)
 and not listed. The rest is `tests only` (a test calls or mentions it), `maybe external` (a public
 method, or a class whose base no repo class is named, which a library may instantiate; matched by short
 name) or `dead`, each with its `text_refs`. The caveat says what it is: candidates to inspect, not

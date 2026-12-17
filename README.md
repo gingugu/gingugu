@@ -207,8 +207,10 @@ does. Entries are named by what they answer to (`http POST /users`, an MCP tool 
 code mentions by name, each labelled `dead`, `tests only` or `maybe external` (a public method a library
 may call, or a class subclassing a library class) with the text references found; names mentioned in
 code and decorated definitions are counted, not listed. The call graph is a lower bound, so these are
-candidates to inspect, not verdicts. `action: "importers"` gives a file's direct importers and direct
-imports from the snapshot, and `overview` also lists `test_only`: code that tests reach and no entry
+candidates to inspect, not verdicts. On a repo whose `git grep` output passes a cap, the names it
+could not check are `unchecked` (never called dead) and the answer says `complete: false`.
+`action: "importers"` gives a file's direct importers and direct imports from the snapshot, paged by
+`limit`/`offset`, and `overview` also lists `test_only`: code that tests reach and no entry
 point does. Any action takes `summary: true` to return only its scalars, totals, text, caveat,
 freshness and snapshot.
 `action: "variants"` (or `gingugu xray variants`) compares the files tracked by sibling checkouts that are flavours of this repo (`app-us`, `app-gov`, `app-eu`), found by name, and reports drift as changed lines over lines, with the files that differ most and the files only one side has. Only names and counts are reported; no file content leaves the machine.
