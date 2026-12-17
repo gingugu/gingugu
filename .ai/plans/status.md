@@ -1,8 +1,20 @@
 # Project Status
 
-_Last updated: 2026-12-09 (0.63.0 released; X8d dependency hooks, X8c compromise reach, X4 drift slice 1, governance bands slice 1 + `gingugu dream bands`, and `gingugu dream` acts on a remote brain - all on local branches, unreleased; 0.62.0 released 2026-12-04)_
+_Last updated: 2026-12-17 (bench v2 + track E on feature/bench-v2; supersession burial fix stacked on it as fix/supersession-heads; 0.63.0 released 2026-12-09)_
 
 ## In Flight
+
+**Bench v2 + track E (2026-12-15..17, feature/bench-v2; local, not pushed).** Dev-only graded
+benchmark in `bench/v2/` (see `.ai/memory.md`): tracks A/B mined from a frozen brain's query and
+prompt logs, track C latest-state questions from `supersedes` chains, top-20 pools per retriever,
+Sonnet judge 0-2 via `claude -p` with a grade cache and a reversed-order retry for a dropped grade,
+Haiku 10% agreement check (78.3% exact, kappa 0.61 on 5,862 items), lazy judging of unpooled hits at
+score time. Track E: LongMemEval S/M adapter, `--embed-cache` sqlite vector cache (M uncached was
+~29 h, 99% ONNX). Baseline on the 2026-12-15 snapshot (6,354 memories, 1,400 questions): hybrid MRR
+0.468, nDCG@10 0.447, R@10 0.506; `latest@1` 0.05 for all retrievers, a stale version above the
+head 82.5% of the time - the burial bug, fixed in the stacked entry below. LongMemEval M (470
+scored): hybrid recall_all@5/@10 0.698/0.796 vs the paper's BM25 0.634/0.710 and our plain BM25
+0.689/0.762; weakest on multi-session (recall_all@5 0.496). Tests: `tests/test_bench_v2_*.py`.
 
 **X8d dependency X-ray in the hooks (2026-12-07, feature/x8d-dep-hooks, stacked on X8c; board row 1a; RELEASED in 0.63.0).**
 Read hook: a `Packages:` line per file (where declared, locked version; undeclared first, then dev

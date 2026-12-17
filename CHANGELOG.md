@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Retrieval benchmark v2 (dev-only, `bench/v2/`, not shipped in the wheel).** The v1
+  golden sets saturated, so v2 grades rankings instead of checking one target. Questions
+  are mined from a frozen brain's own query and prompt logs (tracks A and B) and from its
+  `supersedes` chains (track C, "what is the current state of X"). Each retriever's top 20
+  is pooled and graded 0-2 by a Claude judge, a 10% sample is re-graded by a second model
+  for agreement, and scoring reports MRR, nDCG@10, R@1/R@10, `latest@1` and
+  `stale_above_head`. Grades are cached, so a rerun pays only for new candidates. Track E
+  runs the hybrid retriever over the public LongMemEval benchmark (S or M), with an
+  optional embedding cache. First baseline on a 6,354-memory brain: hybrid MRR 0.468, and
+  `latest@1` 0.05 for every retriever: the newest version of a fact was almost never
+  ranked first. On LongMemEval M the hybrid retriever finds every relevant session in the
+  top 10 for 0.796 of questions, against 0.710 for the paper's BM25.
+
 ---
 
 ## [0.63.0] - 2026-12-09

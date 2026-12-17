@@ -238,6 +238,26 @@ backdates a row so a graded-age cohort can be expressed; backdating is
 deliberately a bench-layer concern and never a parameter on `MemoryStore.create`.
 Generated sets hold real memory content and stay in `bench/local/`.
 
+**`bench/v2/`** is the graded successor, built because the v1 golden sets saturated
+(recall@5 1.000 on the real brain) and could not see ranking regressions. Against a
+frozen snapshot of a real brain it mines questions from the brain's own logs -
+track A (agent `memory_recall`/`memory_search` queries), track B (user prompts,
+subagent hand-backs dropped), track C (latest-state questions from `supersedes`
+chains, scored by `latest@1` and `stale_above_head`) - pools the top 20 of each
+retriever (hybrid, BM25, dense), and has a Claude judge (`claude -p`, Sonnet)
+grade every candidate 0-2. Grades are cached by (question, memory, prompt
+version), so a rerun pays only for new candidates; a batch whose answer drops a
+grade is retried in reverse order. A Haiku pass re-grades a 10% sample for
+agreement (exact %, kappa on grade 2), and `score` lazily judges any top-10 hit
+the pool never saw, so a retrieval change is graded on what it actually returns.
+Run: `uv run python -m bench.v2.run --db <snapshot.db> --out bench/local/v2 all`
+(stages `mine`, `pool`, `judge`, `agree`, `score`; it draws on the caller's Claude
+quota). Track E, `bench/v2/longmemeval.py`, runs gingugu's hybrid retrieval over
+public LongMemEval (S or M) at session level, reporting `recall_any`/`recall_all`/
+`ndcg_any` at 5 and 10; `--embed-cache <file>` keeps session vectors in a sqlite
+file across runs, since M is 99% embedding time cold. Snapshots, questions,
+judgments and reports stay in gitignored `bench/local/v2/`.
+
 ---
 
 ## MCP Tool Surface
