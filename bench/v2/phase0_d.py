@@ -53,9 +53,16 @@ def _score(target: str, final: list[str]) -> dict[str, float]:
     return {"rr": 1.0 / r if r else 0.0, "hit@1": float(r == 1), "hit@10": float(r is not None)}
 
 
-def run(conn: sqlite3.Connection, out: Path, embedder, limit: int | None = None) -> dict:
+def run(
+    conn: sqlite3.Connection, out: Path, embedder, limit: int | None = None, live: bool = False
+) -> dict:
     qs = load_questions(out / QUESTIONS_FILE)[:limit]
     labels = json.loads((out / LABELS_FILE).read_text())
+    if live:
+        # Since 0.64.0 a superseded target is served as its newest version, by
+        # design; a probe aimed at it scores that as a miss. Measured: 284 of
+        # 1,006 probes. ``live`` keeps only probes whose target is current.
+        qs = [q for q in qs if not _superseded(conn, next(iter(labels[q.id])))]
     w = dict(_DEFAULT_WEIGHTS)
     cfgs = configs()
     scores = {name: {m: [] for m in METRICS} for name in [*cfgs, "rel_only"]}
@@ -96,9 +103,16 @@ def run(conn: sqlite3.Connection, out: Path, embedder, limit: int | None = None)
         "top1_lost": _counts(rows, "top1_lost"),
         "sweep": summarize(scores, METRICS),
     }
-    name = "phase0-d.json" if limit is None else f"phase0-d-smoke{limit}.json"
+    name = "phase0-d" + ("-live" if live else "") + (f"-smoke{limit}" if limit else "") + ".json"
     (out / name).write_text(json.dumps({**report, "rows": rows}, indent=1))
     return report
+
+
+def _superseded(conn: sqlite3.Connection, mid: str) -> bool:
+    from gingugu.supersession import superseded_clause
+
+    sql = f"SELECT 1 FROM memories m WHERE m.id = ? AND {superseded_clause('m')}"
+    return conn.execute(sql, (mid,)).fetchone() is not None
 
 
 def _rank(target: str, final: list[str]) -> int | None:
@@ -135,12 +149,13 @@ def main() -> None:
     ap.add_argument("--db", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--live", action="store_true", help="only probes whose target is current")
     a = ap.parse_args()
     from gingugu.embeddings import FastEmbedProvider
 
     conn = sqlite3.connect(f"file:{a.db}?immutable=1", uri=True)
     conn.row_factory = sqlite3.Row
-    report = run(conn, a.out, FastEmbedProvider(), a.limit)
+    report = run(conn, a.out, FastEmbedProvider(), a.limit, a.live)
     print(json.dumps({k: v for k, v in report.items() if k != "sweep"}, indent=1))
 
 

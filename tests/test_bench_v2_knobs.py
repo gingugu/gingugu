@@ -105,3 +105,17 @@ def test_a_miss_is_bucketed_by_the_first_stage_that_lost_it():
     assert bucket("x", ["x"], t(bm25={"x": 3}, fused={"x": 14})) == "fusion_out"
     assert bucket("x", ["a"] * 20 + ["x"], t(bm25={"x": 21}, fused={"x": 15})) == "pool_not_lifted"
     assert bucket("x", ["x"], t(bm25={"x": 2}, fused={"x": 4}, comp={"x": 12})) == "composite_out"
+
+
+def test_track_d_report_carries_paired_cis_against_hybrid():
+    from bench.v2.probes import paired_cis
+    from bench.v2.schema import Question
+
+    qs = [Question(id=f"q{i}", track="D", query="x", namespaces=(), asked_at=None,
+                   source="probe:head:t") for i in range(6)]  # fmt: skip
+    labels = {q.id: {f"t{q.id}": 2} for q in qs}
+    hybrid = {q.id: [f"t{q.id}"] for q in qs}
+    worse = {q.id: ["other", f"t{q.id}"] for q in qs}
+    cis = paired_cis(qs, labels, {"hybrid": hybrid, "bm25": worse}, base="hybrid")
+    delta, lo, hi = cis["bm25"]["mrr"]
+    assert delta == -0.5 and lo == hi == -0.5

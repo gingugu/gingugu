@@ -28,6 +28,8 @@ from pathlib import Path
 
 from bench import probes as v1_probes
 
+from .ci import paired_bootstrap
+from .metrics import mrr, recall_at_k
 from .pool import Retriever
 from .schema import Question, load_questions, save_questions
 from .score import aggregate
@@ -100,10 +102,37 @@ def stage_score_d(out: Path, retrievers: Mapping[str, Retriever], k: int = 10) -
     """Rank every probe with every retriever and write ``report-d.json``."""
     qs = load_questions(out / QUESTIONS_FILE)
     labels = json.loads((out / LABELS_FILE).read_text())
-    report = {}
+    report: dict = {}
+    ranked_by: dict[str, dict[str, Sequence[str]]] = {}
     for name, retrieve in retrievers.items():
-        ranked = {q.id: retrieve(q, k) for q in qs}
-        report[name] = score_track(qs, labels, ranked)
+        ranked_by[name] = {q.id: retrieve(q, k) for q in qs}
+        report[name] = score_track(qs, labels, ranked_by[name])
         print(name, "D", json.dumps(report[name]["all"]))
+    if "hybrid" in ranked_by:
+        report["ci_vs_hybrid"] = paired_cis(qs, labels, ranked_by, base="hybrid")
     (out / REPORT_FILE).write_text(json.dumps(report, indent=1))
     return report
+
+
+def paired_cis(
+    qs: Sequence[Question],
+    labels: Mapping[str, Mapping[str, int]],
+    ranked_by: Mapping[str, Mapping[str, Sequence[str]]],
+    *,
+    base: str,
+) -> dict[str, dict[str, list[float]]]:
+    """{retriever: {metric: [delta, lo, hi]}} versus ``base``, paired by probe."""
+
+    def per_q(name: str, metric) -> list[float]:
+        return [metric(labels[q.id], ranked_by[name][q.id]) for q in qs]
+
+    metrics = {"mrr": mrr, "recall@10": lambda g, r: recall_at_k(g, r, 10)}
+    out = {}
+    for name in ranked_by:
+        if name == base:
+            continue
+        out[name] = {
+            m: [round(x, 4) for x in paired_bootstrap(per_q(name, f), per_q(base, f))]
+            for m, f in metrics.items()
+        }
+    return out
