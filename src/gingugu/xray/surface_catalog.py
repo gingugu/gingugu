@@ -15,6 +15,8 @@ The language key is the adapter's: "python", "typescript" (TS and JS), "go".
 
 from __future__ import annotations
 
+import re
+
 # Most dangerous first: the order the map is read in.
 CATEGORIES = ("exec", "eval", "deserialize", "sql", "fs", "secret", "net", "db")
 KINDS = ("http", "mcp", "cli", "task", "main", "lambda")
@@ -119,7 +121,8 @@ PY_CALL_ONLY = frozenset({"add_resource", "register"})
 PY_VIEW_METHODS = ("get", "post", "put", "patch", "delete", "head", "options")
 # Single names that mean something with no receiver: a decorator, or the walk's own
 # label for a script's `if __name__ == "__main__":` block.
-_PY_BARE = {"shared_task": "task", "__main__": "main"}
+_PY_BARE = {"shared_task": "task", "__main__": "main", "route_table": "http"}
+_DO_VERB = re.compile(r"do_[A-Z]{3,10}\Z")  # http.server: the method is the HTTP verb
 _JS_VERBS = _HTTP - {"api_route", "websocket"} | {"all"}
 JS_RECEIVERS = frozenset({"app", "router", "server", "fastify", "hono"})
 _JS_MCP_RECV = frozenset({"server", "mcp", "mcpServer"})
@@ -184,7 +187,7 @@ def entry_kind(lang: str, label: str) -> str | None:
         if last in _PY_REGISTRARS:
             return _PY_REGISTRARS[last]
         if len(parts) == 1:
-            return _PY_BARE.get(last)
+            return _PY_BARE.get(last) or ("http" if _DO_VERB.match(last) else None)
         return _PY_LAST.get(last)
     if lang == "typescript":
         if len(parts) == 1:

@@ -845,6 +845,29 @@ code_xray variants (stdio handler, or the proxy; serve refuses) | the xray CLI
   → rows sorted by drift; names and counts only, no file content leaves the machine
 ```
 
+`unused` reads the hook symbol cache and the checkout, locally:
+
+```
+code_xray unused (stdio handler, or the proxy; serve refuses) | the xray CLI
+  → unused_tool.answer(path, files, limit, offset): hook_common.symbols(repo, state)
+  → candidates: every definition outside test files, minus dunder names, entry-point handlers
+    and decorated ones (counted), with no non-test caller (a self call does not count);
+    `files` keeps only definitions in them
+  → unused_refs.count: per batch (500 short names or 24,000 argument chars), one streamed
+    `git grep -I -o -w -F` over tracked code files (60 s, 64 MB output cap), occurrences as
+    [code, tests]; each definition's own occurrence is subtracted; past the cap, names with no
+    code occurrence beyond their definitions are unchecked (never labelled; totals.unchecked,
+    complete: false)
+  → label: code mention left -> dropped, counted in referenced_by_name; else test caller or
+    test mention -> 'tests only'; else public method or library subclass (a Python class with a
+    base no repo class is named) -> 'maybe external'; else 'dead'
+  → rows {path, symbol, kind, line, test_callers, label, text_refs{code, tests}} sorted by label,
+    path, line; paged by limit (cap 200) / offset; totals {dead, tests only, maybe external,
+    referenced_by_name, decorated, unchecked} are whole; complete; text <= 8800 chars
+summary=True (any action, handler or proxy) -> summary.shrink: scalars + totals/text/caveat/
+  freshness/snapshot, `summary: true` added; an answer with ok not true is returned unchanged
+```
+
 X22 reads docs against the same file list, locally:
 
 ```
@@ -944,7 +967,8 @@ read `env_map.read` (no budget: every handled file) and answer locally:
 ```
 files given -> per file: reads [{name, set_in: [path:line]}], sets [{name, read_by: [...]}]
 no files    -> every name {reads, sets, flag}: 'never set here' first, then 'never read
-               here', then by name; limit capped at 200; text <= 8800 chars
+               here', then by name; names only test files touch are counted in totals.tests_only,
+               not listed; limit capped at 200; text <= 8800 chars
 both        -> unread: up to 10 files too big to read or cut at the name cap; while any
                exist the files mode says 'set in no file read' / 'read by no file read', the
                no-files flags become 'not set / not read in any file read', and
@@ -982,8 +1006,10 @@ files given -> per file: defines [{name, used_by: [...]}], drops [{name, used_by
                uses [{name, defined_in: [path:line], dropped_in: [path:line]}]
 no files    -> every table {name, defines, uses, files, flag} (counts): 'defined nowhere here'
                (or 'not in the files read' while any file is unread), 'dropped, still used',
-               'used nowhere here' first, then by name, 'tests only' last; totals {tables,
-               defined_nowhere, dropped_still_used, used_nowhere, tests_only};
+               'used nowhere here' first, then by name ('used only where defined' sorts with
+               the unflagged), 'tests only' counted and not listed; totals {tables,
+               defined_nowhere, dropped_still_used, used_nowhere, used_only_where_defined,
+               tests_only};
                limit capped at 200; text <= 8800 chars
 both        -> unread: files too big to read or cut at the 200-name cap (TableMap.unread);
                while any exist nothing is called 'defined nowhere', and the text names them
@@ -1016,7 +1042,8 @@ lookup      -> python import -> distribution via the alias table; go import path
                (declared packages bringing in a locked undeclared import) and depth
                (0 declared+locked; shortest hops from via otherwise; None without a graph)
 no files    -> every package, flagged ones first ('not declared', 'dev dependency, imported
-               by source', 'declared, imported nowhere'), then by source importers; totals
+               by source', 'declared, imported nowhere'; a row used without an import carries used_as
+               {how, path, line} and no flag, see dep_usage), then by source importers; totals
                {packages, not_declared, dev_in_source, imported_nowhere, locked, lockfiles}; limit capped at
                200; text <= 8800 chars; each row + exposed_entries (entries whose call-graph
                reach touches its source importers; null when the symbol graph cannot build)

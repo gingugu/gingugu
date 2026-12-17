@@ -183,6 +183,8 @@ def test_an_empty_module_has_empty_records():
         "binds": [],
         "calls": [],
         "types": [],
+        "bases": [],
+        "consts": [],
         "other": 0,
         "entries": [],
         "sql": [],

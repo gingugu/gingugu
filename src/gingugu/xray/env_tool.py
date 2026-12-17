@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from . import env_map, local
 from .brief import _safe
+from .env_hook import _is_test
 from .hook_common import _show
 
 ACTIONS = ("env",)
@@ -70,6 +71,8 @@ def render(data: dict, name: str) -> str:
     for r in data["names"]:
         flag = f" - {r['flag']}" if r["flag"] else ""
         lines.append(f"- {r['name']}: read in {r['reads']}, set in {r['sets']}{flag}")
+    if t.get("tests_only"):
+        lines.append(f"{t['tests_only']} names only tests touch, not listed")
     return _fit(lines)
 
 
@@ -99,6 +102,11 @@ def _flag(reads: int, sets: int, unread: bool = False) -> str | None:
 
 
 def _names(m: env_map.EnvMap, limit: int) -> dict:
+    every = sorted(set(m.reads) | set(m.sets))
+    fixtures = [
+        n for n in every if all(_is_test(p) for p, _ in m.reads.get(n, []) + m.sets.get(n, []))
+    ]
+    hidden = set(fixtures)
     rows = [
         {
             "name": n,
@@ -106,7 +114,8 @@ def _names(m: env_map.EnvMap, limit: int) -> dict:
             "sets": len(m.sets.get(n, [])),
             "flag": _flag(len(m.reads.get(n, [])), len(m.sets.get(n, [])), bool(m.unread)),
         }
-        for n in sorted(set(m.reads) | set(m.sets))
+        for n in every
+        if n not in hidden
     ]
     order = {
         "never set here": 0,
@@ -122,6 +131,7 @@ def _names(m: env_map.EnvMap, limit: int) -> dict:
             "names": len(rows),
             "never_set": sum(r["flag"] == "never set here" for r in rows),
             "never_read": sum(r["flag"] == "never read here" for r in rows),
+            "tests_only": len(fixtures),
         },
     }
 

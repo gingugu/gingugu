@@ -46,7 +46,7 @@ def _spec() -> file_facts.Spec:
         valid_name,
         MAX_FILE_BYTES,
         MAX_NAMES,
-        2,  # 1: HCL blocks open on any env-named key, through merge(; 2: wrapped calls
+        3,  # 1: HCL blocks open on any env-named key, through merge(; 2: wrapped calls; 3: ast
     )
 
 

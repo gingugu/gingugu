@@ -67,6 +67,38 @@ def _scripts(manifests: dict[str, bytes], out: LangResult) -> dict[str, list[str
         return {}
 
 
+def _hatch_hooks(manifests: dict[str, bytes]) -> set[str]:
+    """Files the root pyproject names as a hatch custom build hook (``path``,
+    default ``hatch_build.py``), for ``[tool.hatch.build.hooks.custom]`` and
+    ``[tool.hatch.build.targets.<target>.hooks.custom]``."""
+    data = manifests.get("pyproject.toml")
+    try:
+        tool = tomllib.loads(data.decode("utf-8")).get("tool") if data else None
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError):
+        return set()
+    build = tool.get("hatch", {}).get("build") if isinstance(tool, dict) else None
+    if not isinstance(build, dict) or not isinstance(tool.get("hatch"), dict):
+        return set()
+    tables = [build.get("hooks")]
+    targets = build.get("targets")
+    tables += (
+        [t.get("hooks") for t in targets.values() if isinstance(t, dict)]
+        if isinstance(targets, dict)
+        else []
+    )
+    out: set[str] = set()
+    for hooks in tables:
+        custom = hooks.get("custom") if isinstance(hooks, dict) else None
+        if isinstance(custom, dict):
+            path = custom.get("path", "hatch_build.py")
+            if isinstance(path, str) and path:
+                out.add(PurePosixPath(path).as_posix().removeprefix("./"))
+    return out
+
+
+_ROOT_ENTRIES = frozenset({"setup.py", "noxfile.py"})  # a tool runs them, nothing imports them
+
+
 def is_test(path: str) -> bool:
     p = PurePosixPath(path)
     return (
@@ -152,6 +184,7 @@ class PythonAdapter:
         targets = _scripts(manifests, out)
         mods = {t.split(":")[0].strip() for t in targets}
         script_files = {idx.names[m] for m in mods if m in idx.names}
+        script_files |= _hatch_hooks(manifests) | _ROOT_ENTRIES
         for rel, raw in raws.items():
             is_entry = rel in script_files or PurePosixPath(rel).name == "__main__.py"
             if raw["err"]:

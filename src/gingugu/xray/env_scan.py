@@ -109,6 +109,14 @@ def _calls(patterns: tuple, text: str, starts: list[int]) -> Pairs:
     return out
 
 
+def _merge(found: Pairs, extra: Pairs) -> Pairs:
+    """``found`` plus ``extra``, one entry per (name, line), in line order."""
+    if not extra:
+        return found
+    merged = list(dict.fromkeys(found + extra))
+    return sorted(merged, key=lambda pair: pair[1])  # stable: regex order within a line
+
+
 def _yaml(text: str) -> Pairs:
     sets: Pairs = []
     block: int | None = None
@@ -149,7 +157,13 @@ def scan_text(rel: str, text: str) -> tuple[Pairs, Pairs]:
     }[which]
     if which in ("py", "js", "go"):  # call forms, never line-anchored: may wrap
         starts = [0] + [m.end() for m in re.finditer(r"\r\n|\r|\n", text)]
-        return _calls(read_pats, text, starts), _calls(set_pats, text, starts)
+        reads, sets = _calls(read_pats, text, starts), _calls(set_pats, text, starts)
+        if which == "py":
+            from gingugu.xray import env_py
+
+            extra_reads, extra_sets = env_py.scan(text)
+            return _merge(reads, extra_reads), _merge(sets, extra_sets)
+        return reads, sets
     for number, line in enumerate(text.splitlines(), 1):
         if which == "template" and line.lstrip().startswith("#"):
             continue

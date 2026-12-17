@@ -16,6 +16,8 @@ submodule edge is a candidate (``certain=False``) and the package edge is not.
 from __future__ import annotations
 
 import ast
+import bisect
+from collections import ChainMap
 from dataclasses import dataclass, field
 
 from .resolve_walk import walk
@@ -23,6 +25,7 @@ from .resolve_walk import walk
 # Most binding first: an import that runs at module load beats one that might.
 KIND_RANK = {"module": 0, "conditional": 1, "lazy": 2, "type_checking": 3}
 _SOURCE_ROOTS = ("src/", "")
+MAX_OVERLAYS = 4096  # script-directory views kept
 
 
 def infer_roots(paths: list[str]) -> list[str]:
@@ -58,7 +61,10 @@ class ModuleIndex:
         self._paths = paths
         self._inferred = tuple(infer_roots(paths)) if roots is None else ()
         self.roots = (*_SOURCE_ROOTS, *self._inferred) if roots is None else roots
-        self._views: dict[str, ModuleIndex] = {}
+        self._views: dict[tuple[str, ...], ModuleIndex] = {}
+        self._overlays: dict[tuple[tuple[str, ...], str], _Overlay] = {}
+        self._sorted: list[str] | None = None
+        self._dirs_with_init: set[str] | None = None
         self.names: dict[str, str] = {}
         self._primary: dict[str, str] = {}
         for root in self.roots:  # src/ first: it wins a name collision
@@ -75,16 +81,55 @@ class ModuleIndex:
         }
         self.tops = {n.split(".")[0] for n in self.names}
 
-    def view(self, src_path: str) -> ModuleIndex:
-        """The index as seen from ``src_path``: its deepest inferred root first."""
+    def view(self, src_path: str) -> ModuleIndex | _Overlay:
+        """The index as seen from ``src_path``: its script directory first (a
+        directory with no ``__init__.py``, outside the repo root and ``src/``,
+        is on ``sys.path`` for the script it holds), then its deepest inferred
+        root, then the rest."""
         under = [r for r in self._inferred if src_path.startswith(r)]
-        if not under:
+        root = max(under, key=lambda r: r.count("/")) if under else ""
+        here = self._script_dir(src_path)
+        if not under and not here:
             return self
-        root = max(under, key=lambda r: r.count("/"))
-        if root not in self._views:
-            order = (root, *[r for r in self.roots if r != root])
-            self._views[root] = ModuleIndex(self._paths, order)
-        return self._views[root]
+        order = [root, *[r for r in self.roots if r != root]] if root else list(self.roots)
+        key = tuple(order)  # one view per inferred root (a handful), as before
+        base: ModuleIndex = self
+        if key != self.roots:
+            if key not in self._views:
+                self._views[key] = ModuleIndex(self._paths, key)
+            base = self._views[key]
+        if not here or here == root:
+            return base  # an inferred root is already first in its own view
+        # A script directory is an overlay of its own subtree on that view: a full
+        # re-index per directory would cost directories x files (security review F1).
+        okey = (key, here)
+        if okey not in self._overlays:
+            if len(self._overlays) >= MAX_OVERLAYS:
+                self._overlays.clear()  # bounded: rebuilding one is cheap
+            self._overlays[okey] = _Overlay(base, here, self._subtree(here))
+        return self._overlays[okey]
+
+    def _subtree(self, here: str) -> list[str]:
+        if self._sorted is None:
+            self._sorted = sorted(self._paths)
+        start = bisect.bisect_left(self._sorted, here)
+        out = []
+        for p in self._sorted[start:]:
+            if not p.startswith(here):
+                break
+            out.append(p)
+        return out
+
+    def _script_dir(self, src_path: str) -> str:
+        d = src_path.rpartition("/")[0]
+        if not d or d + "/" == "src/":
+            return ""
+        d += "/"
+        if self._dirs_with_init is None:
+            self._dirs_with_init = {
+                p.rpartition("/")[0] + "/" for p in self._paths if p.endswith("/__init__.py")
+            }
+        return "" if d in self._dirs_with_init else d
 
     @staticmethod
     def _name(path: str, root: str) -> str | None:
@@ -110,6 +155,39 @@ class ModuleIndex:
             if path is not None:
                 out.append((path, i == len(parts) - 1))
         return out
+
+
+class _Union:
+    """Membership in either of two sets, without building their union."""
+
+    def __init__(self, first, second) -> None:
+        self.first, self.second = first, second
+
+    def __contains__(self, item: object) -> bool:
+        return item in self.first or item in self.second
+
+
+class _Overlay:
+    """A script directory's view: its own subtree, rooted at the directory, ahead
+    of the shared index - what ``ModuleIndex(paths, (here, *roots))`` answered,
+    at the cost of the subtree instead of every path."""
+
+    def __init__(self, base: ModuleIndex, here: str, subtree: list[str]) -> None:
+        self.base = base
+        self.own = ModuleIndex(subtree, (here,))
+        self._own_paths = set(subtree)
+        self.names = ChainMap(self.own.names, base.names)
+        self.packages = _Union(self.own.packages, base.packages)
+        self.tops = _Union(self.own.tops, base.tops)
+
+    def view(self, src_path: str) -> _Overlay:
+        return self
+
+    def package_of(self, path: str) -> str:
+        return (self.own if path in self._own_paths else self.base).package_of(path)
+
+    def prefixes(self, name: str) -> list[tuple[str, bool]]:
+        return ModuleIndex.prefixes(self, name)  # type: ignore[arg-type]
 
 
 @dataclass

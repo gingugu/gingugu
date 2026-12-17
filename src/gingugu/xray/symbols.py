@@ -25,7 +25,9 @@ from collections import deque
 
 from . import surface_link, symbols_value
 from .resolve import ModuleIndex, _from_base
+from .symbols_const import Consts
 from .symbols_model import Def, Entry, Key, Symbols, from_json, to_json  # noqa: F401
+from .symbols_mro import Hierarchy
 from .validate import is_valid_path
 
 MODULE = "<module>"
@@ -40,6 +42,8 @@ class _Linker:
             defs={rel: {d[0]: (d[1], d[2], d[3]) for d in raw["defs"]} for rel, raw in raws.items()}
         )
         self.raws = raws
+        self.h = Hierarchy(raws, self._defs, self._class)
+        self.consts = Consts(raws, self.h.binds, idx)
 
     def _defs(self, path: str) -> dict[str, Def]:
         return self.out.defs.get(path, {})
@@ -90,24 +94,12 @@ class _Linker:
             return self._bound(rel, binds[name])
         return _EXT if name in _BUILTINS else None
 
-    def _member(self, target, attr: str) -> tuple | None:
-        """``attr`` of a module (a top-level def) or of a class (a method)."""
-        if not isinstance(target, tuple):
-            return None
-        if target[0] == "mod":
-            return ("sym", target[1], attr) if attr in self._defs(target[1]) else None
-        path, qual = target[1], target[2]
-        if self._defs(path)[qual][0] != "class":
-            return None
-        member = f"{qual}.{attr}"
-        return ("sym", path, member) if member in self._defs(path) else None
-
     def _class(self, rel: str, scope: str, rec: list, binds: dict) -> tuple | None:
         """The class a type record names, as ("sym", path, qual), else None."""
         form, x, y = rec[2], rec[3], rec[4]
         target = self._name(rel, scope, x, binds)
         if form == "a":
-            target = self._member(target, y)
+            target = self.h.member(target, y)
         if isinstance(target, tuple) and target[0] == "sym":
             if self._defs(target[1])[target[2]][0] == "class":
                 return target
@@ -123,24 +115,28 @@ class _Linker:
 
     def _call(self, rel: str, rec: list, types: dict, binds: dict) -> tuple | str | None:
         caller, form, x, y = rec[0], rec[1], rec[2], rec[3]
-        if form == "s":
-            qual = f"{x}.{y}"
-            return ("sym", rel, qual) if qual in self._defs(rel) else None
+        if form in ("s", "t"):  # self.m(), or self.f.m(): x is the class
+            cls = ("sym", rel, x)
+            return self.h.member(cls, y) if form == "s" else self.h.through(cls, y)
         if form == "n":
             target = self._name(rel, caller, x, binds)
             return target if target == _EXT or (target and target[0] == "sym") else None
         found, cls = self._typed(rel, caller, x, types, binds)
+        if form == "f":  # x.f.m(): the class of x's field f; never guessed
+            if found:
+                return self.h.through(cls, y)
+            return _EXT if self._name(rel, caller, x, binds) == _EXT else None
         if found:  # a variable shadows any import of the same name
-            return self._member(cls, y)
+            return self.h.member(cls, y)
         target = self._name(rel, caller, x, binds)
-        return target if target == _EXT else self._member(target, y)
+        return target if target == _EXT else self.h.member(target, y)
 
     @staticmethod
     def _ext_name(rec: list, binds: dict) -> str | None:
         """The dotted name an external call targets: ``subprocess.run``, ``open``."""
         form, x, y = rec[1], rec[2], rec[3]
         b = binds.get(x)
-        if form == "s" or (b is None and x not in _BUILTINS):
+        if form in ("s", "t") or (b is None and x not in _BUILTINS):
             return None
         if b is None:
             base = x
@@ -156,8 +152,7 @@ class _Linker:
         out = self.out
         col = surface_link.Collector("python", out.defs)
         for rel, raw in self.raws.items():
-            binds = {b[1]: b for b in raw["binds"]}  # the last binding of a name wins
-            types = {(t[0], t[1]): t for t in raw["types"]}
+            binds, types = self.h.binds[rel], self.h.types[rel]  # a name's last binding wins
             col.file(rel, raw)
             for rec in raw["calls"]:
                 target = self._call(rel, rec, types, binds)
@@ -178,7 +173,7 @@ class _Linker:
                 return t[1:] if isinstance(t, tuple) and t[0] == "sym" else None
 
             value = symbols_value.make(rel, raw, binds, self._bound, self.idx.view(rel))
-            col.close(rel, resolve, value)
+            col.close(rel, resolve, value, self.consts.of(rel))
         col.finish()
         out.sinks, out.entries = col.sinks, col.entries
         return out

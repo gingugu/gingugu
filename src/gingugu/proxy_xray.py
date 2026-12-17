@@ -52,14 +52,16 @@ from .xray import (
     history_tool,
     local,
     route_tool,
+    summary,
     surface_tool,
     table_tool,
+    unused_tool,
     variants_tool,
 )
 from .xray.links import tool as links_tool
 
 NAME = "code_xray"
-_LOCAL = ("blast", "overview", "refresh")
+_LOCAL = ("blast", "overview", "refresh", "importers")
 BRIEF = "brief"  # answered here whole: the brain is never asked
 CALLERS = "callers"  # likewise
 HISTORY = history_tool.ACTIONS  # likewise: X4 history, X6 blindspots
@@ -73,7 +75,16 @@ SURFACE = surface_tool.ACTIONS  # likewise: X7d attack-surface map
 LINKS = links_tool.ACTIONS  # likewise: X23 cross-repo links
 VARIANTS = variants_tool.ACTIONS  # likewise: flavour drift
 # answered locally from (path, files, limit) alone
-_FILE_TOOLS = (docs_tool, env_tool, table_tool, route_tool, surface_tool, links_tool, variants_tool)
+_FILE_TOOLS = (
+    docs_tool,
+    env_tool,
+    table_tool,
+    route_tool,
+    surface_tool,
+    links_tool,
+    variants_tool,
+    unused_tool,
+)
 
 
 def claims(msg) -> bool:
@@ -84,7 +95,7 @@ def claims(msg) -> bool:
     args = params.get("arguments") or {}
     if params.get("name") == NAME and args.get("action") in (
         BRIEF, CALLERS, *HISTORY, *DRIFT, *DOCS, *ENV, *TABLES, *DEPS, *ROUTES, *SURFACE,
-        *LINKS, *VARIANTS,
+        *LINKS, *VARIANTS, *unused_tool.ACTIONS,
     ):  # fmt: skip
         return True
     return (
@@ -114,6 +125,16 @@ def _checked(result: CallToolResult) -> CallToolResult:
     if isinstance(structured, dict) and structured.get("freshness") == "exact":
         structured = {**structured, "freshness": "current"}
     return result.model_copy(update={"content": content, "structured_content": structured})
+
+
+def _shrunk(result: CallToolResult, args: dict) -> CallToolResult:
+    """``summary=True`` on a call answered here: the same reduction the brain applies."""
+    data = _data(result)
+    if args.get("summary") is not True or data.get("ok") is not True or data.get("summary"):
+        return result
+    small = summary.shrink(data)
+    content = [TextContent(type="text", text=json.dumps(small, indent=2))]
+    return result.model_copy(update={"content": content, "structured_content": None})
 
 
 def _limit(args: dict) -> int:
@@ -235,10 +256,14 @@ class XrayRelay:
         return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, indent=2))])
 
     async def _file_tool(self, tool, args: dict) -> CallToolResult:
-        data = await _thread(tool.answer, args.get("path"), args.get("files"), _limit(args))
+        extra = (_offset(args),) if tool is unused_tool else ()
+        data = await _thread(tool.answer, args.get("path"), args.get("files"), _limit(args), *extra)
         return CallToolResult(content=[TextContent(type="text", text=json.dumps(data, indent=2))])
 
     async def _answer(self, args: dict) -> CallToolResult:
+        return _shrunk(await self._route(args), args)
+
+    async def _route(self, args: dict) -> CallToolResult:
         if args.get("action") == BRIEF:
             return await self._brief(args)
         if args.get("action") == CALLERS:

@@ -45,8 +45,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   task bucket. The involuntary-recall hook gates on raw similarity, not this score,
   so its thresholds are unchanged.
 
+- **`/sink-the-ship` ends with one resume note** tagged `resume,start-here,session-end`
+  that supersedes the previous one, which is what `memory_context` serves in `resume`.
+  A plain `gingugu init` now refreshes a stock copy of the skill, as it does for hooks;
+  a skill you edited is kept.
+
 ### Added
 
+- **`code_xray` `unused`: definitions nothing calls.** Lists definitions outside tests that
+  have no non-test caller and no mention by name in tracked code (one batched `git grep`),
+  labelled `dead`, `tests only` or `maybe external` (a public method a library or protocol
+  may call, or a class that subclasses a library class, such as a hatch build hook), each
+  with the code and test text references found. Names mentioned in code are counted
+  (`referenced_by_name`), as are decorated definitions (`decorated`), and not listed.
+  Candidates to inspect, not verdicts: the call graph is a lower bound. The `git grep` is
+  streamed and capped; on a repo that passes the cap, names it could not check are
+  `unchecked` (never called dead) and the answer says `complete: false`. Takes `files`,
+  `path`, `limit` (up to 200) and `offset`; `gingugu xray unused`; local only.
+- **`code_xray` `importers`.** For each file in `files`, its direct importers and direct
+  imports with the edge kind and whether it is certain, read from the snapshot like `blast`
+  (so it works with a `fingerprint` and with a remote brain), each list paged by `limit` /
+  `offset` with whole totals. Names the snapshot lacks are listed as `unknown`.
+- **`summary` on every `code_xray` action.** `summary=true` keeps only an answer's scalars,
+  `totals`, `text`, `caveat`, `freshness` and `snapshot`; a full `surface` answer was 125 KB.
+  An error answer is returned unchanged.
+- **`code_xray` `overview` lists `test_only`** (with `test_only_total`): code that tests reach
+  and no entry point does, apart from the files nothing reaches at all.
+- **X-ray self-test (dev-only, `bench/xray/`, not shipped in the wheel).** `uv run python -m
+  bench.xray [--out FILE] [--compare FILE] [--rescore]` runs every `code_xray` answer on a
+  checkout, records counts, flagged names and response sizes, and scores them against hand-
+  verified facts about this repo (`bench/xray/key.json`, 21 checks). `--compare` diffs two
+  runs. The baseline run at d53f76d (1 of 20) is committed under `bench/xray/runs/`; with
+  every X-ray change in this release it scores 21 of 21.
 - **`memory_context` serves the resume note by identity.** The response has a new
   `resume` field: `{namespace: full memory}` for each loaded namespace that has a resume
   note (tagged both `resume` and `start-here`; if it has been superseded, the newest live
@@ -69,15 +99,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   superseded target is served as its newest version, so its probe would score the right
   answer as a miss.
 
-### Changed
-
-- **`/sink-the-ship` ends with one resume note** tagged `resume,start-here,session-end`
-  that supersedes the previous one, which is what `memory_context` serves in `resume`.
-  A plain `gingugu init` now refreshes a stock copy of the skill, as it does for hooks;
-  a skill you edited is kept.
-
 ### Fixed
 
+- **`code_xray` stays bounded on hostile repos.** Found by a security review of this
+  release's X-ray work: a script directory's import view is now an overlay of its own
+  files (3,000 plain directories took 65 s, now well under one); manifest declaration
+  lines are found in one pass (20,000 `package.json` dependencies took 17 s); config and
+  stylesheet usage checks read and index each file once; same-named env wrappers are
+  capped; and a declared or imported package name must look like one (at most 214
+  characters of `[A-Za-z0-9._@/+~!-]`) before it is shown, so a manifest key of prose
+  never reaches the agent's context.
+
+- **`code_xray` call graph and routes read more of what Python code does.** Found by running
+  X-ray on this repo (`bench/xray`: 15 of 20 hand-verified facts right, up from 9).
+  - Imports: a script in a directory with no `__init__.py` (not the repo root or `src/`)
+    imports its siblings first, as Python does, so `from demo_corpus import x` is an edge.
+  - Calls: `self.m()` resolves to a method inherited from a base class in another file
+    (up to 16 classes deep, cycle-safe), and `x.f.m()` / `self.f.m()` resolve through a field
+    whose type is a class-body annotation or `self.f = T()`. An untyped field stays unresolved.
+  - Routes: a Python route path may be a string constant in the same file or imported from
+    another module, `CONST + "/literal"`, or a key of a route-table dict a function returns.
+    A `for` loop that registers a table's rows is no longer an entry. A receiver registrar
+    handed a factory call (`app.add_route(PATH, endpoint(store))`) is served through the factory.
+    A stdlib `http.server` handler's `do_GET` and kin are http entries, with the routes they
+    compare against (`==`, `.startswith`).
+  - The extractor version is now 12, so X-ray caches rebuild once.
+- **`code_xray` stops reporting things as unused that are used.** Found by running X-ray on
+  this repo (`bench/xray`: 1 of 20 hand-verified facts right before, 9 after this change).
+  - `env`: a Python env var read through a module constant (`KEY = "X"; environ.get(KEY)`) or
+    a same-file wrapper function (`_env("X")`, `self._env("X")`) is a read. Names only test
+    files touch are counted (`totals.tests_only`) and not listed.
+  - `tables`: SQL in a Python, JS or Go comment is no longer a table use. A table defined and
+    used only in its own file is flagged `used only where defined` (`used nowhere here` now
+    means no use at all; `totals.used_only_where_defined`). Test-fixture tables are counted,
+    not listed.
+  - `deps`: `[build-system].requires` entries are build dependencies and never flagged. A
+    declared package nothing imports but the repo uses as a CLI (`package.json` scripts), a
+    pytest plugin, a `[tool.x]` or `x.config.*` config, an `@types/x` pack or a stylesheet
+    `@import` is no longer "imported nowhere"; the row carries `used_as` with the file and line.
+  - Entry points: a file a tool loads, not an import, is an entry and no longer reads as
+    unreachable: TS/JS `<name>.config.<js|cjs|mjs|ts|cts|mts>` and `.d.ts`; Python `setup.py`,
+    `noxfile.py` at the root and the hatch custom build hook named in `pyproject.toml`.
+  - The extractor version is now 11, so X-ray caches rebuild once.
 - **The prompt hook no longer recalls on a subagent's report.** Claude Code delivers a
   background subagent's final report as a prompt wrapped in `<agent-message>`; the hook
   now strips it like a `<task-notification>`, on the client and on the brain, so a

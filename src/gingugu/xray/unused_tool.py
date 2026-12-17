@@ -1,0 +1,216 @@
+"""``code_xray`` action ``unused``: definitions nothing calls, with a text check.
+
+The call graph is a lower bound, so a definition with no caller is only a
+candidate: a function passed as a value, put in a dispatch dict or called by a
+library has no call edge. For every definition outside test files that has no
+non-test caller, count the name's word-bounded text occurrences in tracked code
+(``unused_refs``) and label what is left: ``dead``, ``tests only`` or
+``maybe external`` (a public method a protocol or library may call).
+
+Built where the checkout is, from the hook symbol cache. Shared by the stdio
+handler, the proxy and the X-ray CLI, like ``callers_tool``.
+"""
+
+from __future__ import annotations
+
+import ast
+import io
+from pathlib import Path
+
+from . import dep_usage, hook_common, local, unused_refs
+from .hook_common import _show
+from .lang import is_test
+
+ACTIONS = ("unused",)
+MAX_LIMIT = 200
+MAX_CHARS = 8800
+LABELS = ("dead", "tests only", "maybe external")
+CAVEAT = (
+    "A lower bound of callers plus a text check: the static call graph misses calls "
+    "through untyped values, interfaces and callbacks, and the text check counts a "
+    "name anywhere, so a listed definition is a candidate to inspect, not a verdict. "
+    "'maybe external' is a public method a protocol, framework or library may call; "
+    "decorated definitions and entry-point handlers are not listed."
+)
+
+
+def _short(qual: str) -> str:
+    return qual.rsplit(".", 1)[-1]
+
+
+def _lines(repo: Path, rel: str, cache: dict[str, list[str]]) -> list[str]:
+    if rel not in cache:  # capped, and never through a symlink (dep_usage's reader)
+        # Lines as ast and tokenize count them: splitlines() also breaks on \x0c and
+        # friends, which would shift which line reads as a decorator.
+        cache[rel] = io.StringIO(dep_usage._read(repo, rel)).readlines()
+    return cache[rel]
+
+
+def _decorated(repo: Path, rel: str, line: int, cache: dict[str, list[str]]) -> bool:
+    # The definition's recorded line is its first decorator's line.
+    text = _lines(repo, rel, cache)
+    return 0 < line <= len(text) and text[line - 1].lstrip().startswith("@")
+
+
+def _foreign_bases(repo: Path, sym, cache: dict[str, list[str]]) -> set[tuple[str, str]]:
+    """Python classes with a base no class in this repo is named: a framework or
+    library class (hatch's BuildHookInterface, http.server's handler), which the
+    library may instantiate. Lower bound: by short name."""
+    ours = {_short(q) for defs in sym.defs.values() for q, d in defs.items() if d[0] == "class"}
+    out: set[tuple[str, str]] = set()
+    for path, defs in sym.defs.items():
+        if not path.endswith(".py") or not any(d[0] == "class" for d in defs.values()):
+            continue
+        try:
+            tree = ast.parse("".join(_lines(repo, path, cache)))
+        except (SyntaxError, ValueError, RecursionError):
+            # Unreadable here (or cut at the read cap): its classes cannot be shown
+            # ours, so none of them is called dead.
+            out |= {(path, q) for q, d in defs.items() if d[0] == "class"}
+            continue
+        stack: list[tuple[ast.AST, str]] = [(tree, "")]
+        while stack:
+            node, prefix = stack.pop()
+            for child in ast.iter_child_nodes(node):
+                if isinstance(child, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                    qual = f"{prefix}.{child.name}" if prefix else child.name
+                    if isinstance(child, ast.ClassDef):
+                        names = [
+                            b.id if isinstance(b, ast.Name) else getattr(b, "attr", "")
+                            for b in child.bases
+                        ]
+                        if any(n and n != "object" and n not in ours for n in names):
+                            out.add((path, qual))
+                    stack.append((child, qual))
+    return out
+
+
+def _live_callers(sym) -> dict[tuple[str, str], tuple[int, int]]:
+    """Definition -> (non-test, test) distinct callers; a self call does not count."""
+    seen: dict[tuple[str, str], set[tuple[str, str]]] = {}
+    for sp, sq, dp, dq in sym.edges:
+        if (sp, sq) != (dp, dq):
+            seen.setdefault((dp, dq), set()).add((sp, sq))
+    out = {}
+    for dst, srcs in seen.items():
+        tested = sum(is_test(p) for p, _ in srcs)
+        out[dst] = (len(srcs) - tested, tested)
+    return out
+
+
+def _candidates(repo: Path, sym, rel: set[str] | None) -> tuple[list[dict], int]:
+    handlers = {(e.path, e.handler) for e in sym.entries}
+    handlers |= {n for e in sym.entries for n in e.nodes}
+    callers = _live_callers(sym)
+    cache: dict[str, list[str]] = {}
+    rows, decorated = [], 0
+    for path, defs in sorted(sym.defs.items()):
+        if is_test(path) or (rel is not None and path not in rel):
+            continue
+        for qual, (kind, line, _) in sorted(defs.items()):
+            name = _short(qual)
+            if (name.startswith("__") and name.endswith("__")) or (path, qual) in handlers:
+                continue
+            if _decorated(repo, path, line, cache):
+                decorated += 1
+                continue
+            live, tested = callers.get((path, qual), (0, 0))
+            if not live:
+                rows.append(
+                    {
+                        "path": path,
+                        "symbol": qual,
+                        "kind": kind,
+                        "line": line,
+                        "test_callers": tested,
+                    }
+                )
+    return rows, decorated
+
+
+def _own(sym) -> dict[str, list[int]]:
+    """Definitions per name, [code, tests]: each accounts for one text occurrence."""
+    own: dict[str, list[int]] = {}
+    for path, defs in sym.defs.items():
+        for qual in defs:
+            own.setdefault(_short(qual), [0, 0])[int(is_test(path))] += 1
+    return own
+
+
+def _label(row: dict, code: int, tests: int, foreign: set[tuple[str, str]]) -> str | None:
+    if code > 0:
+        return None
+    if tests > 0 or row["test_callers"] > 0:
+        return "tests only"
+    public_method = row["kind"] == "method" and not _short(row["symbol"]).startswith("_")
+    # A library instantiates its subclass; it calls public hooks (already "maybe
+    # external" above), never your private helpers on it.
+    library = row["kind"] == "class" and (row["path"], row["symbol"]) in foreign
+    return "maybe external" if public_method or library else "dead"
+
+
+def render(data: dict, repo: str) -> str:
+    t = data["totals"]
+    lines = [
+        f"GINGUGU X-RAY UNUSED: {repo} - {t['dead']} dead, {t['tests only']} tests only, "
+        f"{t['maybe external']} maybe external ({t['referenced_by_name']} referenced by "
+        f"name, {t['decorated']} decorated, not listed):"
+    ]
+    if t["unchecked"]:
+        lines.insert(
+            1, f"{t['unchecked']} unchecked: git grep output passed its cap, none called dead"
+        )
+    for r in data["unused"]:
+        lines.append(
+            f"- {r['label']} {r['kind']} {r['symbol']} {_show(r['path'])}:{r['line']}"
+            f" (test callers {r['test_callers']}, text refs {r['text_refs']['code']}"
+            f" code / {r['text_refs']['tests']} tests)"
+        )
+    text = "\n".join(lines)
+    if len(text) > MAX_CHARS:
+        text = text[: max(text.rfind("\n", 0, MAX_CHARS), 1)]
+    return text
+
+
+def answer(
+    path: str | None = None,
+    files=None,
+    limit: int = 50,
+    offset: int = 0,
+    *,
+    session_id: str | None = None,
+) -> dict:
+    """Definitions with no non-test caller and no code mention by name, labelled."""
+    from ..config import load_config
+
+    repo = local.root(path)
+    named = local.file_list(files)
+    rel = {p for p in local.seeds(named, repo) if p} if named else None
+    state = load_config().db_path.parent / "hook-sessions"
+    sym = hook_common.symbols(repo, state, session_id)
+    rows, decorated = _candidates(repo, sym, rel)
+    own = _own(sym)
+    asked = sorted({_short(r["symbol"]) for r in rows})
+    refs, unchecked = unused_refs.count(repo, asked, {n: own[n][0] for n in asked})
+    foreign = _foreign_bases(repo, sym, {}) if rows else set()
+    totals = {label: 0 for label in LABELS}
+    totals |= {"referenced_by_name": 0, "decorated": decorated, "unchecked": 0}
+    found = []
+    for r in rows:
+        name = _short(r["symbol"])
+        if name in unchecked:
+            totals["unchecked"] += 1
+            continue
+        code = max(0, refs[name][0] - own[name][0])
+        tests = max(0, refs[name][1] - own[name][1])
+        label = _label(r, code, tests, foreign)
+        if label is None:
+            totals["referenced_by_name"] += 1
+            continue
+        totals[label] += 1
+        found.append({**r, "label": label, "text_refs": {"code": code, "tests": tests}})
+    found.sort(key=lambda r: (LABELS.index(r["label"]), r["path"], r["line"]))
+    start, limit = max(0, offset), min(max(0, limit), MAX_LIMIT)
+    out = {"unused": found[start : start + limit], "totals": totals}
+    out["complete"] = not totals["unchecked"]
+    return {"ok": True, **out, "text": render(out, repo.name), "caveat": CAVEAT}

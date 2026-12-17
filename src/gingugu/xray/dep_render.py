@@ -32,6 +32,10 @@ def _row_line(r: dict) -> str:
         name += "@" + ",".join(_show(v) for v in r["versions"])
     if r["flag"] is None:
         pulls = f", pulls in {r['transitive']}" if r.get("transitive") else ""
+        used = r.get("used_as")
+        if used and not r["importers"]:
+            at = f"{_show(used['path'])}:{used['line']}"
+            return f"- {name}: {where}, not imported, used as {used['how']} ({at})"
         return f"- {name}: {where}, imported by {_count(r['source_importers'], 'source')}{pulls}"
     parts = [where] if where else []
     if r.get("via"):
