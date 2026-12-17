@@ -26,6 +26,7 @@ _NAME = re.compile(r"[A-Z][A-Z0-9_]{1,63}")  # same shape as env_scan.NAME
 _READ_METHODS = frozenset({"get"})
 _SET_METHODS = frozenset({"setdefault"})
 _SELF = ("self", "cls")
+MAX_WRAPPER_DEPTH = 8  # wrapper-of-wrapper hops followed
 
 
 class _Def(NamedTuple):
@@ -130,7 +131,7 @@ def _wrapper_call(call: ast.Call, defs: dict[str, list[_Def]]):
 
 def _find_wrappers(tree: ast.Module, defs: dict[str, list[_Def]]) -> None:
     funcs = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
-    for _ in range(len(funcs) + 1):
+    for _ in range(MAX_WRAPPER_DEPTH):  # a crafted chain cannot make this quadratic
         changed = False
         for fn in funcs:
             mine = _own(defs, fn)

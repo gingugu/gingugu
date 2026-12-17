@@ -144,3 +144,14 @@ def test_a_named_test_file_still_reports_its_own_names(tmp_path, env):
     out = env_tool.answer(str(repo), "tests/test_settings.py")
     f = out["files"][0]
     assert {s["name"] for s in f["sets"]} == {"KRAKEN_TOKEN", "DB_URL"}
+
+
+def test_a_long_wrapper_chain_stops_at_the_depth_cap():
+    from gingugu.xray import env_py
+
+    # Defined callers-first, each pass learns one hop: the worst case for the fixpoint.
+    chain = ["import os"] + [f"def w{i}(n):\n    return w{i - 1}(n)" for i in range(39, 0, -1)]
+    chain += ["def w0(n):\n    return os.getenv(n)"]
+    chain += ["A = w3('NEAR_NAME')", "B = w39('FAR_NAME')"]
+    reads = {n for n, _ in env_py.scan("\n".join(chain) + "\n")[0]}
+    assert "NEAR_NAME" in reads and "FAR_NAME" not in reads

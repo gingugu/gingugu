@@ -158,7 +158,9 @@ def _add(out: Pairs, found: list[tuple[int, str]], number: int) -> None:
 
 def _blank_py(text: str) -> str:
     """``text`` with each Python comment replaced by spaces; lines do not move."""
-    lines = text.splitlines(keepends=True)
+    # The same lines tokenize reads: splitlines() would also break on \x0c and
+    # friends, and a row then names the wrong line (or none).
+    lines = io.StringIO(text).readlines()
     try:
         for tok in tokenize.generate_tokens(io.StringIO(text).readline):
             if tok.type == tokenize.COMMENT:
@@ -166,7 +168,7 @@ def _blank_py(text: str) -> str:
                 line = lines[row]
                 end = len(line.rstrip("\r\n"))
                 lines[row] = line[:col] + " " * (end - col) + line[end:]
-    except (tokenize.TokenError, IndentationError, SyntaxError):
+    except (tokenize.TokenError, IndentationError, SyntaxError, IndexError):
         return text
     return "".join(lines)
 

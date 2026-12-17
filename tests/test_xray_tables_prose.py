@@ -94,3 +94,8 @@ def test_flags_split_private_from_unused_and_fixtures_are_counted(tmp_path, env)
 def test_a_named_test_file_still_reports_its_tables(tmp_path, env):
     out = table_tool.answer(str(_repo(tmp_path, FILES)), "tests/test_db.py")
     assert [d["name"] for d in out["files"][0]["defines"]] == ["t_one"]
+
+
+def test_a_form_feed_does_not_shift_the_blanked_comment():
+    text = 'x = 1\n\x0c\n# FROM pins\nq = "SELECT * FROM real_t"\n'
+    assert {n for n, _ in _uses("a.py", text)} == {"real_t"}
