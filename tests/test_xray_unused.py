@@ -119,7 +119,7 @@ def test_a_subclass_of_a_library_class_is_maybe_external(tmp_path, monkeypatch):
     files = {
         "hook.py": (
             "from hatchling.builders.hooks.plugin.interface import BuildHookInterface\n"
-            "class CustomBuildHook(BuildHookInterface):\n"
+            "class PluginHook(BuildHookInterface):\n"
             "    def _helper(self):\n        pass\n"
             "class Local:\n    pass\n"
             "class Mine(Local):\n    def _private(self):\n        pass\n"
@@ -127,6 +127,6 @@ def test_a_subclass_of_a_library_class_is_maybe_external(tmp_path, monkeypatch):
     }
     out = unused_tool.answer(str(_repo(tmp_path, files)), None, 200)
     labels = {r["symbol"]: r["label"] for r in out["unused"]}
-    assert labels["CustomBuildHook"] == "maybe external"
-    assert labels["CustomBuildHook._helper"] == "maybe external"  # an override, maybe
+    assert labels["PluginHook"] == "maybe external"
+    assert labels["PluginHook._helper"] == "dead"  # a private helper is ours, base or not
     assert labels["Mine._private"] == "dead"  # its base is ours: no library calls it

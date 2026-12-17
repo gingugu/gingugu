@@ -51,8 +51,8 @@ def _decorated(repo: Path, rel: str, line: int, cache: dict[str, list[str]]) -> 
 
 def _foreign_bases(repo: Path, sym, cache: dict[str, list[str]]) -> set[tuple[str, str]]:
     """Python classes with a base no class in this repo is named: a framework or
-    library class (hatch's BuildHookInterface, http.server's handler), whose
-    subclass and its overrides the library may call. Lower bound: by short name."""
+    library class (hatch's BuildHookInterface, http.server's handler), which the
+    library may instantiate. Lower bound: by short name."""
     ours = {_short(q) for defs in sym.defs.values() for q, d in defs.items() if d[0] == "class"}
     out: set[tuple[str, str]] = set()
     for path, defs in sym.defs.items():
@@ -137,8 +137,9 @@ def _label(row: dict, code: int, tests: int, foreign: set[tuple[str, str]]) -> s
     if tests > 0 or row["test_callers"] > 0:
         return "tests only"
     public_method = row["kind"] == "method" and not _short(row["symbol"]).startswith("_")
-    owner = row["symbol"] if row["kind"] == "class" else row["symbol"].rpartition(".")[0]
-    library = (row["path"], owner) in foreign  # a library's subclass, or its override
+    # A library instantiates its subclass; it calls public hooks (already "maybe
+    # external" above), never your private helpers on it.
+    library = row["kind"] == "class" and (row["path"], row["symbol"]) in foreign
     return "maybe external" if public_method or library else "dead"
 
 
