@@ -814,7 +814,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   Rejected: tree-sitter-language-pack (downloads native parsers on first use,
   no documented integrity check), SCIP (needs a working build, i.e. runs the
   repo's toolchain, and reindexes whole), stack-graphs (archived 2025-09).
-  *Terraform* (`lang/terraform`, `lang/terraform_parse`; `EXTRACTOR_VERSION` 8 when it arrived, 11 now): one linear
+  *Terraform* (`lang/terraform`, `lang/terraform_parse`; `EXTRACTOR_VERSION` 8 when it arrived, 12 now): one linear
   pass over a `.tf` file's bytes, no dependency, `terraform` never run. A directory is one
   module and one package node `terraform:<dir>` reaching its files (`member`); a `var.`,
   `local.`, `module.`, `data.` or resource reference leans on the file in the same
@@ -1005,6 +1005,34 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   `gingugu serve` refuses it (it cannot read the caller's checkout) and the proxy
   claims it and answers it locally. A range is checked before git sees it (no
   option, whitespace or control characters).
+- **Codebase X-ray: dead-code candidates, importers and summary mode (X-ray self-test, unreleased).**
+  `code_xray` `unused` (`xray/unused_tool.py`, `unused_refs.py`; local only, shared by the stdio
+  handler, the proxy and `gingugu xray unused`) takes the hook symbol cache, keeps every definition
+  outside test files that has no non-test caller (a self call and test callers do not count; dunder
+  names, entry-point handlers and decorated definitions are skipped, the decorated counted), counts each
+  remaining short name's word-bounded text occurrences in tracked code (`git grep -I -o -w -F`, one
+  streamed call per batch of 500 names or 24,000 argument characters - Windows' 32K command line -
+  60 s with the timer kill tracked explicitly, output capped at 64 MB a batch, argv list never a
+  shell, results minus the definitions' own occurrences; past the cap a name with no code occurrence
+  beyond its definitions is `unchecked`: never labelled, counted in `totals.unchecked`, and the
+  answer says `complete: false`)
+  and labels the rest: a name still in code is `referenced_by_name` (counted, not listed); no code
+  mention but a test caller or test mention is `tests only`; else `maybe external` for a public
+  method or a class with a base no repo class is named (a library subclass; by short name, a lower
+  bound), else `dead`. Rows carry `text_refs` `{code, tests}` and `test_callers`, sort by label then
+  path and line, and page by `limit` (cap 200) and `offset`; text <= 8800 chars. Source is read through
+  `dep_usage`'s capped no-symlink reader. `importers` is `store.importers(conn, snapshot_id, files, limit=, offset=)` (each list paged,
+  totals whole, at most 200 files):
+  per known file its direct importers and imports (`path`, `kind`, `certain`) with totals, implicit
+  edges and edges out of a package node left out, as in `overview`'s `imported_by`; names the snapshot
+  does not hold are `unknown`. Being snapshot-backed it needs no disk, so it takes a `fingerprint`,
+  and the proxy fingerprints locally and asks the brain as for `blast`. `store.overview` adds
+  `test_only` (reachable from a test, from no entry point, not a test or a package; paged like the
+  rest) and `test_only_total`, null when `rank.unreachable` cannot say. `xray/summary.shrink` backs
+  `summary=True` on every action: top-level scalars plus `totals`, `text`, `caveat`, `freshness`
+  and `snapshot`, an answer with `ok` not true returned as is; the handler applies it after the
+  action and the proxy to calls it answers itself. The tool description moved to
+  `handlers/xray_doc.py`. No migration, no brain change beyond the handler's two parameters.
 - **Codebase X-ray: the symbol graph (X17, Python released in 0.39.0; TS/JS and Go released in 0.49.0).** Files and
   imports say what a change *could* reach; definitions and calls say what it does.
   Each adapter's parse also yields per-file records (Python `xray/symbols_walk`, TS/JS

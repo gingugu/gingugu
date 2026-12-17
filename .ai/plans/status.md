@@ -1,8 +1,44 @@
 # Project Status
 
-_Last updated: 2026-12-17 (X-ray self-test: inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75)_
+_Last updated: 2026-12-17 (X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75)_
 
 ## In Flight
+
+**X-ray self-test, security review fixes (2026-12-17, across the three self-test branches; local, not pushed).**
+A `security-reviewer` pass on the stack found no injection, traversal, env-value leak or
+cross-namespace exposure, and seven resource and hygiene findings, all fixed with tests
+(`tests/test_xray_hostile_deps_env.py`, `tests/test_xray_resolve_overlay.py`,
+`tests/test_xray_unused_hostile.py`). PR1: manifest lines by a moving cursor that stays on its
+line (20,000 package.json deps 17 s -> <1 s), `dep_scan.valid_name` (<=214 chars of
+`[A-Za-z0-9._@/+~!-]`, else dropped before rendering), `dep_usage` indexes each file once and
+caps idle rows at 2,000 and fstat-checks reads, `env_py` caps same-named defs at 8; the
+committed baseline run was scrubbed of a local path in the commit that added it, and the harness
+records only an exception's class. PR2: `resolve._Overlay` - a script directory's view is its own
+subtree on the shared view (3,000 dirs 65 s -> <1 s, answers identical). PR3: `unused_refs`
+streams `git grep` under a 64 MB cap per batch and a tracked timer kill, batches by argv length
+(24,000) for Windows, and leaves capped names `unchecked` (never dead; `complete: false`);
+`unused_tool` splits lines as tokenize does; `store.importers` pages by `limit`/`offset`, at most
+200 files. Self-test still 21/21; suite 6174 passed.
+
+**X-ray self-test, PR3: unused, importers, summary (2026-12-17, feature/xray-selftest-unused, stacked on feature/xray-selftest-calls-routes; local, not pushed).**
+Self-test 15/20 -> 21/21 (check U4 added; the answer key moved from `bench/xray/checks.py` to
+`bench/xray/key.json`, because a code file naming a dead fixture is a text reference that `unused` rightly
+counts). The four things the dead-code scan had to build outside X-ray: `overview` gains `test_only` and
+`test_only_total` (code reachable from a test and from no entry point; null when the graph cannot say);
+new action `importers` (`store.importers`: each file's direct importers and imports with kind and
+certainty, from the snapshot like `blast`, so it works with a fingerprint or a remote brain; implicit
+edges and package-node edges left out; unknown names listed); `summary=True` on every `code_xray` action
+(`xray/summary.py` `shrink`: top-level scalars plus `totals`, `text`, `caveat`, `freshness`, `snapshot`;
+an error answer is untouched; the proxy applies it to calls it answers); new action `unused`
+(`xray/unused_tool.py`, `unused_refs.py`; `gingugu xray unused [--files] [--path] [--limit] [--json]`; local
+only): definitions outside tests with no non-test caller, checked by one batched `git grep` per 500 names
+for word-bounded text mentions, labelled `dead`, `tests only` or `maybe external` with `text_refs`
+evidence; a definition mentioned in code under its name is counted in `totals.referenced_by_name`, a
+decorated one in `totals.decorated`, neither listed; a Python class whose base no repo class is named is a
+library subclass and is `maybe external`, never `dead`. Candidates to inspect, not verdicts. The tool
+description moved to `handlers/xray_doc.py` (`handlers/xray.py` back under 300 lines). No migration.
+Specs first (unit C), a minion implemented, reviewed on the main thread. Tests: unit C specs for
+`test_only`, `importers`, `summary` and `unused` (handler, proxy and CLI wiring).
 
 **X-ray self-test, PR2: calls, routes, script imports (2026-12-17, feature/xray-selftest-calls-routes, stacked on feature/xray-selftest-env-deps; local, not pushed).**
 Self-test 9/20 -> 15/20. A Python file in a directory with no `__init__.py` (outside the repo root and
@@ -26,7 +62,7 @@ inheritance, fields, constants, route tables and `http.server`.
 The 2026-12-17 dead-code scan of this repo found `code_xray` wrong on real code in ways its
 fixture tests cannot show, so `bench/xray` (`uv run python -m bench.xray [--out F] [--compare F]
 [--rescore]`) now runs every action in-process on a checkout, records counts, flagged names and
-response sizes, and scores them against 20 hand-verified facts about this repo (`bench/xray/checks.py`).
+response sizes, and scores them against hand-verified facts about this repo (20 at the d53f76d baseline, 21 now; the key is `bench/xray/key.json`, scored by `bench/xray/checks.py`).
 Baseline at d53f76d (extractor 10), committed as `bench/xray/runs/baseline-d53f76d.json`: 1/20.
 This PR fixes the env, table, dep and entry findings: 9/20. `env_py.py` (one `ast` pass) reads a Python
 env name through a same-file constant or wrapper (`MAX_WRAPPER_DEPTH` 8); names only test files touch
@@ -3433,7 +3469,7 @@ read never fires, and a write through the shell bypasses X-ray entirely. X1-X13
 describe what is stored; X14-X18 add how the map reaches the agent, how it
 stays current, and how it is seen.
 
-**Build order:** X14, X19, X20, X15, X16, X17 (all shipped by 0.40.0), X3 (0.41.0), X4/X6 (0.42.0; X4 drift slice 1 built 2026-12-07, unreleased), X22 docs map (0.45.0; hook surfaces 0.49.0), X23 cross-repo links (0.46.0; hook surfaces 0.47.0), then X7/X8, with X21 no later
+**Build order:** X14, X19, X20, X15, X16, X17 (all shipped by 0.40.0), X3 (0.41.0), X4/X6 (0.42.0; X4 drift slice 1 released in 0.63.0), X22 docs map (0.45.0; hook surfaces 0.49.0), X23 cross-repo links (0.46.0; hook surfaces 0.47.0), then X7/X8, with X21 no later
 than the first of X7/X9 that needs symbols on the brain. X18 ships in
 slices alongside them. IDs are stable references, not the order.
 

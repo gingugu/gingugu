@@ -35,13 +35,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   task bucket. The involuntary-recall hook gates on raw similarity, not this score,
   so its thresholds are unchanged.
 
+- **`/sink-the-ship` ends with one resume note** tagged `resume,start-here,session-end`
+  that supersedes the previous one, which is what `memory_context` serves in `resume`.
+  A plain `gingugu init` now refreshes a stock copy of the skill, as it does for hooks;
+  a skill you edited is kept.
+
 ### Added
 
+- **`code_xray` `unused`: definitions nothing calls.** Lists definitions outside tests that
+  have no non-test caller and no mention by name in tracked code (one batched `git grep`),
+  labelled `dead`, `tests only` or `maybe external` (a public method a library or protocol
+  may call, or a class that subclasses a library class, such as a hatch build hook), each
+  with the code and test text references found. Names mentioned in code are counted
+  (`referenced_by_name`), as are decorated definitions (`decorated`), and not listed.
+  Candidates to inspect, not verdicts: the call graph is a lower bound. The `git grep` is
+  streamed and capped; on a repo that passes the cap, names it could not check are
+  `unchecked` (never called dead) and the answer says `complete: false`. Takes `files`,
+  `path`, `limit` (up to 200) and `offset`; `gingugu xray unused`; local only.
+- **`code_xray` `importers`.** For each file in `files`, its direct importers and direct
+  imports with the edge kind and whether it is certain, read from the snapshot like `blast`
+  (so it works with a `fingerprint` and with a remote brain), each list paged by `limit` /
+  `offset` with whole totals. Names the snapshot lacks are listed as `unknown`.
+- **`summary` on every `code_xray` action.** `summary=true` keeps only an answer's scalars,
+  `totals`, `text`, `caveat`, `freshness` and `snapshot`; a full `surface` answer was 125 KB.
+  An error answer is returned unchanged.
+- **`code_xray` `overview` lists `test_only`** (with `test_only_total`): code that tests reach
+  and no entry point does, apart from the files nothing reaches at all.
 - **X-ray self-test (dev-only, `bench/xray/`, not shipped in the wheel).** `uv run python -m
   bench.xray [--out FILE] [--compare FILE] [--rescore]` runs every `code_xray` answer on a
   checkout, records counts, flagged names and response sizes, and scores them against hand-
-  verified facts about this repo. `--compare` diffs two runs. The baseline run at d53f76d
-  (1 of 20) is committed under `bench/xray/runs/`.
+  verified facts about this repo (`bench/xray/key.json`, 21 checks). `--compare` diffs two
+  runs. The baseline run at d53f76d (1 of 20) is committed under `bench/xray/runs/`; with
+  every X-ray change in this release it scores 21 of 21.
 - **`memory_context` serves the resume note by identity.** The response has a new
   `resume` field: `{namespace: full memory}` for each loaded namespace that has a resume
   note (tagged both `resume` and `start-here`; if it has been superseded, the newest live
@@ -64,14 +89,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   superseded target is served as its newest version, so its probe would score the right
   answer as a miss.
 
-### Changed
-
-- **`/sink-the-ship` ends with one resume note** tagged `resume,start-here,session-end`
-  that supersedes the previous one, which is what `memory_context` serves in `resume`.
-  A plain `gingugu init` now refreshes a stock copy of the skill, as it does for hooks;
-  a skill you edited is kept.
-
 ### Fixed
+
+- **`code_xray` stays bounded on hostile repos.** Found by a security review of this
+  release's X-ray work: a script directory's import view is now an overlay of its own
+  files (3,000 plain directories took 65 s, now well under one); manifest declaration
+  lines are found in one pass (20,000 `package.json` dependencies took 17 s); config and
+  stylesheet usage checks read and index each file once; same-named env wrappers are
+  capped; and a declared or imported package name must look like one (at most 214
+  characters of `[A-Za-z0-9._@/+~!-]`) before it is shown, so a manifest key of prose
+  never reaches the agent's context.
 
 - **`code_xray` call graph and routes read more of what Python code does.** Found by running
   X-ray on this repo (`bench/xray`: 15 of 20 hand-verified facts right, up from 9).

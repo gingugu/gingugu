@@ -2,7 +2,7 @@
 links, variants, drift, score.
 
 ``brief``, ``history``, ``blindspots``, ``docs``, ``env``, ``tables``, ``deps``, ``routes``,
-``surface``, ``links``, ``variants`` and ``drift`` are the
+``surface``, ``links``, ``variants``, ``unused`` and ``drift`` are the
 same answers as the
 ``code_xray`` actions of those names, computed on this machine from the cached
 hook graph and git log; ``score`` reads the local prediction ledger.
@@ -25,6 +25,7 @@ from .xray import (
     route_tool,
     surface_tool,
     table_tool,
+    unused_tool,
     variants_tool,
 )
 from .xray.links import tool as links_tool
@@ -63,6 +64,8 @@ def _parser() -> argparse.ArgumentParser:
     r.add_argument("--files", help="comma-separated files (default: every route, by its callers)")
     u = sub.add_parser("surface", help="entry points and the dangerous calls they reach")
     u.add_argument("--files", help="comma-separated files: entries in them or reaching them")
+    n = sub.add_parser("unused", help="definitions nothing calls, labelled dead or tests only")
+    n.add_argument("--files", help="comma-separated files: only definitions in them")
     k = sub.add_parser("links", help="which other checkouts lean on this one, and on what")
     k.add_argument("--files", help="comma-separated files: who leans on them, and the ripple")
     k.add_argument(
@@ -72,7 +75,7 @@ def _parser() -> argparse.ArgumentParser:
     v.add_argument("--files", help="comma-separated files to restrict the comparison to")
     x = sub.add_parser("drift", help="what a range did to the architecture: cycles, rank, areas")
     x.add_argument("--range", dest="rev_range", help="git range A..B (merge-base vs B) or one ref")
-    for p in (c, e, t, d, r, u, k, v, x):
+    for p in (c, e, t, d, r, u, n, k, v, x):
         p.add_argument("--path", help="any directory in the checkout (default: cwd)")
         p.add_argument("--limit", type=int, default=20, help="rows (default 20)")
         p.add_argument("--json", action="store_true", help="the full answer as JSON")
@@ -102,6 +105,7 @@ def _docs(args: argparse.Namespace) -> int:
             "routes": route_tool,
             "surface": surface_tool,
             "variants": variants_tool,
+            "unused": unused_tool,
         }
         .get(args.cmd, links_tool)
         .answer
@@ -155,7 +159,17 @@ def main(argv: list[str]) -> int:
         return _history(args)
     if args.cmd in drift_tool.ACTIONS:
         return _drift(args)
-    if args.cmd in ("docs", "env", "tables", "deps", "routes", "surface", "links", "variants"):
+    if args.cmd in (
+        "docs",
+        "env",
+        "tables",
+        "deps",
+        "routes",
+        "surface",
+        "links",
+        "variants",
+        "unused",
+    ):
         return _docs(args)
     if args.cmd != "brief":
         parser.print_usage(sys.stderr)
