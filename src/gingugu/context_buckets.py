@@ -105,6 +105,9 @@ def cross_namespace_patterns(
     """Verified patterns/preferences from *other* namespaces, by access count.
 
     Under a scoped token, "other" means other namespaces the grant can read.
+    Superseded versions are skipped: the old one usually carries the access
+    history, so ranking by ``access_count`` would give it the slot over its
+    replacement.
     """
     fence, fence_params = grants.scope_clause("namespace_id")
     fence_sql = f"AND {fence} " if fence else ""
@@ -112,6 +115,7 @@ def cross_namespace_patterns(
         f"SELECT {_COLUMNS} FROM memories "
         "WHERE type IN ('pattern', 'preference') AND confidence = 'verified' "
         f"AND namespace_id != ? {fence_sql}"
+        f"AND NOT {superseded_clause('memories')} "
         "ORDER BY access_count DESC LIMIT ?",
         (exclude_ns, *fence_params, limit),
     ).fetchall()

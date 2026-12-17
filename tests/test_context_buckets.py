@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from gingugu.context_buckets import recently_active
+from gingugu.context_buckets import cross_namespace_patterns, recently_active
 from gingugu.models import Confidence, MemoryType
 from gingugu.namespaces import NamespaceManager
 from gingugu.storage import MemoryStore
@@ -131,3 +131,29 @@ def test_recently_active_keeps_a_memory_whose_only_superseder_is_deprecated(
     )
     _supersede(store, dead.id, old.id)
     assert old.id in [m.id for m in recently_active(store.conn, ns_id, limit=10)]
+
+
+def test_cross_namespace_patterns_skips_a_superseded_pattern(
+    store: MemoryStore, namespaces: NamespaceManager
+) -> None:
+    # The old version has the access history, so ordering by access_count
+    # would hand it the slot over its replacement.
+    here = namespaces.get_or_create("here").id
+    there = namespaces.get_or_create("there").id
+
+    def pattern(title: str):
+        return store.create(
+            namespace_id=there,
+            type=MemoryType.PATTERN,
+            title=title,
+            content=title,
+            confidence=Confidence.VERIFIED,
+        )
+
+    old, new, other = pattern("v1"), pattern("v2"), pattern("x")
+    store.conn.execute("UPDATE memories SET access_count = 50 WHERE id = ?", (old.id,))
+    store.conn.execute("UPDATE memories SET access_count = 5 WHERE id = ?", (other.id,))
+    _supersede(store, new.id, old.id)
+
+    ids = [m.id for m in cross_namespace_patterns(store.conn, here, limit=2)]
+    assert ids == [other.id, new.id]  # old is gone and the bucket stays full
