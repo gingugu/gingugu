@@ -176,6 +176,39 @@ A guard passes today and must still pass after: it pins what the fix must not do
 Main thread between units: read every diff (specs pin behaviour, not cost); full suite
 (`uv run pytest -n auto`); self-test `python -m bench.xray`; held-out after-run.
 
+## Held-out baseline (main `a01e4e0`, extractor 12)
+
+Summary committed at `bench/xray/runs/heldout-before-a01e4e0.json` (numbers and
+`repo@sha` only). Entries reaching no catalogued sink, by repo:
+
+| Repo | Entries | Reach a sink | Zero | unused dead / tests / maybe-ext | Routes served / edges / unserved |
+|---|---|---|---|---|---|
+| Flowise | 179 | 1 | 178 | 33 / 3 / 46 | 176 / 61 / 109 |
+| dify | 1,992 | 117 | 1,875 | **error** | 1,695 / 1,234 / 185 |
+| fastapi template | 29 | 1 | 28 | 7 / 1 / 6 | 9 / 11 / 0 |
+| gitea | 1,212 | 342 | 870 | 159 / 77 / 78 | 1,134 / 805 / 177 |
+| langflow | 699 | 37 | 662 | **error** | 454 / 258 / 0 |
+| linkding | 51 | 12 | 39 | 28 / 8 / 116 | 39 / 15 / 0 |
+| mealie | 309 | 25 | 284 | 52 / 41 / 86 | 288 / 253 / 9 |
+| memos | 218 | 3 | 215 | 27 / 124 / 656 | 8 / 42 / 5 |
+| outline | 258 | 20 | 238 | **error** | 249 / 197 / 1 |
+| paperless-ngx | 130 | 11 | 119 | 3 / 443 / 186 | 88 / 53 / 0 |
+| umami | 216 | 7 | 209 | 36 / 23 / 3 | 216 / 671 / 6 |
+| **all** | **5,293** | **576** | **4,717 (89%)** | | |
+
+What the baseline says beyond this round:
+
+- **Most zero-reach on real apps is the sink catalogue, not A-G.** These apps do their
+  work through ORMs and DB clients (SQLAlchemy/SQLModel sessions, the Django ORM, Prisma,
+  TypeORM, Sequelize, xorm/gorm, `database/sql` methods), none of which is a sink. A-G
+  will move these numbers only a little; judge this round on the `by_value`,
+  `reach_first` and gingugu checks, and the zero-reach class on its precision (is a
+  "reaches nothing" claim true *given the catalogue*), not on its count. An ORM/DB-client
+  catalogue is the next round's biggest lever.
+- **`unused` fails outright on dify, langflow and outline**: `git grep took over 60s`
+  (unused_refs.py: 500 `-w -F` patterns per batch, a timeout fails the whole action;
+  outline is only 2.9k files). It needs its own unit.
+
 ## Held-out validation
 
 Corpus (shallow clones, read only, scratchpad): full-stack-fastapi-template, mealie,

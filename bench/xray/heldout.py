@@ -53,9 +53,25 @@ def _sha(repo: Path) -> str:
 
 
 def _surface(root: str) -> dict:
-    from gingugu.xray import surface_tool
+    """Every entry, uncapped: the tool's answer stops at its row cap (200), which
+    would hide the zero-reach entries of a big repo (they sort last)."""
+    from gingugu.config import load_config
+    from gingugu.xray.lang import is_test
+    from gingugu.xray import hook_common, local, surface, surface_tool, table_map
 
-    a = surface_tool.answer(root, None, BIG)
+    repo = local.root(root)
+    state = load_config().db_path.parent / "hook-sessions"
+    sym = hook_common.symbols(repo, state)
+    extra = surface.db_sinks(sym, table_map.read(repo, state).uses) if table_map.enabled() else []
+    data = surface.build(sym, extra, skip=is_test)
+    totals = {
+        "entries": len(data["entries"]),
+        "reaching": sum(bool(f) for _, f in data["entries"]),
+        "unresolved": sum(not (e.nodes or e.inline) for e, _ in data["entries"]),
+        "sinks": data["sinks"],
+        "unreached": len(data["unreached"]),
+    }
+    a = {"totals": totals, "entries": [surface_tool._entry(e, f) for e, f in data["entries"]]}
     rows = []
     for e in a["entries"]:
         first = e["reach"][0] if e["reach"] else None
@@ -134,15 +150,17 @@ def _symbols(root: str) -> dict:
     }
 
 
-def _one(repo: Path) -> dict:
+def _one(repo: Path, only: set[str], old: dict | None = None) -> dict:
     root = str(repo)
-    out: dict = {"repo": repo.name, "sha": _sha(repo)}
+    out: dict = dict(old or {}) | {"repo": repo.name, "sha": _sha(repo)}
     for name, fn in (
         ("symbols", _symbols),
         ("surface", _surface),
         ("unused", _unused),
         ("routes", _routes),
     ):
+        if only and name not in only:
+            continue
         t0 = time.perf_counter()
         try:
             out[name] = fn(root)
@@ -223,6 +241,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--out", required=True)
     r.add_argument("--summary")
     r.add_argument("--repos", default="")
+    r.add_argument("--sections", default="", help="only these, merged into an existing --out")
     c = sub.add_parser("compare")
     c.add_argument("old")
     c.add_argument("new")
@@ -238,13 +257,16 @@ def main(argv: list[str] | None = None) -> int:
     from gingugu.xray.extract import EXTRACTOR_VERSION
 
     wanted = {w for w in args.repos.split(",") if w}
+    only = {w for w in args.sections.split(",") if w}
     repos = sorted(d for d in Path(args.corpus).iterdir() if (d / ".git").exists())
+    prior = json.loads(Path(args.out).read_text()) if only and Path(args.out).exists() else None
+    old = {r["repo"]: r for r in (prior or {}).get("repos", [])}
     run = {"version": EXTRACTOR_VERSION, "repos": []}
     for repo in repos:
         if wanted and repo.name not in wanted:
             continue
         t0 = time.perf_counter()
-        run["repos"].append(_one(repo))
+        run["repos"].append(_one(repo, only, old.get(repo.name)))
         print(f"{repo.name}: {time.perf_counter() - t0:.1f}s", file=sys.stderr)
         Path(args.out).write_text(json.dumps(run, indent=1))  # partial runs survive a crash
     if args.summary:
