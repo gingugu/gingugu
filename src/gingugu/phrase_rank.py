@@ -24,7 +24,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from .chunking import QUERY_STOPWORDS
+from .chunking import FILLER_WORDS
 
 PHRASE_DEPTH = 200
 MIN_PAIRS = 2
@@ -37,12 +37,12 @@ def _words(text: str) -> list[str]:
 
 
 def query_bigrams(query: str) -> set[tuple[str, str]]:
-    """The query's adjacent word pairs, lower-cased, minus pairs of two filler words."""
+    """The query's adjacent word pairs, lower-cased, minus pairs of two ``FILLER_WORDS``."""
     words = _words(query)
     return {
         (a, b)
         for a, b in zip(words, words[1:], strict=False)
-        if not (a in QUERY_STOPWORDS and b in QUERY_STOPWORDS)
+        if not (a in FILLER_WORDS and b in FILLER_WORDS)
     }
 
 

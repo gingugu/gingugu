@@ -35,9 +35,11 @@ from .knobs import DEFAULT, prepare, rank
 from .sweep import MAX_COHORT
 
 DECAY_LAMBDA = 0.01
-QUESTION_WORDS = frozenset("""how many much when where who whom why me am get got you your
-    yours they them their there these those some just very also ever m ve s t ll d re""".split())
-EXTENDED = chunking.QUERY_STOPWORDS | QUESTION_WORDS
+# Since the change shipped, production's list IS the extended one; the base arm
+# reproduces the list before it, so this harness still measures the switch.
+QUESTION_WORDS = chunking.QUESTION_WORDS
+BASE_WORDS = chunking.FILLER_WORDS
+EXTENDED = BASE_WORDS | QUESTION_WORDS
 
 
 @contextlib.contextmanager
@@ -53,10 +55,10 @@ def stopwords(words: frozenset[str]):
 
 
 def both(conn, query, embedder, **kw) -> tuple[list[str], list[str], bool]:
-    """(base top-10, extended top-10, replica != production at base)."""
+    """(base top-10, extended top-10, replica != production; production is the extended list)."""
     w = dict(_DEFAULT_WEIGHTS)
     out = []
-    for words in (chunking.QUERY_STOPWORDS, EXTENDED):
+    for words in (BASE_WORDS, EXTENDED):
         with stopwords(words):
             prep = prepare(conn, query=query, embedder=embedder, piece_depth=MAX_COHORT, **kw)
             if prep is None:
@@ -68,7 +70,7 @@ def both(conn, query, embedder, **kw) -> tuple[list[str], list[str], bool]:
         conn, query=query, namespace_id=ns, limit=10, weights=w, decay_lambda=DECAY_LAMBDA,
         embedder=embedder, created_before=kw.get("created_before"),
     )  # fmt: skip
-    return out[0], out[1], out[0] != [m.id for m in prod]
+    return out[0], out[1], out[1] != [m.id for m in prod]
 
 
 def _ci(var: list[float], base: list[float]) -> dict[str, float]:
