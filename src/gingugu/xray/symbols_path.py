@@ -7,10 +7,11 @@ Here such a receiver becomes a synthetic variable ``_pathN`` with a ``pathy`` re
 ``x.m()`` call on it; ``v = out / "a"`` gets the same record for ``v``.
 
 ``(form, x, y)`` is the ROOT the value derives from: ``n``/``a`` a class reference
-(``Path(...)``, ``pathlib.Path(...)``) or ``v`` a variable (``x``). The walk only follows the
-propagation (a ``/`` join, a method or property of the catalogue that returns a Path); the
-linker decides whether the root really is ``pathlib.Path``, so a repo class with a
-``write_text`` is no sink. Like the rest of the walk this reads one file's bytes alone.
+(``Path(...)``, ``pathlib.Path(...)``), ``v`` a variable (``x``) or ``f`` a field ``x.y``.
+The walk only follows the propagation (a ``/`` join, a method or property of the catalogue
+that returns a Path); the linker decides whether the root really is ``pathlib.Path``, so a
+repo class with a ``write_text`` is no sink. Like the rest of the walk this reads one
+file's bytes alone.
 """
 
 from __future__ import annotations
@@ -33,6 +34,8 @@ def root(expr: ast.expr | None) -> Ref | None:
         return root(expr.left)
     if isinstance(expr, ast.Attribute) and expr.attr in PROPERTIES:
         return root(expr.value)
+    if isinstance(expr, ast.Attribute) and isinstance(expr.value, ast.Name):
+        return "f", expr.value.id, expr.attr  # a typed field ``x.f``: the linker reads x's type
     if isinstance(expr, ast.Call):
         fn = expr.func
         if isinstance(fn, ast.Attribute) and fn.attr in RETURNS:

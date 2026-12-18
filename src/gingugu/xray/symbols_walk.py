@@ -35,9 +35,9 @@ import ast
 from functools import lru_cache
 
 from . import sqlconst_walk as sqlc
+from . import symbols_call, symbols_path, symbols_refs
 from . import symbols_ext_walk as extw
 from . import symbols_member as member
-from . import symbols_path, symbols_refs
 from .surface_walk_py import Surface
 
 MODULE = "<module>"
@@ -185,6 +185,7 @@ def walk(tree: ast.Module) -> dict:
     refs = symbols_refs.Refs()
     ext, consts = extw.ExtWalk(), sqlc.SqlConsts(tree)
     paths = symbols_path.PathWalk(ext.records)
+    chains = symbols_call.Chains(paths, ext.records)
 
     def add_type(scope: str, var: str, ref: tuple[str, str, str] | None) -> None:
         if ref is not None:
@@ -215,6 +216,8 @@ def walk(tree: ast.Module) -> dict:
                 body_cls = qual if in_class else cls
                 inner = [(c, name, False, body_cls) for c in node.body]
                 refs.define(name, node.args)
+                if in_class:
+                    types.extend(member.property_type(node, qual))
                 ext.function(name, node)
                 for a in _arg_nodes(node.args):
                     add_type(name, a.arg, member.type_ref(a.annotation))
@@ -245,11 +248,9 @@ def walk(tree: ast.Module) -> dict:
                 else:
                     calls.append([scope, "a", base, fn.attr, node.lineno])
             elif isinstance(fn, ast.Attribute) and (
-                rec := member.member_call(fn, scope, cls, node.lineno)
-            ):
+                rec := chains.call(fn, scope, cls, node.lineno)
+            ):  # noqa: E501
                 calls.append(rec)
-            elif isinstance(fn, ast.Attribute) and (pv := paths.receiver(fn, scope)):
-                calls.append([scope, "a", pv, fn.attr, node.lineno])  # Path(x).write_text()
             else:
                 other += 1
             refs.call(node, scope, cls, before if len(calls) > before else -1)

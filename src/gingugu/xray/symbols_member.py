@@ -85,6 +85,42 @@ def field_types(node: ast.AST, cls: str | None) -> list[list]:
     return found
 
 
+_PROPERTY = ("property", "cached_property")
+
+
+def _is_property(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    for d in node.decorator_list:
+        name = d.id if isinstance(d, ast.Name) else getattr(d, "attr", "")
+        if name in _PROPERTY:
+            return True
+    return False
+
+
+def _returns(node: ast.AST) -> list[ast.Return]:
+    """The ``return`` statements of a function body, not those of a nested def or class."""
+    found, todo = [], list(ast.iter_child_nodes(node))
+    while todo:
+        n = todo.pop()
+        if isinstance(n, ast.Return):
+            found.append(n)
+        elif not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            todo.extend(ast.iter_child_nodes(n))
+    return found
+
+
+def property_type(node: ast.FunctionDef | ast.AsyncFunctionDef, cls: str) -> list[list]:
+    """The type record for a ``property``/``cached_property`` method ``f`` of class ``cls``:
+    its return annotation, else its single returned constructor (``G[T](...)`` included).
+    A returned bare name or call of a plain function types nothing beyond what a type does."""
+    if not _is_property(node):
+        return []
+    ref = type_ref(node.returns)
+    if ref is None:
+        rets = _returns(node)
+        ref = type_ref(ctor(rets[0].value)) if len(rets) == 1 else None
+    return [[cls, node.name, *ref]] if ref is not None else []
+
+
 def member_call(fn: ast.Attribute, scope: str, cls: str | None, line: int) -> list | None:
     """The call record for ``x.f.m()``; None when ``fn`` is not that shape."""
     inner = fn.value

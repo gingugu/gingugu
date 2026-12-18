@@ -164,6 +164,17 @@ class ExtTypes:
             return self._call_of(recv, y)
         return None
 
+    def made_class(self, rel: str, caller: str, var: str, types: dict, binds: dict) -> Type | None:
+        """The repo class ``var`` holds after ``var = f()`` when ``f`` is declared ``-> T``."""
+        if not self.made:
+            return None
+        for scope in self.L._scopes(rel, caller):
+            d = self.made.get((rel, scope or MODULE, var))
+            if d is not None:
+                hit = self._returned(rel, scope or MODULE, d, types, binds, 0)
+                return hit if hit is not None and hit[0] == "sym" else None
+        return None
+
     def _call_of(self, recv: Type | None, meth: str) -> Type | None:
         got = orm.RETURNS.get(f"{recv[1]}.{meth}") if recv and recv[0] == "ext" else None
         return ("ext", got) if got else None
@@ -174,8 +185,10 @@ class ExtTypes:
         """A value derived from a root (``out / name``): a Path only if its root is."""
         if depth >= _DEPTH:
             return None
-        if rec[3] == "v":
+        if rec[3] in ("v", "f"):
             hit = self.var_type(rel, s, rec[4], types, binds, depth + 1)
+            if rec[3] == "f":
+                hit = self._field(hit, rec[5])
         else:
             hit = self.resolve(rel, s, rec)
         return hit if hit == ("ext", orm.PATH) else None
