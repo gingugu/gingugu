@@ -28,7 +28,7 @@ from . import surface_orm as orm
 from .symbols_member import Ref, type_ref
 
 MODULE = "<module>"
-KINDS = ("alias", "targ", "ret", "derived")
+KINDS = ("alias", "targ", "ret", "derived", "pathy")
 MAX_EXT = 2_000
 
 
@@ -144,4 +144,6 @@ def is_ext(rec: object) -> bool:
         return False
     if not (isinstance(x, str) and x.isidentifier() and len(x) <= 512):
         return False
+    if kind == "pathy" and form == "v":  # a variable the value derives from (symbols_path)
+        return y == ""
     return (form == "n" and y == "") or (form == "a" and isinstance(y, str) and y.isidentifier())

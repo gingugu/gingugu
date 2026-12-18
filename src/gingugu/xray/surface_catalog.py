@@ -46,6 +46,7 @@ _PY: dict[str, str] = {
     **_names("deserialize", "shelve", "open"),
     **_names("fs", "", "open"),
     **_names("fs", "os", "remove unlink rmdir removedirs rename replace chmod chown"),
+    **_names("fs", orm.PATH, " ".join(sorted(orm.PATH_ACTS))),
     **_names("fs", "shutil", "rmtree move copy copy2 copyfile copytree"),
     **_names("fs", "tempfile", "mktemp"),
     **_names("secret", "keyring", "get_password set_password delete_password"),

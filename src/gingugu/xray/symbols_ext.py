@@ -28,6 +28,7 @@ _key = {
     "ret": lambda rel, r: (rel, r[1]),
     "targ": lambda rel, r: (rel, r[1], r[2]),
     "derived": lambda rel, r: (rel, r[1], r[2]),
+    "pathy": lambda rel, r: (rel, r[1], r[2]),
 }
 Type = tuple
 
@@ -39,11 +40,13 @@ class ExtTypes:
         self.targs: dict[tuple[str, str, str], list] = {}
         self.rets: dict[tuple[str, str], list] = {}
         self.derived: dict[tuple[str, str, str], list] = {}
+        self.pathy: dict[tuple[str, str, str], list] = {}
         tables = {
             "alias": self.alias,
             "targ": self.targs,
             "ret": self.rets,
             "derived": self.derived,
+            "pathy": self.pathy,
         }
         for rel, raw in linker.raws.items():
             for r in raw.get("ext", ()):  # [kind, scope, name, form, x, y]
@@ -123,7 +126,21 @@ class ExtTypes:
         rec = self.rets.get((fn[1], fn[2]))
         return self.resolve(fn[1], MODULE, rec) if rec is not None else None
 
-    def var_type(self, rel: str, caller: str, var: str, types: dict, binds: dict) -> Type | None:
+    def _path(
+        self, rel: str, s: str, rec: list, types: dict, binds: dict, depth: int
+    ) -> Type | None:
+        """A value derived from a root (``out / name``): a Path only if its root is."""
+        if depth >= _DEPTH:
+            return None
+        if rec[3] == "v":
+            hit = self.var_type(rel, s, rec[4], types, binds, depth + 1)
+        else:
+            hit = self.resolve(rel, s, rec)
+        return hit if hit == ("ext", orm.PATH) else None
+
+    def var_type(
+        self, rel: str, caller: str, var: str, types: dict, binds: dict, depth: int = 0
+    ) -> Type | None:
         L = self.L
         for scope in L._scopes(rel, caller):
             s = scope or MODULE
@@ -131,6 +148,8 @@ class ExtTypes:
             hit = self.resolve(rel, s, rec) if rec is not None else None
             if hit is None and (d := self.derived.get((rel, s, var))) is not None:
                 hit = self._yield(rel, s, d, types, binds)
+            if hit is None and (d := self.pathy.get((rel, s, var))) is not None:
+                hit = self._path(rel, s, d, types, binds, depth)
             if hit is not None:
                 return hit
         o = origin(L, rel, var)  # a module variable another module defined: db = SQLAlchemy()

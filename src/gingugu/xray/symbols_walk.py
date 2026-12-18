@@ -36,7 +36,7 @@ import ast
 from . import sqlconst_walk as sqlc
 from . import symbols_ext_walk as extw
 from . import symbols_member as member
-from . import symbols_refs
+from . import symbols_path, symbols_refs
 from .surface_walk_py import Surface
 
 MODULE = "<module>"
@@ -174,6 +174,7 @@ def walk(tree: ast.Module) -> dict:
     surface = Surface(tree)
     refs = symbols_refs.Refs()
     ext, consts = extw.ExtWalk(), sqlc.SqlConsts(tree)
+    paths = symbols_path.PathWalk(ext.records)
 
     def add_type(scope: str, var: str, ref: tuple[str, str, str] | None) -> None:
         if ref is not None:
@@ -237,6 +238,8 @@ def walk(tree: ast.Module) -> dict:
                 rec := member.member_call(fn, scope, cls, node.lineno)
             ):
                 calls.append(rec)
+            elif isinstance(fn, ast.Attribute) and (pv := paths.receiver(fn, scope)):
+                calls.append([scope, "a", pv, fn.attr, node.lineno])  # Path(x).write_text()
             else:
                 other += 1
             refs.call(node, scope, cls, before if len(calls) > before else -1)
@@ -251,6 +254,7 @@ def walk(tree: ast.Module) -> dict:
             types.extend(member.field_types(node, cls))
             types.extend(ext.assign(node, scope, cls))
             for t in node.targets:
+                paths.derived(t, node.value, scope)
                 if isinstance(t, ast.Name):
                     add_type(scope, t.id, member.type_ref(member.ctor(node.value)))
         elif isinstance(node, ast.AnnAssign):

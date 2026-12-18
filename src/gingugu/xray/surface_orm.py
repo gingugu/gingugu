@@ -105,6 +105,7 @@ PY: dict[str, str] = {
 }
 # A class every one of these names (flask_sqlalchemy's ``db``) holds this field of this type.
 PY_FIELDS: dict[str, str] = {
+    "pathlib.Path.parent": "pathlib.Path",
     "flask_sqlalchemy.SQLAlchemy.session": "sqlalchemy.orm.scoped_session",
 }
 # A method of these classes returns a type: ``sessionmaker[T]()`` and ``.begin()`` give T.
@@ -113,6 +114,16 @@ PY_FACTORIES = frozenset(
     "sqlalchemy.orm.session.sessionmaker".split()
 )
 PY_FACTORY_CALLS = frozenset(("", "begin"))  # ``factory()`` and ``factory.begin()``
+PATH = "pathlib.Path"  # not an ORM: its writes are ``fs`` sinks, typed the same way
+# Methods that act on the file system (``open`` included), and the ones that give a Path back.
+PATH_ACTS = frozenset(
+    "write_text write_bytes unlink rmdir rename replace touch chmod symlink_to hardlink_to "
+    "open".split()
+)
+PATH_RETURNS = frozenset(
+    "with_suffix with_name with_stem resolve absolute expanduser joinpath".split()
+)
+PATH_PROPERTIES = frozenset({"parent"})
 PY_MODEL_BASES = frozenset({"django.db.models.Model", "django.db.models.base.Model"})
 DJANGO_MANAGER = "django.db.models.Manager"
 DJANGO_MODEL = "django.db.models.Model"
