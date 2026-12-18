@@ -25,6 +25,7 @@ from collections.abc import Callable
 from .. import surface_link
 from ..symbols import Symbols
 from ..symbols_walk import MODULE
+from . import factory_link, go_flow
 from .go_symbols_value import value_resolver
 
 _EXT = "external"
@@ -212,7 +213,13 @@ class _Linker:
         col = surface_link.Collector("go", out.defs)
         value = value_resolver(self.local, self.key, self.pvars, self._chain)
         for rel, r in self.raws.items():
-            col.file(rel, r)
+
+            def resolve(c: list, rel=rel):
+                t = self._call(rel, c)
+                return t if isinstance(t, tuple) else None
+
+            file_raw, wrappers = factory_link.promote(r, resolve)
+            col.file(rel, file_raw)
             for rec in r["calls"]:
                 target = self._call(rel, rec)
                 node = target if isinstance(target, tuple) else None
@@ -226,13 +233,11 @@ class _Linker:
                     key = (rel, rec[0], target[0], target[1])
                     if (key[0], key[1]) != (key[2], key[3]):
                         out.edges[key] = out.edges.get(key, 0) + 1
-
-            def resolve(c: list, rel=rel):
-                t = self._call(rel, c)
-                return t if isinstance(t, tuple) else None
-
+            start = len(col.entries)
             col.close(rel, resolve, value)
+            factory_link.attach(col, start, wrappers)
         col.finish()
+        go_flow.link(self, out, _EXT)
         out.sinks, out.entries = col.sinks, col.entries
         return out
 

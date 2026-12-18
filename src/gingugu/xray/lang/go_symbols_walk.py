@@ -20,13 +20,16 @@ Records (lists, so a JSON round trip is the identity; lines are 1-based):
   form "?": it is declared but its type is not modelled - it shadows, and stays
   unresolved. ``scope`` is the enclosing function's qual or ``<module>``.
 - results: ``[qual, x, y]``, the declared first result type of a function.
-- entries, sql: the X7d records (``go_surface_walk``; shape in ``surface_records``).
+- entries, sql: the X7d records (``go_surface_walk``; shape in ``surface_records``);
+  factories: ``factory_records``.
+- refs, params: values used as values and function parameters (``go_symbols_refs``).
 """
 
 from __future__ import annotations
 
 from ..symbols_walk import MODULE, is_qual
 from .go_surface_walk import surface
+from .go_symbols_refs import GoRefs
 from .go_symbols_valid import ident, is_bind, is_call, is_def, is_result, is_type, valid
 
 __all__ = ["base_type", "valid", "walk"]
@@ -85,11 +88,16 @@ def _value_type(v) -> tuple[str, str, str] | None:
     return None
 
 
+def _rhs(node) -> list:
+    return list(node.named_children) if node is not None else []
+
+
 class _Walk:
     def __init__(self) -> None:
         self.pkg = ""
         self.out: dict[str, list] = {k: [] for k in ("binds", "defs", "calls", "types", "results")}
         self.other = 0
+        self.refs = GoRefs()
         self.scopes: dict[tuple[int, int], str | None] = {}  # function span -> qual (X7d)
         self.lit = (
             False  # inside a function literal at package level: its locals are not package vars
@@ -145,6 +153,7 @@ class _Walk:
         if recv is not None:
             self.type(qual, _txt(recv), ("t", "", qual.split(".")[0]))
         self.params(node.child_by_field_name("parameters"), qual)
+        self.refs.define(qual, node.child_by_field_name("parameters"))
         res = node.child_by_field_name("result")
         if res is not None and res.type == "parameter_list":
             self.params(res, qual)
@@ -159,6 +168,7 @@ class _Walk:
     def call(self, node, scope: str | None) -> None:
         fn = node.child_by_field_name("function")
         rec = None
+        before = len(self.out["calls"])
         if scope is not None and fn is not None:
             if fn.type == "identifier":
                 rec = [scope, "n", _txt(fn), "", _line(node)]
@@ -171,6 +181,8 @@ class _Walk:
             self.out["calls"].append(rec)
         else:
             self.other += 1
+        if scope is not None:
+            self.refs.call(node, scope, before if len(self.out["calls"]) > before else -1)
 
     def visit(self, node, scope: str | None) -> None:
         t = node.type
@@ -195,6 +207,12 @@ class _Walk:
                 self.out["defs"].append(rec)
         elif t == "call_expression":
             self.call(node, scope)
+        elif t == "return_statement" and scope is not None:
+            self.refs.returned(node, scope)
+        elif t == "composite_literal" and scope is not None:
+            self.refs.stray(node, scope)
+        elif t == "assignment_statement" and scope is not None:
+            self.refs.assigned(_rhs(node.child_by_field_name("right")), scope)
         elif t == "func_literal":
             self.lit = self.lit or scope == MODULE
             self.params(node.child_by_field_name("parameters"), scope)
@@ -205,6 +223,8 @@ class _Walk:
             left, right = node.child_by_field_name("left"), node.child_by_field_name("right")
             names = [c for c in left.named_children if c.type == "identifier"] if left else []
             self.declare(scope, names, list(right.named_children) if right else [])
+            if scope is not None:
+                self.refs.assigned(_rhs(right), scope)
         elif t == "range_clause":
             left = node.child_by_field_name("left")
             for c in left.named_children if left is not None else ():
@@ -214,6 +234,8 @@ class _Walk:
             names = list(node.children_by_field_name("name"))
             declared = node.child_by_field_name("type")
             value = node.child_by_field_name("value")
+            if scope is not None:
+                self.refs.assigned(_rhs(value), scope)
             if declared is not None:
                 bt = base_type(declared)
                 for nm in names:
@@ -235,4 +257,11 @@ def walk(root) -> dict:
         w.visit(node, scope)
         lit = lit or (node.type == "func_literal" and scope == MODULE)
         stack.extend((c, scope, lit) for c in reversed(node.children))
-    return {"pkg": w.pkg, **w.out, "other": w.other, **surface(root, w.pkg, w.scopes)}
+    return {
+        "pkg": w.pkg,
+        **w.out,
+        "other": w.other + w.refs.dropped,
+        "refs": w.refs.refs,
+        "params": w.refs.params,
+        **surface(root, w.pkg, w.scopes),
+    }
