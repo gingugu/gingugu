@@ -114,6 +114,29 @@ PY_FACTORIES = frozenset(
     "sqlalchemy.orm.session.sessionmaker".split()
 )
 PY_FACTORY_CALLS = frozenset(("", "begin"))  # ``factory()`` and ``factory.begin()``
+# What an external call RETURNS (2026-12-18, plan C3), one catalogue for every language:
+# ``<module>.<function>`` (a function's result), ``<class>.<method>`` (a method's or a
+# property's), ``<class>.__call__`` (calling an instance: ``sessionmaker(...)()``).
+# Python half here; the TS and Go entries join the same dict. A value made by such a call
+# is typed by it; the sinks above then apply. Never matched on the method name alone.
+_PY_ENGINES = "sqlalchemy.create_engine sqlalchemy.engine.create_engine sqlmodel.create_engine"
+RETURNS: dict[str, str] = {
+    **{f: "sqlalchemy.engine.Engine" for f in _PY_ENGINES.split()},
+    "sqlalchemy.ext.asyncio.create_async_engine": "sqlalchemy.ext.asyncio.AsyncEngine",
+    **{
+        f"{e}.{m}": "sqlalchemy.engine.Connection"
+        for e in ("sqlalchemy.Engine", "sqlalchemy.engine.Engine")
+        for m in ("connect", "begin")
+    },
+    **{
+        f"sqlalchemy.ext.asyncio.AsyncEngine.{m}": "sqlalchemy.ext.asyncio.AsyncConnection"
+        for m in ("connect", "begin")
+    },
+    "sqlalchemy.orm.sessionmaker.__call__": "sqlalchemy.orm.Session",
+    "sqlalchemy.orm.session.sessionmaker.__call__": "sqlalchemy.orm.Session",
+    "sqlalchemy.orm.scoped_session.__call__": "sqlalchemy.orm.Session",
+    "sqlalchemy.ext.asyncio.async_sessionmaker.__call__": "sqlalchemy.ext.asyncio.AsyncSession",
+}
 PATH = "pathlib.Path"  # not an ORM: its writes are ``fs`` sinks, typed the same way
 # Methods that act on the file system (``open`` included), and the ones that give a Path back.
 PATH_ACTS = frozenset(
