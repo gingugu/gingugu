@@ -21,8 +21,10 @@ import time
 from collections import defaultdict
 from typing import NamedTuple
 
+from . import route_base
 from .links import model
 from .links.join_index import _as_call, _seg_eq, _segs
+from .route_base import _prefixes
 
 PREFIX = "{prefix}"  # surface_route: a prefix set at runtime, of unknown length
 MAX_EDGES = 20_000
@@ -218,15 +220,19 @@ def join(
     """Every call's edges to the routes it reaches, in caller order. Raises
     ``Overrun`` past ``deadline`` (``time.monotonic``)."""
     ix = _Index(serves)
+    base = route_base.BaseIndex(serves)
     out: list[Edge] = []
     for i, c in enumerate(_calls_in_order(calls)):
         _check(deadline, i)
         if not _wanted(c, own_hosts):
             continue
         segs = _as_call(_segs(c.key))
-        hits = [
-            k.serve for k in ix.candidates(segs) if k.serve.path != c.path and _matches(segs, k)
-        ]
+        cands = [k for k in ix.candidates(segs) if _matches(segs, k)]
+        hits = [k.serve for k in cands if k.serve.path != c.path]
+        if any(route_base.is_rest(s) for s in hits) and base.no_catch_all(
+            c.host, c.path, cands, segs
+        ):
+            hits = [s for s in hits if not route_base.is_rest(s)]
         if not hits:
             continue
         best, ambiguous = _resolve(c, hits)
@@ -250,19 +256,6 @@ def catch_all_only(edges) -> list[Call]:
     return sorted(rest - {e.call for e in edges if not e.catch_all}, key=lambda c: (c.path, c.line))
 
 
-def _prefixes(serves) -> set[tuple[str, ...]]:
-    """Every run of leading names a served route starts with (a partial route's
-    known head only), up to its first parameter."""
-    out: set[tuple[str, ...]] = set()
-    for s in list(s for s in serves if s is not None)[:MAX_SERVES]:
-        names = _segs(s.head) if s.partial else _segs(s.key)
-        for i, name in enumerate(names):
-            if name in (model.WILD, model.REST):
-                break
-            out.add(tuple(names[: i + 1]))
-    return out
-
-
 def near(c: Call, serves, prefixes: set | None = None) -> int:
     """Leading names ``c`` shares with the closest served route; a parameter
     ends the run. Linear in the call's length, whatever the route count."""
@@ -284,6 +277,7 @@ def unserved(
     joined = {e.call for e in edges}
     ix = _Index(serves)
     known = _prefixes(serves)
+    base = route_base.BaseIndex(serves)
     out = []
     for i, c in enumerate(_calls_in_order(calls)):
         _check(deadline, i)
@@ -294,5 +288,8 @@ def unserved(
             continue  # served, only in its own file: the route's own declaration
         n = near(c, serves, known)
         if n >= UNSERVED_NEAR and n < len(segs):
+            raw = _segs(c.key)
+            if base.declared_at(c.path, c.line, raw) or base.is_base(raw):
+                continue  # a route's own declaration, or a base: no call to a missing route
             out.append(c)
     return out
