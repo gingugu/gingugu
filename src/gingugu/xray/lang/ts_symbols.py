@@ -14,7 +14,9 @@ from __future__ import annotations
 
 from .. import surface_link
 from ..symbols import MODULE, Symbols
+from ..symbols_virtual import record
 from . import factory_link, ts_flow, ts_symbols_fields
+from .ts_dispatch import TsDispatch
 from .ts_exports import EXT, Modules
 from .ts_mount_values import Values
 from .ts_resolve import Resolver
@@ -49,6 +51,7 @@ class _Linker:
         self._bound_cache: dict[tuple[str, str], Target] = {}
         self._alts: dict[tuple[str, str, str], list[tuple]] = {}  # a name's differing types
         self.orm = TsOrm(self)  # typed ORM and DB-client receivers
+        self.disp = TsDispatch(self)  # calls on interfaces and abstract classes
 
     def _defs(self, path: str) -> dict:
         return self.out.defs.get(path, {})
@@ -134,8 +137,8 @@ class _Linker:
         path, qual = target[1], target[2]
         if self._defs(path)[qual][0] != "class":
             return None
-        member = f"{qual}.{attr}"
-        return ("sym", path, member) if member in self._defs(path) else None
+        hit = ts_symbols_fields.method(self, path, qual, attr)  # its own, else a base's
+        return ("sym", *hit[1:]) if hit else None
 
     def _agreed(self, rel: str, scope: str, var: str) -> object:
         """The one type a name declared twice has, when every declaration names a class
@@ -246,6 +249,8 @@ class _Linker:
                     out.external += 1
                 elif target is None:
                     out.unresolved += 1
+                    if (impls := self.disp.call(rel, rec)) is not None:
+                        record(out, rel, rec[0], rec[3], impls)
                 else:
                     out.resolved += 1
                     key = (rel, rec[0], target[1], target[2])
@@ -259,6 +264,8 @@ class _Linker:
                     key = (rel, rec[0], hit[1], hit[2])
                     if (key[0], key[1]) != (key[2], key[3]):
                         out.edges[key] = out.edges.get(key, 0) + 1
+                if hit is None and (impls := self.disp.call(rel, rec)) is not None:
+                    record(out, rel, rec[0], rec[3].partition(".")[2], impls)
                 if hit is not None or name is not None:
                     col.call(rel, rec, hit[1:] if hit else None, name)
             start = len(col.entries)

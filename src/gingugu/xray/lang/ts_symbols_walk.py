@@ -20,6 +20,8 @@ Records (lists, so a JSON round trip is the identity):
 - type with var ``<return>``: one per ``return <expr>`` in a function (``return_ref``).
 - ret:    ``[qual, form, x, y]``, a function's declared return type (n, a or p; ``Promise<T>``
   is ``T``).
+- impls:  ``[type, form, x, y]`` per ``implements`` / interface ``extends`` name
+  (``ts_symbols_impls``); an ``interface`` is a def of kind "class".
 - export: ``[name, spec, orig]``; a spec means a re-export of ``orig`` from it, and
   name "*" is ``export *``; with no spec it is a local ``export {orig as name}`` or
   the default export (name "default"). ``export default {f, g: h}`` adds one
@@ -33,6 +35,7 @@ that failed to parse still yields whatever tree-sitter recovered.
 from __future__ import annotations
 
 from ..symbols_walk import MODULE, is_qual
+from . import ts_symbols_impls
 from . import ts_symbols_orm_walk as orm_walk
 from .ts_surface_mounts import module_export
 from .ts_surface_walk import Surface
@@ -45,7 +48,7 @@ __all__ = ["valid", "walk"]
 
 _DECLS = ("function_declaration", "generator_function_declaration")
 _EXPRS = ("function_expression", "function", "generator_function", "arrow_function")
-_CLASSES = ("class_declaration", "abstract_class_declaration", "class")
+_CLASSES = ("class_declaration", "abstract_class_declaration", "class", "interface_declaration")
 _NAMES = ("identifier", "property_identifier", "type_identifier")
 
 Frame = tuple  # (node, qual, in_class, cls, alias)
@@ -68,6 +71,7 @@ class _Records(Binds):
         self.rets: list[list] = []
         self.exports: list[list] = []
         self.bases: list[list] = []
+        self.impls: list[list] = []
         self.chains: list[list] = []
         self.other = 0
         self.surface = Surface()
@@ -83,6 +87,7 @@ class _Records(Binds):
             "rets": self.rets,
             "exports": self.exports,
             "bases": self.bases,
+            "impls": self.impls,
             "chains": self.chains,
             "other": self.other + self.refs.dropped,
             "refs": self.refs.refs,
@@ -194,6 +199,7 @@ def walk(tree) -> dict:
             inner = f"{qual}.{name}" if qual else name
             rec.defs.append([inner, "class", node.start_point[0] + 1, node.end_point[0] + 1])
             rec.bases.extend(orm_walk.bases(node, inner))
+            rec.impls.extend(ts_symbols_impls.impls(node, inner))
             body = node.child_by_field_name("body")
             for c in reversed(kids):
                 stack.append(

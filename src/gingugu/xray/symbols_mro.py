@@ -55,6 +55,10 @@ class Hierarchy:
                 found.append((hit[1], hit[2]))
         return found
 
+    def parents(self, path: str, qual: str) -> list[tuple[str, str]]:
+        """The repo classes ``qual`` names as bases, in order."""
+        return self._parents(path, qual)
+
     def mro(self, path: str, qual: str) -> list[tuple[str, str]]:
         key = (path, qual)
         if key in self._mro:

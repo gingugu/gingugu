@@ -40,6 +40,7 @@ class Reach:
     via: tuple[str, ...]  # the quals walked, handler first; at most MAX_VIA
     cut: bool = False  # the path is longer than ``via`` shows
     by_value: bool = False  # the path goes through a function or class used as a value
+    by_interface: bool = False  # the path goes through a call on a repo interface
     mode: str = ""  # write/read/query (db), mint/read/write/delete (secret); "" for the rest
 
 
@@ -75,7 +76,7 @@ def _rank(r: Reach) -> tuple:
 
 def _bare(adj: dict) -> surface_flow.Graph:
     g = surface_flow.Graph(adj)
-    g.refs, g.flows, g.binds, g.flow_at, g.relevant = {}, {}, {}, {}, set()
+    g.refs, g.virt, g.flows, g.binds, g.flow_at, g.relevant = {}, {}, {}, {}, {}, set()
     return g
 
 
@@ -91,13 +92,25 @@ def reach(entry: Entry, adj: dict, at: dict[Node, list[tuple[str, int]]]) -> lis
     found = surface_flow.walk(
         entry, adj if isinstance(adj, surface_flow.Graph) else _bare(adj), MAX_VIA
     )
-    for node, (n, via, by_value) in found.items():
+    for node, (n, via, by_value, by_iface) in found.items():
         for name, line in at.get(node, ()):
             kind = category(name)
             if kind is not None:
                 cut = n + 1 - int(entry.inline) > len(via)
                 out.append(
-                    Reach(name, kind, node[0], node[1], line, n, via, cut, by_value, cat.mode(name))
+                    Reach(
+                        name,
+                        kind,
+                        node[0],
+                        node[1],
+                        line,
+                        n,
+                        via,
+                        cut,
+                        by_value,
+                        by_iface,
+                        cat.mode(name),
+                    )
                 )
     return sorted(set(out), key=_rank)
 

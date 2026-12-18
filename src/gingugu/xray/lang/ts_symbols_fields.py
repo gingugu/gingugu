@@ -11,7 +11,7 @@ from __future__ import annotations
 MAX_BASES = 16
 
 
-def _method(linker, path: str, qual: str, meth: str) -> tuple | None:
+def method(linker, path: str, qual: str, meth: str) -> tuple | None:
     """``("sym", path, qual.meth)`` on the class, else on the nearest repo base that has it."""
     todo, seen = [(path, qual)], {(path, qual)}
     while todo and len(seen) <= MAX_BASES:
@@ -37,4 +37,4 @@ def resolve(linker, rel: str, rec: list) -> tuple | None:
     target = linker._class(rel, cls, ref, 0)
     if not isinstance(target, tuple) or target[0] != "sym":
         return None
-    return _method(linker, target[1], target[2], meth)
+    return method(linker, target[1], target[2], meth)

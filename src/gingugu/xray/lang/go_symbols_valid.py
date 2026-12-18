@@ -11,7 +11,7 @@ from .. import symbols_refs
 from ..surface_records import KEYS
 from ..surface_records import valid as surface_valid
 from ..symbols_walk import is_qual
-from . import factory_records
+from . import factory_records, go_symbols_iface
 
 _KINDS = {"function", "method", "class"}
 _FORMS = {"t", "c", "?"}
@@ -91,6 +91,10 @@ def is_chain(r: object) -> bool:
     return ok and _int(r[4])
 
 
+_OPTIONAL = {  # newer than the first cached walks: absent from an older record
+    "ifaces": go_symbols_iface.is_iface,
+    "arities": go_symbols_iface.is_arity,
+}
 _CHECKS = {
     "fields": is_field,
     "chains": is_chain,
@@ -106,12 +110,14 @@ _CHECKS = {
 
 def valid(raw: object) -> bool:
     """Whether ``raw`` is exactly the shape ``walk`` returns (the cache is untrusted)."""
-    if not isinstance(raw, dict) or set(raw) != {*_CHECKS, *KEYS, "factories", "pkg", "other"}:
+    keys = {*_CHECKS, *KEYS, "factories", "pkg", "other"}
+    if not isinstance(raw, dict) or not keys <= set(raw) <= keys | set(_OPTIONAL):
         return False
     if not _int(raw["other"]) or not (raw["pkg"] == "" or ident(raw["pkg"])):
         return False
     if not (surface_valid(raw, "go") and factory_records.valid(raw, "go")):
         return False
-    if not all(isinstance(raw[k], list) and all(f(r) for r in raw[k]) for k, f in _CHECKS.items()):
+    checks = {**_CHECKS, **{k: f for k, f in _OPTIONAL.items() if k in raw}}
+    if not all(isinstance(raw[k], list) and all(f(r) for r in raw[k]) for k, f in checks.items()):
         return False
     return symbols_refs.sites_in_range(raw)

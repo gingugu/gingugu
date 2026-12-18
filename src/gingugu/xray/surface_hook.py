@@ -53,7 +53,8 @@ def name(e) -> str:
 def _hops(r: surface.Reach) -> str:
     if r.hops == 0:
         return "in the handler"
-    return f"{r.hops} hop{'s' if r.hops > 1 else ''}" + (", by value" if r.by_value else "")
+    tail = (", by value" if r.by_value else "") + (", by interface" if r.by_interface else "")
+    return f"{r.hops} hop{'s' if r.hops > 1 else ''}{tail}"
 
 
 def _more(n: int) -> str:

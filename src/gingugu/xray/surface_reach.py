@@ -36,6 +36,11 @@ def as_before(cached: Symbols, after: Symbols, rel: str) -> Symbols:
     return Symbols(
         defs=defs,
         edges=edges,
+        virtual={
+            **{k: n for k, n in after.virtual.items() if k[0] != rel},
+            **{k: n for k, n in cached.virtual.items() if k[0] == rel},
+        },
+        capped=[c for c in after.capped if c[0] != rel] + [c for c in cached.capped if c[0] == rel],
         sinks=[s for s in after.sinks if s[0] != rel] + [s for s in cached.sinks if s[0] == rel],
         entries=[e for e in after.entries if e.path != rel]
         + [e for e in cached.entries if e.path == rel],
