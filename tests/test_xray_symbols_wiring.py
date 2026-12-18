@@ -55,7 +55,7 @@ def state(tmp_path):
 
 
 def test_the_extractor_version_moves_so_every_cache_rebuilds():
-    assert extract.EXTRACTOR_VERSION == 18  # 18: Go route receivers; 17: Go embeds; 16: TS/Go round; 15: pathlib; 14: ORM
+    assert extract.EXTRACTOR_VERSION == 18  # 18: Go route receivers; 17: Go embeds; 16: TS/Go round
 
 
 def test_an_extraction_carries_the_symbol_graph(repo):

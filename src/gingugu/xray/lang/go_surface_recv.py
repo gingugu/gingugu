@@ -98,4 +98,3 @@ def non_router(fn, label: str, tables: Tables) -> bool:
     if "." in t:
         return t.split(".")[0] not in _ROUTER_PKGS
     return verb in tables[1].get(t, ())
-
