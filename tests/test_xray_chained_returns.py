@@ -204,3 +204,16 @@ def test_guards_an_unknown_return_or_a_repo_lookalike_is_no_sink():
         }
     )
     assert not {name for caller, name in s if caller == "run"}
+
+
+def test_the_returns_catalogue_keeps_every_language():
+    # 2026-12-18: the Python and Go halves were built in parallel and each wrote
+    # `RETURNS: dict = {...}`; git merged both and the second silently replaced the
+    # first. Each language adds to one table, never rebinds it.
+    from gingugu.xray import surface_orm
+
+    keys = surface_orm.RETURNS
+    assert any(k.startswith("sqlalchemy.") for k in keys)  # Python
+    assert any(k.startswith("database/sql.") for k in keys)  # Go
+    src = open(surface_orm.__file__, encoding="utf-8").read()
+    assert src.count("RETURNS: dict") == 1  # one binding; the rest .update() it
