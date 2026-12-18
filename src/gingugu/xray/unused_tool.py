@@ -95,7 +95,7 @@ def _foreign_bases(repo: Path, sym, cache: dict[str, list[str]]) -> set[tuple[st
 def _live_callers(sym) -> dict[tuple[str, str], tuple[int, int]]:
     """Definition -> (non-test, test) distinct callers; a self call does not count."""
     seen: dict[tuple[str, str], set[tuple[str, str]]] = {}
-    for sp, sq, dp, dq in sym.edges:
+    for sp, sq, dp, dq in [*sym.edges, *sym.virtual]:  # a dispatch caller is a caller
         if (sp, sq) != (dp, dq):
             seen.setdefault((dp, dq), set()).add((sp, sq))
     out = {}
@@ -172,7 +172,10 @@ def _label(row: dict, code: int, tests: int, foreign: set[tuple[str, str]]) -> s
         return "maybe external"
     if tests > 0 or row["test_callers"] > 0:
         return "tests only"
-    public_method = row["kind"] == "method" and not _short(row["symbol"]).startswith("_")
+    name = _short(row["symbol"])
+    # Go visibility is the first letter: an unexported method no library can reach is dead.
+    exported = name[:1].isupper() if row["path"].endswith(".go") else not name.startswith("_")
+    public_method = row["kind"] == "method" and exported
     # A library instantiates its subclass; it calls public hooks (already "maybe
     # external" above), never your private helpers on it.
     library = row["kind"] == "class" and (row["path"], row["symbol"]) in foreign

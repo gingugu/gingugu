@@ -182,7 +182,7 @@ class _Linker:
         if not isinstance(ty, tuple):
             return ty
         found = self._find(ty[0], f"{ty[1]}.{attr}")
-        return (found[1], f"{ty[1]}.{attr}") if found else None
+        return (found[1], f"{ty[1]}.{attr}") if found else self.disp.method(ty, attr)
 
     def _recv_type(self, rel: str, rec: list) -> Ty:
         """The type of the bare name ``x`` in ``x.m()``: a local, parameter or package variable."""
@@ -257,6 +257,10 @@ class _Linker:
             for rec in r["chains"]:  # x.f.m(): a client held in a struct field
                 if (impls := self.disp.chain(rel, rec)) is not None:
                     record(out, rel, rec[0], rec[3].partition(".")[2], impls)
+                elif (node := self.disp.concrete(rel, rec)) is not None:
+                    edge = (rel, rec[0], *node)
+                    if edge[:2] != edge[2:]:
+                        out.edges[edge] = out.edges.get(edge, 0) + 1
                 if (name := self.orm.chain(rel, rec)) is not None:
                     col.call(rel, [rec[0], "a", rec[2], rec[3], rec[4]], None, name)
             start = len(col.entries)

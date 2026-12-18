@@ -7,6 +7,11 @@ from collections import deque
 from .symbols_model import Symbols
 
 
+def _row(path: str, qual: str, sites: int, by_iface: bool) -> dict:
+    row = {"path": path, "symbol": qual, "sites": sites}
+    return {**row, "by_interface": True} if by_iface else row
+
+
 def callers(sym: Symbols, path: str, qual: str, *, limit: int | None = None, offset: int = 0):
     """Who calls ``qual`` in ``path``, directly and transitively; None if unknown.
     A scope that uses it as a value counts, as does a def that calls a parameter it
@@ -27,6 +32,12 @@ def callers(sym: Symbols, path: str, qual: str, *, limit: int | None = None, off
         for *_, vp, vq in bound:
             for caller in sym.pcalls.get(param, ()):
                 rev.setdefault((vp, vq), {}).setdefault(caller, 1)
+    # A call on a repo interface reaches its implementers: a caller, labelled as such.
+    virt: set[tuple[tuple[str, str], tuple[str, str]]] = set()
+    for (sp, sq, dp, dq), sites in sym.virtual.items():
+        if (sp, sq) not in rev.get((dp, dq), {}):
+            rev.setdefault((dp, dq), {})[(sp, sq)] = sites
+            virt.add(((dp, dq), (sp, sq)))
     seed = (path, qual)
     hops = {seed: 0}
     queue = deque([seed])
@@ -45,7 +56,9 @@ def callers(sym: Symbols, path: str, qual: str, *, limit: int | None = None, off
         "kind": found[0],
         "line": found[1],
         "end": found[2],
-        "direct": [{"path": p, "symbol": q, "sites": s} for (p, q), s in direct[offset:end]],
+        "direct": [
+            _row(p, q, s, ((path, qual), (p, q)) in virt) for (p, q), s in direct[offset:end]
+        ],
         "direct_total": len(direct),
         "reach": [{"path": p, "symbol": q, "hops": hops[(p, q)]} for p, q in reach[offset:end]],
         "reach_total": len(reach),

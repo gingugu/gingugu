@@ -2,7 +2,7 @@
 
 A type implements ``I`` when its method set - the methods declared on ``T`` or ``*T`` in
 the repo - holds every method of ``I`` (embedded interfaces flattened in) with the same
-name and parameter count. Methods promoted through an embedded struct are not modelled.
+name and parameter count. Methods promoted through an embedded struct count (``go_promote``).
 An interface that embeds one from outside the repo, or holds a type set, has no method
 set to match and links nothing, as does one with no methods.
 
@@ -13,6 +13,7 @@ is linear in the methods, not interfaces times types. ``symbols_virtual`` record
 from __future__ import annotations
 
 from ..symbols_model import Node
+from .go_promote import Promotion
 
 MAX_EMBED = 8  # how deep interfaces embed interfaces
 
@@ -39,6 +40,12 @@ class GoDispatch:
                 self.sets.setdefault((pkg, typ), {})[meth] = n
         self._flat: dict[tuple, dict[str, int] | None] = {}
         self._impl: dict[tuple, list[tuple]] = {}
+        self.prom = Promotion(linker, self.sets, self._flatten)
+        for ty, gained in self.prom.gained.items():  # a struct has what it embeds
+            have = self.sets.setdefault(ty, {})
+            for meth, (n, _) in gained.items():
+                have[meth] = n
+                self.by_name.setdefault(meth, []).append(ty)
 
     def _flatten(self, iface: tuple, depth: int = 0) -> dict[str, int] | None:
         """The whole method set of ``iface`` (package, name), or None when it cannot be known."""
@@ -81,23 +88,43 @@ class GoDispatch:
         if meth not in (self._flatten(ty) or ()):
             return None
         out: list[Node] = []
-        for pkg, typ in self.implementers(ty):
-            found = self.L._find(pkg, f"{typ}.{meth}")
-            if found:
-                out.append((found[1], f"{typ}.{meth}"))
+        for impl in self.implementers(ty):
+            if node := self.method(impl, meth):
+                out.append(node)
         return out
 
     def call(self, rel: str, rec: list) -> list[Node] | None:
         """``x.m()`` on a variable typed as a repo interface."""
         return self.dispatch(self.L._recv_type(rel, rec), rec[3]) if rec[1] == "a" else None
 
-    def chain(self, rel: str, rec: list) -> list[Node] | None:
-        """``x.f.m()``: ``f`` a field of ``x``'s struct, typed as a repo interface."""
+    def method(self, ty: tuple, meth: str) -> Node | None:
+        """The def of ``ty.meth``: declared on ``ty``, else promoted from an embedded type."""
+        found = self.L._find(ty[0], f"{ty[1]}.{meth}")
+        if found is None and (owner := self.prom.owner(ty, meth)) is not None:
+            ty = owner
+            found = self.L._find(ty[0], f"{ty[1]}.{meth}")
+        return (found[1], f"{ty[1]}.{meth}") if found else None
+
+    def _field(self, rel: str, rec: list) -> tuple[object, str] | None:
+        """``x.f.m()``: the type of field ``f`` of ``x``'s struct, and ``m``."""
         field, _, meth = rec[3].partition(".")
         recv = self.L.orm._recv(rel, rec[0], rec[2])
         if recv is None or recv[0] != "sym":
             return None
-        got = self.L.orm.fields.get((recv[1], recv[2], field))
+        at = (recv[1], recv[2], field)
+        got = self.L.orm.fields.get(at) or self.prom.fields.get(at)
         if got is None:
             return None
-        return self.dispatch(self.L._named(got[0], self.L.key[got[0]], got[1], got[2]), meth)
+        return self.L._named(got[0], self.L.key[got[0]], got[1], got[2]), meth
+
+    def chain(self, rel: str, rec: list) -> list[Node] | None:
+        """``x.f.m()``: ``f`` a field of ``x``'s struct, typed as a repo interface."""
+        got = self._field(rel, rec)
+        return self.dispatch(*got) if got else None
+
+    def concrete(self, rel: str, rec: list) -> Node | None:
+        """``x.f.m()``: ``f`` a field typed as a repo struct - a plain call to its method."""
+        got = self._field(rel, rec)
+        if got is None or not isinstance(got[0], tuple) or self.ifaces.get(got[0]) is not None:
+            return None
+        return self.method(got[0], got[1])

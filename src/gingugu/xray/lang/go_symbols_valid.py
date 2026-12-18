@@ -11,7 +11,7 @@ from .. import symbols_refs
 from ..surface_records import KEYS
 from ..surface_records import valid as surface_valid
 from ..symbols_walk import is_qual
-from . import factory_records, go_symbols_iface
+from . import factory_records, go_promote, go_symbols_iface
 
 _KINDS = {"function", "method", "class"}
 _FORMS = {"t", "c", "?"}
@@ -94,6 +94,7 @@ def is_chain(r: object) -> bool:
 _OPTIONAL = {  # newer than the first cached walks: absent from an older record
     "ifaces": go_symbols_iface.is_iface,
     "arities": go_symbols_iface.is_arity,
+    "embeds": go_promote.is_embed,
 }
 _CHECKS = {
     "fields": is_field,
