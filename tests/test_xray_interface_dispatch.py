@@ -160,3 +160,27 @@ def test_guards_no_repo_implementer_or_a_plain_call_is_not_by_interface():
     sym = _go(files)
     assert _virtual(sym, "p/p.go", "Run") == set()
     assert ("p/p.go", "Run", "p/p.go", "Svc.Name") in sym.edges  # a call edge, not virtual
+
+
+def test_ts_an_inherited_concrete_method_resolves_through_the_base():
+    """Not dispatch: a concrete method a subclass inherits. ``new Sub().helper()``
+    and ``s.helper()`` on ``s: Sub`` are plain call edges to ``Base.helper``, as
+    Python's MRO already gives (found by T4, 2026-12-18). A method the subclass
+    overrides wins over the base's."""
+    files = {
+        "src/base.ts": (
+            "export class Base {\n" "  helper() { return 1; }\n" "  both() { return 2; }\n" "}\n"
+        ),
+        "src/sub.ts": (
+            "import { Base } from './base';\n"
+            "export class Sub extends Base { both() { return 3; } }\n"
+        ),
+        "src/use.ts": (
+            "import { Sub } from './sub';\n"
+            "export function go(s: Sub) { s.helper(); s.both(); new Sub().helper(); }\n"
+        ),
+    }
+    edges = set(_ts(files).edges)
+    assert ("src/use.ts", "go", "src/base.ts", "Base.helper") in edges
+    assert ("src/use.ts", "go", "src/sub.ts", "Sub.both") in edges
+    assert ("src/use.ts", "go", "src/base.ts", "Base.both") not in edges
