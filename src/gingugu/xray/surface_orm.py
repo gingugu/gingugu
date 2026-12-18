@@ -164,7 +164,7 @@ TS: dict[str, str] = {
     **_family("sequelize.Sequelize sequelize-typescript.Sequelize", _modes(query="query")),
     **_family("typeorm.Repository typeorm.EntityManager typeorm.BaseEntity", _REPO),
     **_family("typeorm.BaseEntity", _modes(write="save remove softRemove", read="reload")),
-    **_family("typeorm.DataSource", _modes(query="query createQueryBuilder")),
+    **_family("typeorm.DataSource typeorm.QueryRunner", _modes(query="query createQueryBuilder")),
     **{f"@prisma/client.PrismaClient.*.{m}": mode for m, mode in _PRISMA_ACTIONS.items()},
     **_family(
         "@prisma/client.PrismaClient",
@@ -179,7 +179,10 @@ TS_BASES = {
     "sequelize-typescript.Model": "sequelize-typescript.Model",
     "typeorm.BaseEntity": "typeorm.BaseEntity",
 }
-TS_FIELDS = {"typeorm.DataSource.manager": "typeorm.EntityManager"}
+TS_FIELDS = {
+    "typeorm.DataSource.manager": "typeorm.EntityManager",
+    "typeorm.QueryRunner.manager": "typeorm.EntityManager",
+}
 TS_STATIC_GETTERS = frozenset(
     "findByPk findOne create findOrCreate findOneBy findOneOrFail".split()
 )
@@ -219,6 +222,29 @@ RETURNS.update(
             )
         },
         "database/sql.Open": "database/sql.DB",
+    }
+)
+
+# TypeScript: ``<import path>.<Class>.<method>``; the value ``this`` means the method gives back
+# the receiver (Sequelize ``scope``, a Prisma ``$extends``). A property goes in ``TS_FIELDS``.
+RETURNS.update(
+    {
+        "typeorm.DataSource.createQueryRunner": "typeorm.QueryRunner",
+        **{
+            f"typeorm.{c}.getRepository": "typeorm.Repository"
+            for c in ("DataSource", "EntityManager")
+        },
+        **{
+            f"typeorm.{c}.getCustomRepository": "typeorm.Repository"
+            for c in ("DataSource", "EntityManager")
+        },
+        "typeorm.QueryRunner.connect": "typeorm.QueryRunner",
+        **{
+            f"{b}.{m}": "this"
+            for b in ("sequelize.Model", "sequelize-typescript.Model")
+            for m in ("scope", "unscoped", "schema")
+        },
+        "@prisma/client.PrismaClient.$extends": "this",
     }
 )
 

@@ -47,7 +47,9 @@ def _call(r: list) -> bool:
 
 def _type(r: list) -> bool:
     ok = len(r) == 5 and _strs(r, 0, 1, 2, 3, 4) and is_qual(r[0], module_ok=True)
-    return ok and r[2] in ("n", "a", "p", "c", "d", "u", "g")
+    if ok and r[2] == "e":
+        return ts_symbols_orm_walk.is_path(r[3], r[4])
+    return ok and r[2] in ("n", "a", "p", "c", "d", "u", "g", "v")
 
 
 def _ret(r: list) -> bool:

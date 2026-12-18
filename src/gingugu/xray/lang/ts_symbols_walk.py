@@ -17,7 +17,9 @@ Records (lists, so a JSON round trip is the identity):
 - decls:  ``[scope, name]``, a variable declared by name (``ts_surface_mounts``); a
   ``module.exports = x`` is an export record of the default.
 - type:   ``[scope, var, form, x, y]``, the forms of ``ts_symbols_types``.
-- ret:    ``[qual, form, x, y]``, a function's declared return type (n, a or p).
+- type with var ``<return>``: one per ``return <expr>`` in a function (``return_ref``).
+- ret:    ``[qual, form, x, y]``, a function's declared return type (n, a or p; ``Promise<T>``
+  is ``T``).
 - export: ``[name, spec, orig]``; a spec means a re-export of ``orig`` from it, and
   name "*" is ``export *``; with no spec it is a local ``export {orig as name}`` or
   the default export (name "default"). ``export default {f, g: h}`` adds one
@@ -36,7 +38,7 @@ from .ts_surface_mounts import module_export
 from .ts_surface_walk import Surface
 from .ts_symbols_binds import Binds
 from .ts_symbols_refs import TsRefs
-from .ts_symbols_types import UNKNOWN, text, type_ref, value_ref
+from .ts_symbols_types import RETURNED, UNKNOWN, ret_ref, return_ref, text, type_ref, value_ref
 from .ts_symbols_valid import valid
 
 __all__ = ["valid", "walk"]
@@ -139,9 +141,8 @@ class _Records(Binds):
             self.calls.append([scope, "a", text(obj), prop, line])
         else:
             self.other += 1
-            got = orm_walk.chain(fn, scope, cls, line)
-            if got is not None and len(self.chains) < orm_walk.MAX_CHAINS:
-                self.chains.append(got)
+            if len(self.chains) < orm_walk.MAX_CHAINS:
+                self.chains.extend(orm_walk.chain(fn, scope, cls, line))
 
 
 def _def_of(node, in_class: str | None, alias: str | None) -> tuple[str | None, str]:
@@ -179,7 +180,7 @@ def walk(tree) -> dict:
             inner = f"{qual}.{name}" if name and qual else (name or qual)
             if name:
                 rec.defs.append([inner, kind, node.start_point[0] + 1, node.end_point[0] + 1])
-                ret = type_ref(node.child_by_field_name("return_type"))
+                ret = ret_ref(node.child_by_field_name("return_type"))
                 if ret is not None:
                     rec.rets.append([inner, *ret])
             rec.params(node, inner or MODULE)
@@ -223,6 +224,9 @@ def walk(tree) -> dict:
                 rec.surface.call(node, scope, cls)
         elif t == "return_statement":
             rec.refs.returned(next(iter(node.named_children), None), scope, cls)
+            if qual:  # what the function returns, for one with no declared return type
+                value = next(iter(node.named_children), None)
+                rec.types.append([scope, RETURNED, *return_ref(value)])
         elif t in ("object", "array"):
             rec.refs.stray(node, scope, cls)
         elif t == "assignment_expression":

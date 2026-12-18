@@ -6,7 +6,10 @@
 - ``chains``: ``[scope, form, x, y, line]`` - a call the ``calls`` records cannot say:
   "f" ``x.f.m()`` on a bare name (``y`` is ``f.m``: ``prisma.user.create()``), "t"
   ``this.f.m()`` in a class (``x`` the class), "p" ``<expr>.getRepository(C).m()``
-  (``x`` is ``C``, ``y`` is ``m``; the one chain read by shape, never by type).
+  (``x`` is ``C``, ``y`` is ``m``; the one chain read by shape, never by type), "e" any
+  other member/call path from a name, ``this`` or ``name()`` (``x`` the base, ``y`` the
+  segments, ``a`` or ``a()``, the last one the method called): ``qr.a.b.m()``,
+  ``this.ds.getRepository('T').save()``. Typed at link time (``ts_symbols_returns``).
 - class fields: a ``[class, field, form, x, y]`` type record for a class property
   (``private repo: Repository<E>``) and a constructor parameter property
   (``constructor(private repo: Repository<E>)``), so ``this.repo.find()`` can be typed.
@@ -16,7 +19,7 @@
 from __future__ import annotations
 
 from ..symbols_walk import is_qual
-from .ts_symbols_types import text, type_ref, value_ref
+from .ts_symbols_types import path_of, text, type_ref, value_ref
 
 MAX_CHAINS = 2_000
 
@@ -44,11 +47,24 @@ def bases(node, qual: str) -> list[list]:
     return []
 
 
-def chain(fn, scope: str, cls: str | None, line: int) -> list | None:
-    """The ``chains`` record for the callee ``fn`` of a call, else None."""
+def chain(fn, scope: str, cls: str | None, line: int) -> list[list]:
+    """The ``chains`` records for the callee ``fn`` of a call: the shape's, and a typed path's
+    (a ``getRepository(C).m()`` gets both: the typed one wins when its receiver is known)."""
     obj, prop = fn.child_by_field_name("object"), _ident(fn.child_by_field_name("property"))
     if obj is None or prop is None:
-        return None
+        return []
+    out = []
+    got = _chain(fn, obj, prop, scope, cls, line)
+    if got is not None:
+        out.append(got)
+    if (got is None or got[1] == "p") and fn.parent is not None:
+        path = path_of(fn.parent) if fn.parent.type == "call_expression" else None
+        if path is not None:
+            out.append([scope, "e", path[0], path[1], line])
+    return out
+
+
+def _chain(fn, obj, prop: str, scope: str, cls: str | None, line: int) -> list | None:
     if obj.type == "member_expression":
         base, mid = obj.child_by_field_name("object"), _ident(obj.child_by_field_name("property"))
         if base is None or mid is None:
@@ -121,5 +137,15 @@ def is_chain(r: list) -> bool:
     form, x, y = r[1], r[2], r[3]
     if form == "p":
         return x.isidentifier() and y.isidentifier()
+    if form == "e":
+        return is_path(x, y)
     ok = all(p.isidentifier() for p in y.split(".")) and len(y.split(".")) == 2
     return ok and (x.isidentifier() if form == "f" else is_qual(x) if form == "t" else False)
+
+
+def is_path(base: str, path: str) -> bool:
+    """A ``path_of`` result: ``base`` is a name, ``name()`` or ``this``; segments ``a``/``a()``."""
+    if not base.removesuffix("()").isidentifier():
+        return False
+    segs = path.split(".")
+    return len(segs) <= 12 and all(s.removesuffix("()").isidentifier() for s in segs)
