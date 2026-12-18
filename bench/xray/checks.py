@@ -23,6 +23,14 @@ _READ_VIA_HELPER, _TEST_ONLY_ENV = _KEY["read_via_helper"], _KEY["test_only_env"
 _DEV_TOOLS, _SERVED, _ZERO_REACH_TOOLS = _KEY["dev_tools"], _KEY["served"], _KEY["zero_reach_tools"]
 _DEAD, _TEST_ONLY_DEFS, _LIVE = _KEY["dead"], _KEY["test_only_defs"], _KEY["live"]
 _MAYBE_EXTERNAL = _KEY["maybe_external"]
+# 2026-12-18 retest (memories a88b51c0, 40cd3b69): value flow, re-exports, escape, rest routes.
+_ESCAPES_AT, _BOUND, _FACTORY = _KEY["escapes_at"], _KEY["bound_routes"], _KEY["factory_routes"]
+_TRUE_ZERO, _CLASS_VALUE, _REEXPORT = (
+    _KEY["true_zero"],
+    _KEY["class_value_entry"],
+    _KEY["reexport_entry"],
+)
+_REST_PREFIX = _KEY["rest_prefix"]
 
 
 def _none_in(items, found) -> tuple[bool, str]:
@@ -147,6 +155,67 @@ def u4(m):
     return _all_in(_MAYBE_EXTERNAL, _labelled(m, "maybe external"))
 
 
+def _reach(m: dict) -> dict[str, list]:
+    return m["surface"].get("reach") or {}
+
+
+def _route_reach(m: dict, route: str) -> list:
+    """The reach rows of the HTTP entry serving ``route`` (``"/x"`` or ``"GET /x"``)."""
+    for key, rows in _reach(m).items():
+        kind, _, rest = key.partition(" ")
+        name = rest.rsplit(" ", 1)[0]
+        if kind == "http" and (name == route or name.split(" ", 1)[-1] == route):
+            return rows
+    return []
+
+
+def v1(m):
+    bad = []
+    for route, run in _BOUND.items():
+        rows = _route_reach(m, route)
+        vias = [v for _, v, _ in rows]
+        others = {q for v in vias for q in v if q.startswith("_run_") and q != run}
+        if not any(run in v for v in vias) or others:
+            bad.append(f"{route}: {len(rows)} rows, other runs {sorted(others)}")
+    return not bad, "; ".join(bad) or "-"
+
+
+def v2(m):
+    return _none_in(_FACTORY, [r for r in _FACTORY if not _route_reach(m, r)])
+
+
+def v3(m):
+    entry, via = _CLASS_VALUE
+    rows = _reach(m).get(entry, [])
+    return any(via in v for _, v, _ in rows), f"{len(rows)} rows"
+
+
+def v4(m):
+    entry, sink = _REEXPORT
+    rows = _reach(m).get(entry, [])
+    return any(s == sink for s, _, _ in rows), f"{len(rows)} rows"
+
+
+def v5(m):
+    zero, want = set(m["surface"]["zero_reach"]), set(_TRUE_ZERO)
+    return zero == want, f"extra {sorted(zero - want)} missing {sorted(want - zero)}"
+
+
+def u5(m):
+    rows = _unused(m)
+    bad = [
+        k
+        for k, at in _ESCAPES_AT.items()
+        if rows.get(k, {}).get("label") != "maybe external" or rows[k].get("escapes_at") != at
+    ]
+    return not bad, ", ".join(bad) or "-"
+
+
+def r3(m):
+    left = [u for u in m["routes"].get("unserved", []) if u.startswith(_REST_PREFIX)]
+    return not left, ", ".join(left) or "-"
+
+
 CHECKS: list[tuple[str, str, Callable[[dict], tuple[bool, str]]]] = [
     ("G1", "sibling imports in a script dir resolve", g1),
     ("G2", "tool-loaded config files are roots", g2),
@@ -169,6 +238,13 @@ CHECKS: list[tuple[str, str, Callable[[dict], tuple[bool, str]]]] = [
     ("U2", "unused finds the test-only functions", u2),
     ("U3", "unused does not call live code dead", u3),
     ("U4", "a subclass of a library class is maybe external", u4),
+    ("V1", "each hook route reaches its own _run_ handler and no other", v1),
+    ("V2", "routes served by a factory call reach a sink", v2),
+    ("V3", "a class handed to the stdlib server reaches its handlers", v3),
+    ("V4", "a call through a re-export reaches its target", v4),
+    ("V5", "only the true zeros reach nothing", v5),
+    ("U5", "an instance passed to an external call is maybe external, with where", u5),
+    ("R3", "calls under a catch-all route are served", r3),
 ]
 
 

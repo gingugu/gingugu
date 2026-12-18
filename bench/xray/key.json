@@ -74,7 +74,8 @@
  "test_only_defs": [
   "src/gingugu/storage_derived.py::DerivedTables.get_embeddings_for",
   "src/gingugu/promote.py::already_promoted_ids",
-  "src/gingugu/stats.py::count_dormant"
+  "src/gingugu/stats.py::count_dormant",
+  "src/gingugu/serve_tokens.py::TokenStore.grant_named"
  ],
  "live": [
   "src/gingugu/storage_derived.py::DerivedTables._prune_orphan_tags",
@@ -84,5 +85,34 @@
  ],
  "maybe_external": [
   "hatch_build.py::CustomBuildHook"
- ]
+ ],
+ "escapes_at": {
+  "src/gingugu/board_events.py::BoardBus.subscribe": "src/gingugu/server.py:93"
+ },
+ "bound_routes": {
+  "/hook/recall": "_run_recall",
+  "/hook/tripwires": "_run_tripwires",
+  "/hook/trip": "_run_trip",
+  "/hook/warmup": "_run_warmup",
+  "/hook/inbox": "_run_inbox",
+  "/hook/scars": "_run_scars"
+ },
+ "factory_routes": [
+  "POST /token/derive",
+  "POST /token/release",
+  "GET /ui/api/{rest:path}"
+ ],
+ "true_zero": [
+  "http OPTIONS (route not literal) src/gingugu/webui.py",
+  "main __main__ .claude/hooks/session_start.py"
+ ],
+ "class_value_entry": [
+  "main __main__ ui/api.py",
+  "Handler.do_GET"
+ ],
+ "reexport_entry": [
+  "mcp mcp.resource src/gingugu/handlers/board.py",
+  "db:board_posts"
+ ],
+ "rest_prefix": "/ui/api/"
 }
