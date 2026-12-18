@@ -21,10 +21,13 @@ from .surface_link import Value
 
 MODULE = "<module>"
 Bound = Callable[[str, list], "tuple | str | None"]
+Follow = Callable[[str, str], "tuple[str, str] | None"]
 
 
-def _imported_name(rel: str, bind: list, idx: ModuleIndex) -> sm.Ref | None:
-    """A from-import binding of a name inside a repo module, as that name's ref."""
+def _imported_name(rel: str, bind: list, idx: ModuleIndex, follow: Follow | None) -> sm.Ref | None:
+    """A from-import binding of a name inside a repo module, as that name's ref. A
+    package ``__init__`` that re-exports the name is followed (``follow``) to where
+    it is defined, so a router imported through a package keeps its mount prefixes."""
     if bind[0] != "f":
         return None
     level, module, name = bind[2], bind[3], bind[4]
@@ -34,10 +37,15 @@ def _imported_name(rel: str, bind: list, idx: ModuleIndex) -> sm.Ref | None:
     if (f"{base}.{name}" if base else name) in idx.names:
         return None  # a submodule, not a value
     home = idx.names.get(base)
-    return (home, MODULE, name) if home is not None else None
+    if home is None:
+        return None
+    found = follow(home, name) if follow else None
+    return (found[0], MODULE, found[1]) if found else (home, MODULE, name)
 
 
-def make(rel: str, raw: dict, binds: dict, bound: Bound, idx: ModuleIndex) -> Value:
+def make(
+    rel: str, raw: dict, binds: dict, bound: Bound, idx: ModuleIndex, follow: Follow | None = None
+) -> Value:
     """The ``value`` function for the file ``rel`` (its walk record ``raw``)."""
     homes = {(v[0], v[1]): v[2] for v in raw.get("vars", ())}
 
@@ -47,7 +55,7 @@ def make(rel: str, raw: dict, binds: dict, bound: Bound, idx: ModuleIndex) -> Va
                 home = homes.get((scope, x))
                 if home is not None:
                     return (rel, home, x)
-                return _imported_name(rel, binds[x], idx) if x in binds else None
+                return _imported_name(rel, binds[x], idx, follow) if x in binds else None
             if form == "a":
                 target = bound(rel, binds[x]) if x in binds else None
                 if isinstance(target, tuple) and target[0] == "mod":

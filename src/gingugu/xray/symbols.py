@@ -28,6 +28,7 @@ from .resolve import ModuleIndex, _from_base
 from .symbols_const import Consts
 from .symbols_model import Def, Entry, Key, Symbols, from_json, to_json  # noqa: F401
 from .symbols_mro import Hierarchy
+from .symbols_origin import origin
 from .validate import is_valid_path
 
 MODULE = "<module>"
@@ -191,7 +192,9 @@ class _Linker:
                 t = self._call(rel, r, types, binds)
                 return t[1:] if isinstance(t, tuple) and t[0] == "sym" else None
 
-            value = symbols_value.make(rel, raw, binds, self._bound, self.idx.view(rel))
+            value = symbols_value.make(
+                rel, raw, binds, self._bound, self.idx.view(rel), lambda p, n: origin(self, p, n)
+            )
             col.close(rel, resolve, value, self.consts.of(rel))
         col.finish()
         symbols_flow.link(self, out, _EXT)
