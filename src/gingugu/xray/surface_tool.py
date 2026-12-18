@@ -38,12 +38,14 @@ CAVEAT = (
     "several places is listed once per URL (at most 8). '{prefix}' stands for a prefix "
     "set at runtime; a mount through a value the call graph does not track (a struct "
     "field) is not followed; a route the source does not spell as a literal is shown as "
-    "not literal. Test files are left out."
+    "not literal. A path marked 'by value' goes through a function or class used as a "
+    "value - a callback, a returned closure, a bound parameter, a class a library "
+    "instantiates: it can run, not that it must. Test files are left out."
 )
 
 
 def _reach(r: surface.Reach) -> dict:
-    return {
+    row = {
         "sink": r.sink,
         "category": r.category,
         "path": _safe(r.path),
@@ -53,6 +55,7 @@ def _reach(r: surface.Reach) -> dict:
         "via": [label(q) for q in r.via],
         "via_cut": r.cut,
     }
+    return {**row, "by_value": True} if r.by_value else row
 
 
 def _entry(e, found: list[surface.Reach]) -> dict:
@@ -77,6 +80,7 @@ def _reach_line(r: dict) -> str:
     if r["hops"] == 0:
         return f"{r['category']} {r['sink']} at {where} (in the handler)"
     path = " > ".join(r["via"]) + (" > ..." if r["via_cut"] else "")
+    path += ", by value" if r.get("by_value") else ""
     hops = f"{r['hops']} hop" + ("s" if r["hops"] > 1 else "")
     return f"{r['category']} {r['sink']} at {where} ({hops}: {path})"
 
