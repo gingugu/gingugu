@@ -23,7 +23,7 @@ from __future__ import annotations
 import builtins
 from collections import deque
 
-from . import surface_link, symbols_flow, symbols_value
+from . import surface_link, symbols_ext, symbols_flow, symbols_sqlc, symbols_value
 from .resolve import ModuleIndex, _from_base
 from .symbols_const import Consts
 from .symbols_model import Def, Entry, Key, Symbols, from_json, to_json  # noqa: F401
@@ -45,6 +45,7 @@ class _Linker:
         self.raws = raws
         self.h = Hierarchy(raws, self._defs, self._class, self._export)
         self.consts = Consts(raws, self.h.binds, idx)
+        self.ext = symbols_ext.ExtTypes(self)  # typed external receivers (ORM sinks)
 
     def _defs(self, path: str) -> dict[str, Def]:
         return self.out.defs.get(path, {})
@@ -109,6 +110,8 @@ class _Linker:
         """The class a type record names, as ("sym", path, qual), else None."""
         form, x, y = rec[2], rec[3], rec[4]
         target = self._name(rel, scope, x, binds)
+        if form == "o":  # v = Model.objects.get(...): an instance of the Django model
+            return target if self.ext.getter(target, y) else None
         if form == "a":
             target = self.h.member(target, y)
         if isinstance(target, tuple) and target[0] == "sym":
@@ -168,7 +171,12 @@ class _Linker:
             for rec in raw["calls"]:
                 target = self._call(rel, rec, types, binds)
                 node = target[1:] if isinstance(target, tuple) else None
-                col.call(rel, rec, node, self._ext_name(rec, binds) if target == _EXT else None)
+                ext = self._ext_name(rec, binds) if target == _EXT else None
+                if target is None and (ext := self.ext.name(rel, rec, types, binds)):
+                    target = (
+                        _EXT  # a method of a typed external class: an ORM sink, counted external
+                    )
+                col.call(rel, rec, node, ext)
                 if target == _EXT:
                     out.external += 1
                 elif target is None:
@@ -188,6 +196,7 @@ class _Linker:
         col.finish()
         symbols_flow.link(self, out, _EXT)
         out.sinks, out.entries = col.sinks, col.entries
+        out.sqlc = symbols_sqlc.link(self)
         return out
 
 
@@ -219,6 +228,7 @@ def merge(a: Symbols, b: Symbols) -> Symbols:
         flows={**a.flows, **{p: f for p, f in b.flows.items() if is_valid_path(p[0])}},
         pcalls={**a.pcalls, **{p: n for p, n in b.pcalls.items() if is_valid_path(p[0])}},
         escapes={**a.escapes, **{n: at for n, at in b.escapes.items() if is_valid_path(n[0])}},
+        sqlc=a.sqlc + b.sqlc,
     )
 
 

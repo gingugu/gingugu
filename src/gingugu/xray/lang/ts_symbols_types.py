@@ -6,12 +6,16 @@ reference is a ``(form, x, y)`` triple, with the forms
 - ``n`` an instance of class ``x`` and ``a`` of class ``x.y`` (a namespace member);
 - ``p`` a primitive or array, whose methods are not this repo's code;
 - ``c`` whatever ``x()`` returns and ``d`` whatever ``x.y()`` returns;
+- ``g`` whatever ``x.y()`` returns when ``y`` is an ORM finder (``await User.findByPk()``):
+  an instance of ``x`` if it is an ORM model, else as ``d``;
 - ``u`` a value of unknown type (it still shadows an import of the same name).
 
 Every walk here is a loop, never recursion: a hostile file can nest as deep as it likes.
 """
 
 from __future__ import annotations
+
+from .. import surface_orm as orm
 
 Ref = tuple[str, str, str]
 
@@ -23,6 +27,7 @@ _NULLS = {"null", "undefined"}
 # Not "object": an object literal can hold the repo's own methods, so it stays unknown.
 _PRIM_VALUES = {"string", "template_string", "number", "array", "regex", "true", "false"}
 _WRAPPERS = ("type_annotation", "parenthesized_type")
+_FINDERS = orm.TS_STATIC_GETTERS
 
 
 def text(node) -> str:
@@ -84,8 +89,12 @@ def value_ref(node) -> Ref | None:
         return type_ref(node.named_children[-1])
     if t == "new_expression":
         return _callee_ref(node.child_by_field_name("constructor"), "n", "a")
+    if t == "await_expression" and node.named_children:  # only an ORM finder is read through it
+        got = value_ref(node.named_children[0])
+        return ("g", got[1], got[2]) if got is not None and got[0] == "g" else None
     if t == "call_expression":
-        return _callee_ref(node.child_by_field_name("function"), "c", "d")
+        got = _callee_ref(node.child_by_field_name("function"), "c", "d")
+        return ("g", got[1], got[2]) if got and got[0] == "d" and got[2] in _FINDERS else got
     return None
 
 

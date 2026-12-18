@@ -22,6 +22,8 @@ Records (lists, so a JSON round trip is the identity):
   built by ``surface_walk_py``.
 - refs, params: a def or class used as a value, and a def's parameters; see
   ``symbols_refs``.
+- ext, sqlk, sqlu: ORM receiver types (``symbols_ext_walk``) and SQL held in module constants
+  (``sqlconst_walk``); a key is left out of a file's records when it is empty.
 - var: ``[scope, name, home]``; ``name`` is a router receiver or mounted child used
   in ``scope`` and assigned in ``home`` (``scope`` or one enclosing it); see
   ``surface_mount_py``.
@@ -31,6 +33,8 @@ from __future__ import annotations
 
 import ast
 
+from . import sqlconst_walk as sqlc
+from . import symbols_ext_walk as extw
 from . import symbols_member as member
 from . import symbols_refs
 from .surface_walk_py import Surface
@@ -105,7 +109,7 @@ def _is_type(rec: object) -> bool:
         and len(rec) == 5
         and _str_at(rec, 0, 1, 2, 3, 4)
         and is_qual(rec[0], module_ok=True)
-        and rec[2] in ("n", "a")
+        and rec[2] in ("n", "a", "o")
     )
 
 
@@ -121,6 +125,7 @@ def _is_var(rec: object) -> bool:
     )
 
 
+OPTIONAL = frozenset({"ext", "sqlk", "sqlu"})  # left out of a file's records when empty
 _CHECKS = {
     "defs": _is_def,
     "binds": _is_bind,
@@ -131,6 +136,9 @@ _CHECKS = {
     "consts": member.is_const,
     "refs": symbols_refs.is_ref,
     "params": symbols_refs.is_params,
+    "ext": extw.is_ext,
+    "sqlk": sqlc.is_k,
+    "sqlu": sqlc.is_u,
 }
 
 
@@ -139,11 +147,13 @@ def valid(raw: object) -> bool:
     from .surface_records import KEYS  # surface_records imports us
     from .surface_records import valid as surface_valid
 
-    if not isinstance(raw, dict) or set(raw) != {*_CHECKS, *KEYS, "other"}:
+    need = {*_CHECKS, *KEYS, "other"} - OPTIONAL
+    if not isinstance(raw, dict) or not need <= set(raw) <= need | OPTIONAL:
         return False
     if not _is_int(raw["other"]):
         return False
-    if not all(isinstance(raw[k], list) and all(f(r) for r in raw[k]) for k, f in _CHECKS.items()):
+    checks = ((k, f) for k, f in _CHECKS.items() if k in raw)
+    if not all(isinstance(raw[k], list) and all(f(r) for r in raw[k]) for k, f in checks):
         return False
     return symbols_refs.sites_in_range(raw) and surface_valid(raw, "python")
 
@@ -163,10 +173,12 @@ def walk(tree: ast.Module) -> dict:
     other = 0
     surface = Surface(tree)
     refs = symbols_refs.Refs()
+    ext, consts = extw.ExtWalk(), sqlc.SqlConsts(tree)
 
     def add_type(scope: str, var: str, ref: tuple[str, str, str] | None) -> None:
         if ref is not None:
             types.append([scope, var, *ref])
+            ext.typed(scope, var, ref)
 
     # Frame: node, qual of the innermost def/class ("" at module level), whether
     # that qual is a class body, and the class whose method we are in (or None).
@@ -192,8 +204,10 @@ def walk(tree: ast.Module) -> dict:
                 body_cls = qual if in_class else cls
                 inner = [(c, name, False, body_cls) for c in node.body]
                 refs.define(name, node.args)
+                ext.function(name, node)
                 for a in _arg_nodes(node.args):
                     add_type(name, a.arg, member.type_ref(a.annotation))
+                    ext.annotated(name, a.arg, a.annotation)
             stack.extend((c, qual, in_class, cls) for c in reversed(outer) if c is not None)
             stack.extend(reversed(inner))
             continue
@@ -235,6 +249,7 @@ def walk(tree: ast.Module) -> dict:
         elif isinstance(node, ast.Assign):
             refs.assigned(node.value, scope, cls)
             types.extend(member.field_types(node, cls))
+            types.extend(ext.assign(node, scope, cls))
             for t in node.targets:
                 if isinstance(t, ast.Name):
                     add_type(scope, t.id, member.type_ref(member.ctor(node.value)))
@@ -243,17 +258,21 @@ def walk(tree: ast.Module) -> dict:
             types.extend(member.field_types(node, cls))
             if isinstance(node.target, ast.Name):
                 add_type(scope, node.target.id, member.type_ref(node.annotation))
+                ext.annotated(scope, node.target.id, node.annotation)
         elif isinstance(node, (ast.With, ast.AsyncWith)):
             for item in node.items:
+                ext.with_item(item, scope)
                 if isinstance(item.optional_vars, ast.Name):
                     add_type(
                         scope,
                         item.optional_vars.id,
                         member.type_ref(member.ctor(item.context_expr)),
                     )
+        elif isinstance(node, (ast.Name, ast.Attribute)) and isinstance(node.ctx, ast.Load):
+            consts.use(node, scope)
         children = list(ast.iter_child_nodes(node))
         stack.extend((c, qual, in_class, cls) for c in reversed(children))
-    return {
+    found = {
         "defs": defs,
         "binds": binds,
         "calls": calls,
@@ -267,4 +286,8 @@ def walk(tree: ast.Module) -> dict:
         "sql": surface.sql,
         "mounts": surface.mounts,
         "vars": surface.vars,
+        "ext": ext.records,
+        "sqlk": consts.records,
+        "sqlu": consts.used,
     }
+    return {k: v for k, v in found.items() if v or k not in OPTIONAL}

@@ -19,6 +19,7 @@ from .ts_exports import EXT, Modules
 from .ts_mount_values import Values
 from .ts_resolve import Resolver
 from .ts_surface_next import route_of
+from .ts_symbols_orm import TsOrm
 
 MAX_DEPTH = 6  # how many calls deep a value's type is chased (`a = b.f()`, `b = c.g()`, ...)
 JS_GLOBALS = frozenset(
@@ -46,6 +47,8 @@ class _Linker:
         )
         self._tables: dict[str, tuple[dict, dict, dict]] = {}
         self._bound_cache: dict[tuple[str, str], Target] = {}
+        self._alts: dict[tuple[str, str, str], list[tuple]] = {}  # a name's differing types
+        self.orm = TsOrm(self)  # typed ORM and DB-client receivers
 
     def _defs(self, path: str) -> dict:
         return self.out.defs.get(path, {})
@@ -59,6 +62,9 @@ class _Linker:
             for t in raw["types"]:
                 key, ref = (t[0], t[1]), tuple(t[2:])
                 types[key] = ref if types.get(key, ref) == ref else _AMBIGUOUS
+                alts = self._alts.setdefault((rel, *key), [])
+                if ref not in alts:
+                    alts.append(ref)
             self._tables[rel] = (
                 {b[1]: b for b in raw["binds"]},
                 types,
@@ -117,11 +123,23 @@ class _Linker:
         member = f"{qual}.{attr}"
         return ("sym", path, member) if member in self._defs(path) else None
 
+    def _agreed(self, rel: str, scope: str, var: str) -> object:
+        """The one type a name declared twice has, when every declaration names a class
+        (not a call's result, which would chase further) and they are the same class."""
+        alts = self._alts[(rel, scope, var)]
+        if not all(r[0] in ("n", "a", "g") for r in alts):
+            return _AMBIGUOUS
+        got = {self._class(rel, scope, r, 0) for r in alts}
+        one = next(iter(got))
+        return alts[0] if len(got) == 1 and isinstance(one, tuple) else _AMBIGUOUS
+
     def _typed(self, rel: str, caller: str, var: str):
         """``(found, ref, scope)`` for ``var`` in ``caller`` or a scope enclosing it."""
         types = self._table(rel)[1]
         for scope in self._scopes(rel, caller):
             ref = types.get((scope or MODULE, var))
+            if ref is _AMBIGUOUS:  # one class after all: every type names a class directly
+                ref = self._agreed(rel, scope or MODULE, var)
             if ref is not None:
                 return True, (None if ref is _AMBIGUOUS else ref), scope or MODULE
         return False, None, MODULE
@@ -130,6 +148,11 @@ class _Linker:
         """What a type reference stands for: EXT for a primitive or an external class,
         ``("sym", path, qual)`` of a class, else None."""
         form, x, y = ref
+        if form == "g":  # X.findByPk(): an instance of an ORM model X, else as X.m()
+            hit = self.orm.getter(rel, scope, x, y)
+            if hit is not None:
+                return hit
+            form = "d"
         if form == "p":
             return EXT
         if form in ("n", "a"):
@@ -203,7 +226,8 @@ class _Linker:
             for rec in raw["calls"]:
                 target = self._call(rel, rec)
                 node = target[1:] if isinstance(target, tuple) else None
-                col.call(rel, rec, node, None if node else self._ext_name(rel, rec))
+                ext = None if node else self.orm.name(rel, rec) or self._ext_name(rel, rec)
+                col.call(rel, rec, node, ext)
                 if target == EXT:
                     out.external += 1
                 elif target is None:
@@ -213,6 +237,10 @@ class _Linker:
                     key = (rel, rec[0], target[1], target[2])
                     if (key[0], key[1]) != (key[2], key[3]):
                         out.edges[key] = out.edges.get(key, 0) + 1
+            for rec in raw["chains"]:  # x.f.m(), this.f.m(), x.getRepository(C).m()
+                name = self.orm.chain(rel, rec)
+                if name is not None:
+                    col.call(rel, [rec[0], "a", rec[2], rec[3], rec[4]], None, name)
             start = len(col.entries)
             col.close(rel, resolve, values)
             factory_link.attach(col, start, wrappers)

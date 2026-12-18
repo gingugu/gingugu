@@ -33,6 +33,19 @@ def type_ref(expr: ast.expr | None) -> Ref | None:
     if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
         if expr.value.isidentifier():
             return "n", expr.value, ""
+    if isinstance(expr, ast.Subscript):  # Annotated[T, ...] and Optional[T] are T; G[T] is G
+        outer = (
+            expr.value.id if isinstance(expr.value, ast.Name) else getattr(expr.value, "attr", "")
+        )
+        inner = expr.slice
+        first = inner.elts[0] if isinstance(inner, ast.Tuple) and inner.elts else inner
+        return type_ref(first) if outer in ("Annotated", "Optional") else type_ref(expr.value)
+    if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.BitOr):  # T | None
+        none = [
+            s for s in (expr.left, expr.right) if isinstance(s, ast.Constant) and s.value is None
+        ]
+        other = expr.right if expr.left in none else expr.left
+        return type_ref(other) if len(none) == 1 else None
     return None
 
 

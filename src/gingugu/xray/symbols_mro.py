@@ -42,6 +42,10 @@ class Hierarchy:
                 self._bases.setdefault((rel, b[0]), []).append(b)
         self._mro: dict[tuple[str, str], list[tuple[str, str]]] = {}
 
+    def bases_of(self, path: str, qual: str) -> list[list]:
+        """The base records ``[class, form, x, y]`` the walk made for a class."""
+        return self._bases.get((path, qual), [])
+
     def _parents(self, path: str, qual: str) -> list[tuple[str, str]]:
         scope = qual.rpartition(".")[0] or MODULE  # a base is read where the class sits
         found = []

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from .. import surface_records, symbols_refs
 from ..symbols_walk import is_qual
-from . import factory_records
+from . import factory_records, ts_symbols_orm_walk
 
 _KINDS = {"function", "method", "class"}
 
@@ -47,7 +47,7 @@ def _call(r: list) -> bool:
 
 def _type(r: list) -> bool:
     ok = len(r) == 5 and _strs(r, 0, 1, 2, 3, 4) and is_qual(r[0], module_ok=True)
-    return ok and r[2] in ("n", "a", "p", "c", "d", "u")
+    return ok and r[2] in ("n", "a", "p", "c", "d", "u", "g")
 
 
 def _ret(r: list) -> bool:
@@ -70,6 +70,8 @@ _CHECKS = {
     "rets": _ret,
     "exports": _export,
     "decls": _decl,
+    "bases": ts_symbols_orm_walk.is_base,
+    "chains": ts_symbols_orm_walk.is_chain,
     "refs": symbols_refs.is_ref,
     "params": symbols_refs.is_params,
 }

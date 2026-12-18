@@ -15,6 +15,7 @@ handler, the proxy and ``gingugu xray``, like ``table_tool``.
 from __future__ import annotations
 
 from . import hook_common, local, surface, table_map
+from . import surface_orm as orm
 from . import surface_route as sr
 from .brief import _safe
 from .hook_common import _show
@@ -55,7 +56,9 @@ def _reach(r: surface.Reach) -> dict:
         "via": [label(q) for q in r.via],
         "via_cut": r.cut,
     }
-    return {**row, "by_value": True} if r.by_value else row
+    row = {**row, "by_value": True} if r.by_value else row
+    row = {**row, "mode": r.mode} if r.mode else row
+    return {**row, "certain": False} if orm.by_pattern(r.sink) else row
 
 
 def _entry(e, found: list[surface.Reach]) -> dict:
@@ -77,12 +80,14 @@ def _entry(e, found: list[surface.Reach]) -> dict:
 
 def _reach_line(r: dict) -> str:
     where = f"{_show(r['path'])}:{r['line']}"
+    kind = f"{r['category']} {r['mode']} " if r.get("mode") else f"{r['category']} "
+    tail = " (by pattern)" if r.get("certain") is False else ""
     if r["hops"] == 0:
-        return f"{r['category']} {r['sink']} at {where} (in the handler)"
+        return f"{kind}{r['sink']} at {where} (in the handler){tail}"
     path = " > ".join(r["via"]) + (" > ..." if r["via_cut"] else "")
     path += ", by value" if r.get("by_value") else ""
     hops = f"{r['hops']} hop" + ("s" if r["hops"] > 1 else "")
-    return f"{r['category']} {r['sink']} at {where} ({hops}: {path})"
+    return f"{kind}{r['sink']} at {where} ({hops}: {path}){tail}"
 
 
 def _fit(lines: list[str]) -> str:
