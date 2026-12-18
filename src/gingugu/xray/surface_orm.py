@@ -175,6 +175,28 @@ GO: dict[str, str] = {
 }
 GO_TYPES = frozenset(n.rsplit(".", 1)[0] for n in GO)
 
+# What a library call RETURNS (the first result), so a client made by a call is typed:
+# ``<import path>.<Class>.<method or property>`` (a package function: ``<import path>.<func>``)
+# -> the dotted class it gives back. Typed only, never by method name. Other languages' entries
+# share this table; a Go entry's class must be one of ``GO_TYPES``.
+RETURNS: dict[str, str] = {
+    **{
+        f"database/sql.{c}.{m}": f"database/sql.{r}"
+        for c, m, r in (
+            ("DB", "BeginTx", "Tx"),
+            ("DB", "Begin", "Tx"),
+            ("DB", "Conn", "Conn"),
+            ("DB", "PrepareContext", "Stmt"),
+            ("DB", "Prepare", "Stmt"),
+            ("Tx", "PrepareContext", "Stmt"),
+            ("Tx", "Prepare", "Stmt"),
+            ("Conn", "BeginTx", "Tx"),
+            ("Conn", "PrepareContext", "Stmt"),
+        )
+    },
+    "database/sql.Open": "database/sql.DB",
+}
+
 
 def mode(name: str) -> str:
     """The mode of a catalogued db or secret sink, else ``""``."""
