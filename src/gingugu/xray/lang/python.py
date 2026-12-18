@@ -13,8 +13,9 @@ from pathlib import PurePosixPath
 
 from .. import surface_route as sr
 from .. import symbols, symbols_walk
+from ..manifest_roots import manifest_roots
 from ..model import Edge, FileInfo, LangResult
-from ..resolve import KIND_RANK, ModuleIndex, resolve_records
+from ..resolve import KIND_RANK, ModuleIndex, infer_roots, resolve_records
 from ..resolve_walk import is_main_guard, walk
 from ..symbols_model import Entry
 from .symbols_guard import contained
@@ -180,7 +181,10 @@ class PythonAdapter:
 
     def link(self, raws: dict[str, dict], manifests: dict[str, bytes]) -> LangResult:
         out = LangResult()
-        idx = ModuleIndex(list(raws))
+        paths = list(raws)
+        declared, skipped = manifest_roots(manifests, paths, infer_roots(paths))
+        out.skipped.extend(skipped)
+        idx = ModuleIndex(paths, extra_roots=tuple(declared))
         targets = _scripts(manifests, out)
         mods = {t.split(":")[0].strip() for t in targets}
         script_files = {idx.names[m] for m in mods if m in idx.names}

@@ -50,17 +50,30 @@ def infer_roots(paths: list[str]) -> list[str]:
 class ModuleIndex:
     """Dotted module name -> repo-relative path, over the source roots.
 
-    Roots are ``src/``, the repo root, then inferred roots (see ``infer_roots``),
-    in that order, so the global index is unchanged when none is inferred. A file
-    under an inferred root imports against that root first: ``view`` returns the
-    index with its root ahead of the rest, which is how ``from core import x``
-    in ``api/`` means ``api/core`` and not a sibling service's ``core``.
+    Roots are ``src/``, the repo root, then inferred roots (see ``infer_roots``)
+    and the manifest-declared ``extra_roots``, in that order, so the global index is
+    unchanged when none is inferred. A file under an inferred root imports against
+    that root first: ``view`` returns the index with its root ahead of the rest,
+    which is how ``from core import x`` in ``api/`` means ``api/core`` and not a
+    sibling service's ``core``.
     """
 
-    def __init__(self, paths: list[str], roots: tuple[str, ...] | None = None) -> None:
+    def __init__(
+        self,
+        paths: list[str],
+        roots: tuple[str, ...] | None = None,
+        extra_roots: tuple[str, ...] = (),
+        _maps: dict[str, dict[str, str]] | None = None,
+    ) -> None:
         self._paths = paths
-        self._inferred = tuple(infer_roots(paths)) if roots is None else ()
+        inferred = infer_roots(paths) if roots is None else []
+        known = {*_SOURCE_ROOTS, *inferred}
+        self._inferred = (*inferred, *(r for r in extra_roots if r not in known))
+        if roots is not None:
+            self._inferred = ()
         self.roots = (*_SOURCE_ROOTS, *self._inferred) if roots is None else roots
+        # One name pass per (root, path), shared by this index and all its views.
+        self._maps: dict[str, dict[str, str]] = {} if _maps is None else _maps
         self._views: dict[tuple[str, ...], ModuleIndex] = {}
         self._overlays: dict[tuple[tuple[str, ...], str], _Overlay] = {}
         self._sorted: list[str] | None = None
@@ -68,10 +81,7 @@ class ModuleIndex:
         self.names: dict[str, str] = {}
         self._primary: dict[str, str] = {}
         for root in self.roots:  # src/ first: it wins a name collision
-            for path in paths:
-                name = self._name(path, root)
-                if name is None:
-                    continue
+            for path, name in self._root_map(root).items():
                 self.names.setdefault(name, path)
                 self._primary.setdefault(path, name)
         # Directories holding modules are packages even with no __init__.py
@@ -96,7 +106,7 @@ class ModuleIndex:
         base: ModuleIndex = self
         if key != self.roots:
             if key not in self._views:
-                self._views[key] = ModuleIndex(self._paths, key)
+                self._views[key] = ModuleIndex(self._paths, key, _maps=self._maps)
             base = self._views[key]
         if not here or here == root:
             return base  # an inferred root is already first in its own view
@@ -130,6 +140,17 @@ class ModuleIndex:
                 p.rpartition("/")[0] + "/" for p in self._paths if p.endswith("/__init__.py")
             }
         return "" if d in self._dirs_with_init else d
+
+    def _root_map(self, root: str) -> dict[str, str]:
+        """path -> dotted name for every path under ``root``, computed once."""
+        if root not in self._maps:
+            out = {}
+            for path in self._paths:
+                name = self._name(path, root)
+                if name is not None:
+                    out[path] = name
+            self._maps[root] = out
+        return self._maps[root]
 
     @staticmethod
     def _name(path: str, root: str) -> str | None:
