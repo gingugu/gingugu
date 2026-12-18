@@ -80,8 +80,14 @@ def _bare(adj: dict) -> surface_flow.Graph:
     return g
 
 
-def reach(entry: Entry, adj: dict, at: dict[Node, list[tuple[str, int]]]) -> list[Reach]:
-    """Every sink ``entry`` reaches, most dangerous and nearest first."""
+def reach(
+    entry: Entry,
+    adj: dict,
+    at: dict[Node, list[tuple[str, int]]],
+    useful: set[Node] | None = None,
+) -> list[Reach]:
+    """Every sink ``entry`` reaches, most dangerous and nearest first. ``useful``
+    (``surface_flow.can_reach`` of the sink nodes) spares the walk what leads to none."""
     out = [
         Reach(name, category(name), entry.path, entry.handler, line, 0, (), mode=cat.mode(name))
         for name, line in entry.direct
@@ -90,7 +96,7 @@ def reach(entry: Entry, adj: dict, at: dict[Node, list[tuple[str, int]]]) -> lis
     # it calls, a named handler's is the handler itself. The path is kept only as
     # its first MAX_VIA names, built as the walk goes: never a whole chain per node.
     found = surface_flow.walk(
-        entry, adj if isinstance(adj, surface_flow.Graph) else _bare(adj), MAX_VIA
+        entry, adj if isinstance(adj, surface_flow.Graph) else _bare(adj), MAX_VIA, useful
     )
     for node, (n, via, by_value, by_iface) in found.items():
         for name, line in at.get(node, ()):
@@ -123,11 +129,12 @@ def build(sym: Symbols, extra: list[Sink] = (), *, skip=lambda path: False) -> d
     sinks = [s for s in [*sym.sinks, *extra] if not skip(s[0])]
     for path, caller, name, line in sinks:
         at.setdefault((path, caller), []).append((name, line))
+    useful = surface_flow.can_reach(adj, set(at))  # once: every entry walks the same graph
     rows, reached = [], set()
     for e in sorted(sym.entries, key=lambda e: (e.path, e.line, e.label, e.handler)):
         if skip(e.path):
             continue
-        found = reach(e, adj, at)
+        found = reach(e, adj, at, useful)
         reached.update((r.path, r.symbol, r.sink, r.line) for r in found)
         rows.append((e, found))
     rows.sort(key=lambda row: (_rank(row[1][0]) if row[1] else (len(cat.CATEGORIES),), row[0].path))

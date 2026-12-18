@@ -32,6 +32,7 @@ Records (lists, so a JSON round trip is the identity):
 from __future__ import annotations
 
 import ast
+from functools import lru_cache
 
 from . import sqlconst_walk as sqlc
 from . import symbols_ext_walk as extw
@@ -57,11 +58,20 @@ def is_qual(name: object, module_ok: bool = False) -> bool:
     caller), in any language X-ray parses: Python and Go identifiers, plus the
     ``$`` TS/JS allows. Names are rendered into the agent's context, and a cache
     that could hold a newline could hold an instruction."""
+    if type(name) is str:  # a cache repeats a name thousands of times: judge it once
+        return _is_qual_str(name, module_ok)
+    return _is_qual_raw(name, module_ok)
+
+
+def _is_qual_raw(name: object, module_ok: bool) -> bool:
     if not isinstance(name, str):
         return False
     if module_ok and name == MODULE:
         return True
     return all(_is_ident(part) for part in name.split("."))
+
+
+_is_qual_str = lru_cache(maxsize=1 << 18)(_is_qual_raw)
 
 
 def _is_ident(part: str) -> bool:

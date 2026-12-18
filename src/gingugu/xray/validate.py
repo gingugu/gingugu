@@ -20,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from functools import lru_cache
 
 # ``package``: a file leaning on a package node; ``member``: a package node
 # reaching one of its files. Both only appear where a language imports packages.
@@ -59,11 +60,20 @@ def _path(value) -> str:
 
 def is_valid_path(value) -> bool:
     """Whether the brain would accept ``value`` as a node name."""
+    if type(value) is str:  # a cache repeats a path thousands of times: judge it once
+        return _valid_str(value)
+    return _valid_raw(value)
+
+
+def _valid_raw(value) -> bool:
     try:
         _path(value)
     except XrayStoreError:
         return False
     return True
+
+
+_valid_str = lru_cache(maxsize=1 << 18)(_valid_raw)
 
 
 def _list(payload: dict, key: str, cap: int) -> list:

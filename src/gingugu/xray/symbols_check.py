@@ -7,6 +7,8 @@ rule, bounded numbers.
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 from . import surface_catalog as cat
 from . import surface_route as sr
 from .symbols_walk import is_qual
@@ -18,6 +20,8 @@ MAX_NAME = 512  # likewise a qualified name: rendered, so bounded
 
 
 def _count(v: object, low: int = 0) -> bool:
+    if type(v) is int:  # what JSON yields: the fast path
+        return low <= v <= MAX_LINE
     return isinstance(v, int) and not isinstance(v, bool) and low <= v <= MAX_LINE
 
 
@@ -29,16 +33,28 @@ def _is_def(d: object) -> bool:
     return isinstance(d, list) and len(d) == 3 and d[0] in KINDS and _count(d[1]) and _count(d[2])
 
 
+@lru_cache(maxsize=1 << 18)
+def _site_str(path: str, qual: str, module_ok: bool) -> bool:
+    return is_valid_path(path) and _qual(qual, module_ok)
+
+
+def _site(path: object, qual: object, module_ok: bool = True) -> bool:
+    """``path`` and ``qual`` as a node: a cache repeats each pair across its edges, so
+    the str pairs are judged once (anything else takes the plain checks)."""
+    if type(path) is str and type(qual) is str:
+        return _site_str(path, qual, module_ok)
+    return is_valid_path(path) and _qual(qual, module_ok)
+
+
 def _is_edge(e: object) -> bool:
-    return (
-        isinstance(e, list)
-        and len(e) == 5
-        and is_valid_path(e[0])
-        and is_valid_path(e[2])
-        and _qual(e[1], module_ok=True)
-        and _qual(e[3])
-        and _count(e[4], 1)
-    )
+    if not (isinstance(e, list) and len(e) == 5):
+        return False
+    a, b, c, d, n = e
+    if type(a) is type(b) is type(c) is type(d) is str:  # every edge of a real cache
+        ok = _site_str(a, b, True) and _site_str(c, d, False)
+    else:
+        ok = _site(a, b) and _site(c, d, False)
+    return ok and _count(n, 1)
 
 
 def _is_param(p: list) -> bool:
@@ -111,7 +127,7 @@ def _is_sink(s: object) -> bool:
 
 
 def _is_node(n: object) -> bool:
-    return isinstance(n, list) and len(n) == 2 and is_valid_path(n[0]) and _qual(n[1], True)
+    return isinstance(n, list) and len(n) == 2 and _site(n[0], n[1])
 
 
 def _is_direct(d: object) -> bool:

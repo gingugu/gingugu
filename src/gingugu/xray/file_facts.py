@@ -94,8 +94,10 @@ def load(path: Path, spec: Spec) -> tuple[dict[str, dict], object]:
 TOO_BIG = "too-big"  # _entry: a file past the byte cap, never read
 
 
-def _entry(root: Path, rel: str, old: dict, spec: Spec) -> dict | str | None:
-    full = _inside(root, rel)
+def _entry(
+    root: Path, rel: str, old: dict, spec: Spec, memo: dict[Path, Path] | None = None
+) -> dict | str | None:
+    full = _inside(root, rel, memo)
     if full is None:
         return None
     try:
@@ -147,6 +149,7 @@ def read(
     deadline = None if budget_s is None else time.monotonic() + budget_s
     complete = True
     root = root.resolve()  # once, not per file
+    memo: dict[Path, Path] = {}  # each directory resolved once
     for rel in names:
         if (
             deadline is not None and time.monotonic() >= deadline
@@ -156,7 +159,7 @@ def read(
             else:
                 complete = False
             continue
-        entry = _entry(root, rel, old, spec)
+        entry = _entry(root, rel, old, spec, memo)
         if entry == TOO_BIG:
             too_big.append(rel)
         elif isinstance(entry, dict):
