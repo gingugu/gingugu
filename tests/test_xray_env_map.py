@@ -200,19 +200,20 @@ def test_the_switch(monkeypatch):
 def test_a_file_full_of_reads_scans_in_linear_time():
     # A ratio, not a wall-clock bound: a slow CI runner made 1.0s flaky (1.39s on
     # macOS). Four times the reads costs ~4x when linear and ~16x when quadratic.
+    # CPU time of this process, not wall time: under `pytest -n auto` the other
+    # workers' load landed unevenly on the two sizes and broke the ratio (2026-12-18).
+    # Runs alternate small/large so a clock-speed change hits both sizes alike.
     import time
 
-    def best(n: int) -> float:
-        text = 'os.getenv("AB")\n' * n
-        runs = []
-        for _ in range(3):
-            t = time.perf_counter()
+    texts = {n: 'os.getenv("AB")\n' * n for n in (4000, 16000)}
+    best = {n: float("inf") for n in texts}
+    for _ in range(5):
+        for n, text in texts.items():
+            t = time.process_time()
             reads, _ = env_map.scan_text("big.py", text)
-            runs.append(time.perf_counter() - t)
-        assert len(reads) == n
-        return min(runs)
-
-    small, large = best(4000), best(16000)
+            best[n] = min(best[n], time.process_time() - t)
+            assert len(reads) == n
+    small, large = best[4000], best[16000]
     assert large / small < 8, (small, large)
 
 
