@@ -26,6 +26,7 @@ from .. import surface_records as rec
 from ..symbols_walk import MODULE
 from . import factory_records
 from . import go_surface_mounts as mnt
+from . import go_surface_recv as recv_types
 from . import go_surface_route as route
 from .go_surface_route import args as _args
 from .go_surface_route import chain as _chain
@@ -198,11 +199,20 @@ def _callee(call) -> tuple[str, str, str] | None:
     return None
 
 
-def _handlers(call, label: str, scope: str, env: route.Env, found: list[list]) -> list[list]:
+def _handlers(
+    call, label: str, scope: str, env: route.Env, found: list[list], fn=None, tables=None
+) -> list[list]:
     """The entry records of one registering call; its wrapping callee, if the last
     argument is a call, goes to ``found`` (``factory_records``)."""
     args, line = _args(call), _line(call)
-    if not route.is_route(label, args):
+    first = args[0] if args else None
+
+    def barred() -> bool:
+        return recv_types.is_context(fn, first) or (
+            tables is not None and recv_types.non_router(fn, label, tables)
+        )
+
+    if not route.is_route(label, args, barred):
         return []
     method, path = route.entry_route(label, args, env)
     out: list[list] = []
@@ -236,6 +246,7 @@ def surface(root, pkg: str, scopes: dict) -> dict:
     factories: list[list] = []
     sql: list[list] = []
     mounts: list[list] = []
+    tables = recv_types.file_tables(root)
     cache: dict[tuple, _Assigns] = {}
     lit_env: dict[tuple, route.Env] = {}  # chi closure span -> env its body runs under
     stack: list[tuple[object, str | None, object, route.Env]] = [(root, MODULE, None, {})]
@@ -260,7 +271,7 @@ def surface(root, pkg: str, scopes: dict) -> dict:
             if f is not None and f.type == "selector_expression":
                 label = _chain(f)
                 if label and cat.entry_kind("go", label):
-                    entries.extend(_handlers(node, label, scope, env, factories))
+                    entries.extend(_handlers(node, label, scope, env, factories, fn, tables))
                 if _txt(f.child_by_field_name("field")) in cat.SQL_METHODS["go"]:
                     key = (fn.start_byte, fn.end_byte) if fn is not None else ()
                     if key not in cache:

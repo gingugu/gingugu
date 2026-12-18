@@ -21,10 +21,13 @@ Pure helpers for ``go_surface_walk``; none recurses. A prefix environment is a
 - ``is_route``: a verb name (every ``_GO_LAST`` name but Handle/HandleFunc/Method/
   MethodFunc) whose first argument is a string literal that is neither empty nor
   ``/``-led, a call or a function literal registers nothing (``slog.Any("error",
-  err)``); a name or ``x.y`` first argument keeps route "".
+  err)``); a name or ``x.y`` first argument keeps route "" but needs a second argument,
+  and no context first argument or known non-router receiver (``go_surface_recv``).
 """
 
 from __future__ import annotations
+
+from collections.abc import Callable
 
 from .. import surface_route as sr
 
@@ -115,15 +118,18 @@ def entry_route(label: str, call_args: list, env: Env) -> tuple[str, str]:
     return method, sr.join(env.get(recv, ""), route)  # "" literal: the prefix itself
 
 
-def is_route(label: str, call_args: list) -> bool:
-    """Whether a call to ``label`` can register a route (the verb gate)."""
+def is_route(label: str, call_args: list, barred: Callable[[], bool] | None = None) -> bool:
+    """Whether a call to ``label`` can register a route (the verb gate). A non-literal
+    path needs a handler too (two arguments) and a receiver ``barred`` does not rule out."""
     if label.rsplit(".", 1)[-1] in _PATTERNS or not call_args:
         return True
     first = call_args[0]
     path = literal(first)
     if path is not None:
         return path == "" or path.startswith("/")
-    return first.type not in ("call_expression", "func_literal")
+    if first.type in ("call_expression", "func_literal"):
+        return False
+    return len(call_args) >= 2 and not (barred is not None and barred())
 
 
 def _depth(env: Env) -> int:
