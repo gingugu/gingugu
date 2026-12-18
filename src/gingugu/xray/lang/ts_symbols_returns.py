@@ -103,7 +103,7 @@ class TsReturns:
         if not call:
             ref = self.L._table(path)[1].get((qual, name))
             return self.o.of_ref(path, qual, ref) if isinstance(ref, tuple) else None
-        meth = ts_symbols_fields._method(self.L, path, qual, name)
+        meth = ts_symbols_fields.method(self.L, path, qual, name)
         if meth is not None:
             return self._declared(meth[1], meth[2])
         base = self.o.base_of(path, qual)
