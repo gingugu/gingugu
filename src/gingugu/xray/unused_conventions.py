@@ -77,45 +77,48 @@ def by_convention(
     return False
 
 
-def _parse(path: str, lines: Lines) -> ast.AST | None:
+def _parse(path: str, lines: Lines, trees: dict | None = None) -> ast.AST | None:
+    """The file's tree, parsed once per ``trees`` cache (shared within one answer)."""
+    if trees is not None and path in trees:
+        return trees[path]
     try:
-        return ast.parse("".join(lines(path)))
+        tree = ast.parse("".join(lines(path)))
     except (SyntaxError, ValueError, RecursionError):
-        return None
+        tree = None
+    if trees is not None:
+        trees[path] = tree
+    return tree
 
 
 def _bases(cls: ast.ClassDef) -> list[str]:
     return [b.id if isinstance(b, ast.Name) else getattr(b, "attr", "") for b in cls.bases]
 
 
-def _loaded(trees: list[ast.AST]) -> set[str]:
-    """Class names handed as an argument to a call (a loader instantiates the
-    subclass); ``isinstance`` / ``issubclass`` arguments are checks, not loads."""
+def _loaded(sym) -> set[str]:
+    """Short names of classes used as a value anywhere (``sym.refs``): a loader handed the
+    class instantiates its subclass. A lower bound on the linker's value uses."""
     out: set[str] = set()
-    for tree in trees:
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
-            fn = node.func
-            if (fn.id if isinstance(fn, ast.Name) else getattr(fn, "attr", "")) in _NOT_A_LOAD:
-                continue
-            args = [*node.args, *(k.value for k in node.keywords)]
-            out |= {a.id for a in args if isinstance(a, ast.Name)}
+    for _, _, dst_path, dst_qual in sym.refs:
+        d = sym.defs.get(dst_path, {}).get(dst_qual)
+        if d is not None and d[0] == "class":
+            out.add(_short(dst_qual))
     return out
 
 
-def foreign_bases(sym, lines: Lines) -> set[tuple[str, str]]:
+def foreign_bases(sym, lines: Lines, trees: dict | None = None) -> set[tuple[str, str]]:
     """Python classes a library may instantiate or read: a base no class in this repo is
     named (hatch's hook, a DRF serializer), a nested class of such a class (``Meta``),
     or a subclass of a base handed to a loader call. Lower bound: by short name."""
     ours = {_short(q) for defs in sym.defs.values() for q, d in defs.items() if d[0] == "class"}
-    pyfiles = [p for p in sym.defs if p.endswith(".py")]
-    trees = {p: _parse(p, lines) for p in pyfiles}  # a loader call lives in any file
-    loaded = _loaded([t for t in trees.values() if t is not None])
-    paths = [p for p in pyfiles if any(v[0] == "class" for v in sym.defs[p].values())]
+    loaded = _loaded(sym)
+    paths = [
+        p
+        for p, d in sym.defs.items()
+        if p.endswith(".py") and any(v[0] == "class" for v in d.values())
+    ]
     out: set[tuple[str, str]] = set()
     for path in paths:
-        tree = trees[path]
+        tree = _parse(path, lines, trees)
         if tree is None:  # unreadable: none of its classes can be shown ours
             out |= {(path, q) for q, d in sym.defs[path].items() if d[0] == "class"}
             continue
@@ -166,7 +169,7 @@ def _imports(importer: str, tree: ast.AST) -> set[str]:
     return out
 
 
-def production_tests(sym, lines: Lines) -> frozenset[str]:
+def production_tests(sym, lines: Lines, trees: dict | None = None) -> frozenset[str]:
     """``test_*.py`` modules (outside any test directory) that a non-test module imports:
     a product feature, not a test. Decided by the import edge, never by the name."""
     named = {
@@ -174,11 +177,16 @@ def production_tests(sym, lines: Lines) -> frozenset[str]:
     }
     if not named:
         return frozenset()
+    lasts = {d.rsplit(".", 1)[-1] for d in named.values()}
     found: set[str] = set()
     for path in sym.defs:
         if not path.endswith(".py") or is_test(path):
             continue
-        tree = _parse(path, lines)
+        text = "".join(lines(path))
+        # An import of a test module must name its last dotted component.
+        if not any(last in text for last in lasts):
+            continue
+        tree = _parse(path, lines, trees)
         if tree is None:
             continue
         mods = _imports(path, tree)

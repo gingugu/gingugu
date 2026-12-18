@@ -212,14 +212,17 @@ def answer(
     state = load_config().db_path.parent / "hook-sessions"
     sym = hook_common.symbols(repo, state, session_id)
     cache: dict[str, list[str]] = {}
-    prod = unused_conventions.production_tests(sym, lambda p: _lines(repo, p, cache))
+    trees: dict = {}  # parsed once, shared by the conventions
+    prod = unused_conventions.production_tests(sym, lambda p: _lines(repo, p, cache), trees)
     rows, decorated = _candidates(repo, sym, rel, prod)
     own = _own(sym, prod)
     shared = _shared_methods(sym)
     asked = sorted({_short(r["symbol"]) for r in rows})
     refs, unchecked = unused_refs.count(repo, asked, {n: own[n][0] for n in asked}, production=prod)
     foreign = (
-        unused_conventions.foreign_bases(sym, lambda p: _lines(repo, p, cache)) if rows else set()
+        unused_conventions.foreign_bases(sym, lambda p: _lines(repo, p, cache), trees)
+        if rows
+        else set()
     )
     totals = {label: 0 for label in LABELS}
     totals |= {"referenced_by_name": 0, "decorated": decorated, "unchecked": 0}
