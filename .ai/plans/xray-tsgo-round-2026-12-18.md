@@ -103,3 +103,36 @@ returns, Prisma wrapper, Sequelize scope; needs T4's field types).
 Then: **T6** (C4 CHA, all three languages + surface label; after T4 so TS receivers
 are typed). Last: **T7** docs/caveats (go_symbols/ts_symbols docstrings, surface
 caveat, `.ai/`), held-out after-run, blind sample.
+
+## T8 (2026-12-18, after the round-2 after-run): declared package roots
+
+**Miss:** langflow catch_all_only stayed 1,582 after C6 (T1). T2 is fine: the routes
+tool lists all 1,582 as "only via catch-all", every row `catch_all: true`, none
+`exact`. The mount records are right too. The break is one layer down: imports.
+langflow's real package is `src/backend/base/langflow/` (its own pyproject:
+`packages = ["langflow"]`); a shim `src/backend/langflow/` (only `version/`) is the
+root pyproject's. `infer_roots` takes roots 1-2 levels deep only (resolve.py:41), so
+it found `src/backend/` and never `src/backend/base/`: `ModuleIndex` knew
+`langflow.version` and nothing else, and every `from langflow.api... import`
+(router mounts included) resolved to nothing. The fixture with the real layout
+reproduces langflow's output exactly (`GET /users/whoami`).
+
+**Reach:** in the held-out corpus, declared roots invisible today (depth >= 3, or a
+`src/` layout under a nested pyproject): langflow 38 (1,768 .py files: base, ~30
+bundles, lfx), dify 40 provider plugins (109 files).
+
+**Design:** `resolve.manifest_roots(manifests, paths)`: for each nested
+`pyproject.toml` dir `D` not inside a package: `D/` if it holds a regular package,
+`D/src/` if that does, plus build-config dirs (hatch `packages` entries' parents,
+setuptools `packages.find.where` / `package-dir[""]`, poetry `packages[].from`;
+`tomllib`, malformed -> `skipped`). The Python adapter passes them to
+`ModuleIndex(paths, extra_roots=...)` after the inferred roots (order unchanged
+for existing repos). **Cost:** `ModuleIndex.view` builds one full index per root
+(roots x paths each); at ~40 roots that is ~roots^2 x paths. Build each root's
+name map once and make a view an ordered chain over them. Bar: extract on
+langflow and dify no more than +10% wall time; a test pins one `_name` pass per
+(root, path), not per view.
+
+**Tests:** tests/test_xray_manifest_roots.py (3 red, 1 guard). **Target:** langflow
+catch_all_only <= 250 with >= 1,300 of the 1,582 joining fixed routes; no other
+repo's served-route count drops.
