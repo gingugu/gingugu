@@ -26,7 +26,7 @@ involuntary recall's sweep keeps unweighted bm25. A/B/C nDCG@10 +0.008 [+0.005, 
 0.811 -> 0.811; p50 +2.2 ms, p90 +4.4 ms; `memory_context` task bucket nDCG +0.015, R@10 +0.031.
 Dead fixes recorded: #11 beyond-cohort entrants scored on pieces, #12 IDF pruning, #5 re-confirmed
 (entrant cap 10); a per-piece FTS index + migration rejected (misses 4.7% on the real brain).
-Tests: `tests/test_bm25_weights.py`, `tests/test_bench_v2_pool.py`.
+Tests: `tests/test_bm25_weights.py`; `tests/test_bench_v2_knobs.py` pins the replica to production.
 
 **Vectorized cosine scans (2026-12-17, #254, merged; rebuild #4 latency; RELEASED in 0.65.0).**
 Profiled first: `embeddings.cosine` was 81% of `search()` time, ~6,100 per-row Python calls
