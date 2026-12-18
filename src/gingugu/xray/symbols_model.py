@@ -62,6 +62,9 @@ class Symbols:
     pcalls: dict[Param, list[Node]] = field(default_factory=dict)  # who calls that parameter
     escapes: dict[Node, tuple[str, int]] = field(default_factory=dict)  # class -> external site
     sqlc: list[SqlConst] = field(default_factory=list)  # who names a module's SQL constant
+    # The part of ``refs`` that is no path for reach (a template func map: the library calls an
+    # entry only when a template names it). Still a use for ``unused``; ``surface_flow`` drops it.
+    mapped: dict[Key, int] = field(default_factory=dict)
     # Interface dispatch (see ``symbols_virtual``): calls on a repo interface, kept apart from
     # ``edges`` (which are calls the source names) and labelled "by interface" on every path.
     virtual: dict[Key, int] = field(default_factory=dict)  # caller -> an implementer's method
@@ -107,6 +110,7 @@ def to_json(sym: Symbols) -> dict:
         "pcalls": [[*p, *n] for p, ns in sym.pcalls.items() for n in ns],
         "escapes": [[*n, *at] for n, at in sym.escapes.items()],
         "sqlc": [list(r) for r in sym.sqlc],
+        "mapped": [[*k, n] for k, n in sym.mapped.items()],
         "virtual": [[*k, n] for k, n in sym.virtual.items()],
         "capped": [list(c) for c in sym.capped],
         "failed": list(sym.failed),
@@ -131,6 +135,7 @@ def from_json(data: object) -> Symbols | None:
         "virtual",
         "capped",
         "failed",
+        "mapped",
     }  # older graphs lack these
     if not isinstance(data, dict) or not keys <= set(data) <= keys | use:
         return None
@@ -169,6 +174,7 @@ def from_json(data: object) -> Symbols | None:
         sqlc=[(r[0], r[1], r[2], r[3], r[4], r[5]) for r in data["sqlc"]],
         virtual={(e[0], e[1], e[2], e[3]): e[4] for e in data["virtual"]},
         capped=[(c[0], c[1], c[2], c[3]) for c in data["capped"]],
+        mapped={(e[0], e[1], e[2], e[3]): e[4] for e in data["mapped"]},
         failed=tuple(failed),
     )
 

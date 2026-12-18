@@ -31,6 +31,7 @@ from . import factory_link, go_flow
 from .go_dispatch import GoDispatch
 from .go_symbols_orm import GoOrm
 from .go_symbols_value import value_resolver
+from .go_testonly import TestOnly
 
 _EXT = "external"
 _BUILTINS = frozenset(
@@ -263,12 +264,16 @@ class _Linker:
                         out.edges[edge] = out.edges.get(edge, 0) + 1
                 if (name := self.orm.chain(rel, rec)) is not None:
                     col.call(rel, [rec[0], "a", rec[2], rec[3], rec[4]], None, name)
+            for rec in r.get("kcalls", ()):  # f(..).m(..).n(..): typed by each step's result
+                if (name := self.orm.kcall(rel, rec)) is not None:
+                    col.call(rel, [rec[0], "a", rec[2], rec[3], rec[4]], None, name)
             start = len(col.entries)
             col.close(rel, resolve, value)
             factory_link.attach(col, start, wrappers)
         col.finish()
         go_flow.link(self, out, _EXT)
         out.sinks, out.entries = col.sinks, col.entries
+        TestOnly(self).prune(out)  # no dispatch to a double only tests build
         return out
 
 

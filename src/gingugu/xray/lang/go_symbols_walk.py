@@ -31,6 +31,7 @@ from __future__ import annotations
 
 from ..symbols_walk import MODULE, is_qual
 from . import go_promote as promote
+from . import go_symbols_chain as chain
 from . import go_symbols_iface as iface
 from . import go_symbols_orm_walk as orm_walk
 from .go_surface_walk import surface
@@ -56,7 +57,7 @@ class _Walk:
         self.out: dict[str, list] = {
             k: []
             for k in ("binds", "defs", "calls", "types", "results", "fields", "chains")
-            + ("ifaces", "arities", "embeds")
+            + ("ifaces", "arities", "embeds", "kcalls", "ifres", "rets", "lits")
         }
         self.other = 0
         self.refs = GoRefs()
@@ -88,6 +89,8 @@ class _Walk:
         """Type ``names`` from ``vals``: pairwise, or the first from a lone call."""
         for i, nm in enumerate(names):
             paired = len(vals) == len(names) or (len(vals) == 1 and i == 0)
+            if paired and self._chained(scope, txt(nm), vals[i if len(vals) > 1 else 0]):
+                continue
             self.type(
                 scope, txt(nm), value_type(vals[i if len(vals) > 1 else 0]) if paired else None
             )
@@ -150,6 +153,7 @@ class _Walk:
                 if scope is not None and fn is not None
                 else None
             )
+            self.kcall(fn, scope, node)
             if (
                 got is not None
                 and fn.type == "selector_expression"
@@ -158,6 +162,22 @@ class _Walk:
                 self.out["chains"].append(got)
         if scope is not None:
             self.refs.call(node, scope, before if len(self.out["calls"]) > before else -1)
+
+    def kcall(self, fn, scope: str | None, node) -> None:
+        got = chain.kcall(fn, scope, _line(node)) if scope is not None and fn is not None else None
+        if got is not None and len(self.out["kcalls"]) < chain.MAX_RECS:
+            self.out["kcalls"].append(got)
+
+    def _chained(self, scope: str | None, var: str, v) -> bool:
+        """Type ``var`` by the chain ``f(..).m(..)`` ``v`` is, when it is one."""
+        got = chain.type_chain(v)
+        if got is None or scope is None or not ident(var) or (scope == MODULE and self.lit):
+            return False
+        rec = [scope, var, "k", *got]
+        if not is_type(rec):
+            return False
+        self.out["types"].append(rec)
+        return True
 
     def visit(self, node, scope: str | None) -> None:
         t = node.type
@@ -184,12 +204,20 @@ class _Walk:
             self.out["embeds"].extend(promote.embeds(node))
             got = iface.decl(node) if len(self.out["ifaces"]) < iface.MAX_RECS else None
             self.out["ifaces"].extend([got] if got else [])
+            if got and len(self.out["ifres"]) < chain.MAX_RECS:
+                self.out["ifres"].extend(chain.iface_results(node))
         elif t == "call_expression":
             self.call(node, scope)
         elif t == "return_statement" and scope is not None:
             self.refs.returned(node, scope)
+            got = chain.ret(node, scope) if scope != MODULE else None
+            if got is not None and len(self.out["rets"]) < chain.MAX_RECS:
+                self.out["rets"].append(got)
         elif t == "composite_literal" and scope is not None:
             self.refs.stray(node, scope)
+            got = chain.lit(node, scope)
+            if got is not None and len(self.out["lits"]) < chain.MAX_RECS:
+                self.out["lits"].append(got)
         elif t == "assignment_statement" and scope is not None:
             self.refs.assigned(_rhs(node.child_by_field_name("right")), scope)
         elif t == "func_literal":

@@ -27,9 +27,11 @@ Prisma (umami), Go ``database/sql`` through a struct field (memos ~100).
 .<m>()`` in a file that imports ``typeorm`` is ``typeorm.Repository.<m>?`` - the
 trailing ``?`` marks a sink found by shape, not by type; the tool row says
 ``"certain": false`` and the text adds ``(by pattern)``. Gitea's xorm through
-``db.GetEngine(ctx).X()`` (a repo interface over xorm, ~1k sites) is NOT in this round:
-its methods have no definition to type, and guessing by name is what this design
-refuses. It is recorded as the measured gap.
+``db.GetEngine(ctx).X()`` (a repo interface over xorm, ~1k sites): decided 2026-12-18
+(the owner reversed the earlier "measured gap") - the interface's DECLARED result types
+the call (``Where(...) *xorm.Session`` makes ``.Find`` a sink), and a repo function whose
+returns are a catalogued client gives that client. Typed only, never by method name;
+tests/test_xray_precision_reach_go_iface.py pins it.
 
 Every sink carries ``mode`` (write / read / query) as in Python.
 """

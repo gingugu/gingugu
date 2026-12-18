@@ -80,7 +80,7 @@ _SQLX = _modes(
 )
 _XORM = _modes(
     write="Insert Update Delete InsertOne",
-    read="Find Get Count Exist Rows Iterate Sum",
+    read="Find FindAndCount Get Count Exist Rows Iterate Sum",
     query="Exec Query QueryString SQL",
 )
 
@@ -141,8 +141,9 @@ PATH = "pathlib.Path"  # not an ORM: its writes are ``fs`` sinks, typed the same
 # Methods that act on the file system (``open`` included), and the ones that give a Path back.
 PATH_ACTS = frozenset(
     "write_text write_bytes unlink rmdir rename replace touch chmod symlink_to hardlink_to "
-    "open".split()
+    "open mkdir read_text read_bytes".split()
 )
+PATH_READS = frozenset({f"{PATH}.read_text", f"{PATH}.read_bytes"})
 PATH_RETURNS = frozenset(
     "with_suffix with_name with_stem resolve absolute expanduser joinpath".split()
 )
@@ -228,6 +229,7 @@ RETURNS.update(
             )
         },
         "database/sql.Open": "database/sql.DB",
+        "xorm.io/xorm.Engine.Context": "xorm.io/xorm.Session",
     }
 )
 
@@ -259,6 +261,8 @@ def mode(name: str) -> str:
     """The mode of a catalogued db or secret sink, else ``""``."""
     if name in SECRET_MODES:
         return SECRET_MODES[name]
+    if name in PATH_READS:
+        return "read"
     name = name.removesuffix(PATTERN)
     return PY.get(name) or TS.get(name) or GO.get(name) or ""
 

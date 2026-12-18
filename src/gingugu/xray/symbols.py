@@ -239,6 +239,10 @@ def merge(a: Symbols, b: Symbols) -> Symbols:
             **a.refs,
             **{k: n for k, n in b.refs.items() if is_valid_path(k[0]) and is_valid_path(k[2])},
         },
+        mapped={
+            **a.mapped,
+            **{k: n for k, n in b.mapped.items() if is_valid_path(k[0]) and is_valid_path(k[2])},
+        },
         flows={**a.flows, **{p: f for p, f in b.flows.items() if is_valid_path(p[0])}},
         pcalls={**a.pcalls, **{p: n for p, n in b.pcalls.items() if is_valid_path(p[0])}},
         escapes={**a.escapes, **{n: at for n, at in b.escapes.items() if is_valid_path(n[0])}},
