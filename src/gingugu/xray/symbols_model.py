@@ -25,6 +25,8 @@ Def = tuple[str, int, int]  # (kind, line, end)
 Key = tuple[str, str, str, str]  # (src path, src symbol, dst path, dst symbol)
 Node = tuple[str, str]  # (path, qual)
 Sink = tuple[str, str, str, int]  # (path, caller qual, catalogue name, line)
+Param = tuple[str, str, str]  # (fn path, fn qual, parameter name)
+Flow = tuple[str, str, int, str, str]  # (site path, site qual, site line, value path, value qual)
 
 
 @dataclass(frozen=True)
@@ -50,6 +52,11 @@ class Symbols:
     unresolved: int = 0
     sinks: list[Sink] = field(default_factory=list)
     entries: list[Entry] = field(default_factory=list)
+    # Value use (see ``symbols_flow``): `edges` stay calls only.
+    refs: dict[Key, int] = field(default_factory=dict)  # scope -> the def used as a value
+    flows: dict[Param, list[Flow]] = field(default_factory=dict)  # a def bound to a parameter
+    pcalls: dict[Param, list[Node]] = field(default_factory=dict)  # who calls that parameter
+    escapes: dict[Node, tuple[str, int]] = field(default_factory=dict)  # class -> external site
 
 
 def to_json(sym: Symbols) -> dict:
@@ -65,6 +72,10 @@ def to_json(sym: Symbols) -> dict:
             + [[list(d) for d in e.direct], e.inline, e.method, e.route]
             for e in sym.entries
         ],
+        "refs": [[*k, n] for k, n in sym.refs.items()],
+        "flows": [[*p, *f] for p, fs in sym.flows.items() for f in fs],
+        "pcalls": [[*p, *n] for p, ns in sym.pcalls.items() for n in ns],
+        "escapes": [[*n, *at] for n, at in sym.escapes.items()],
     }
 
 
@@ -89,6 +100,38 @@ def _is_edge(e: object) -> bool:
         and _qual(e[1], module_ok=True)
         and _qual(e[3])
         and _count(e[4], 1)
+    )
+
+
+def _is_param(p: list) -> bool:
+    return is_valid_path(p[0]) and _qual(p[1]) and _qual(p[2]) and "." not in p[2]
+
+
+def _is_flow(f: object) -> bool:
+    return (
+        isinstance(f, list)
+        and len(f) == 8
+        and _is_param(f[:3])
+        and is_valid_path(f[3])
+        and _qual(f[4], module_ok=True)
+        and _count(f[5])
+        and is_valid_path(f[6])
+        and _qual(f[7])
+    )
+
+
+def _is_pcall(p: object) -> bool:
+    return isinstance(p, list) and len(p) == 5 and _is_param(p[:3]) and _is_node(p[3:])
+
+
+def _is_escape(e: object) -> bool:
+    return (
+        isinstance(e, list)
+        and len(e) == 4
+        and is_valid_path(e[0])
+        and _qual(e[1])
+        and is_valid_path(e[2])
+        and _count(e[3])
     )
 
 
@@ -137,11 +180,23 @@ def _entry(e: list) -> Entry:
     return Entry(e[0], e[1], e[2], e[3], e[4], nodes, direct, e[7], e[8], e[9])
 
 
+def _use_ok(data: dict) -> bool:
+    checks = (
+        ("refs", _is_edge),
+        ("flows", _is_flow),
+        ("pcalls", _is_pcall),
+        ("escapes", _is_escape),
+    )
+    return all(isinstance(data[k], list) and all(map(f, data[k])) for k, f in checks)
+
+
 def from_json(data: object) -> Symbols | None:
     """The cache form back, or None for any shape ``to_json`` never writes (untrusted)."""
     keys = {"defs", "edges", "resolved", "external", "unresolved", "sinks", "entries"}
-    if not isinstance(data, dict) or set(data) != keys:
+    use = {"refs", "flows", "pcalls", "escapes"}  # a graph from before value use has none
+    if not isinstance(data, dict) or not keys <= set(data) <= keys | use:
         return None
+    data = {**{k: [] for k in use}, **data}
     defs, edges, sinks, entries = data["defs"], data["edges"], data["sinks"], data["entries"]
     if not all(isinstance(v, list) for v in (edges, sinks, entries)) or not isinstance(defs, dict):
         return None
@@ -156,6 +211,8 @@ def from_json(data: object) -> Symbols | None:
         return None
     if not all(map(_is_entry, entries)):
         return None
+    if not _use_ok(data):
+        return None
     return Symbols(
         defs={p: {q: (d[0], d[1], d[2]) for q, d in qs.items()} for p, qs in defs.items()},
         edges={(e[0], e[1], e[2], e[3]): e[4] for e in edges},
@@ -164,4 +221,15 @@ def from_json(data: object) -> Symbols | None:
         unresolved=data["unresolved"],
         sinks=[(s[0], s[1], s[2], s[3]) for s in sinks],
         entries=[_entry(e) for e in entries],
+        refs={(e[0], e[1], e[2], e[3]): e[4] for e in data["refs"]},
+        flows=_group(data["flows"], lambda f: (f[3], f[4], f[5], f[6], f[7])),
+        pcalls=_group(data["pcalls"], lambda p: (p[3], p[4])),
+        escapes={(e[0], e[1]): (e[2], e[3]) for e in data["escapes"]},
     )
+
+
+def _group(rows: list, tail) -> dict:
+    out: dict = {}
+    for r in rows:
+        out.setdefault((r[0], r[1], r[2]), []).append(tail(r))
+    return out

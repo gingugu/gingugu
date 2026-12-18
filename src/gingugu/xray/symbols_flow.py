@@ -1,0 +1,144 @@
+"""Value use for the Python linker: what ``symbols_refs`` records, resolved.
+
+``symbols.link`` resolves calls into ``edges``. This resolves the other records the
+walk keeps, into four more maps on ``Symbols`` (``edges`` stay calls only):
+
+- ``refs``: scope -> the def it uses as a value (a callback, a dict of handlers, a
+  returned closure), resolved like a call of the same form. A variable typed to a
+  class resolves to that class. A non-def or an external makes none.
+- ``flows``: at a call site of ``fn``, a ref that resolves to a repo def is bound to
+  the parameter it lands on (a class call lands on its ``__init__``).
+- ``pcalls``: the defs (the one that owns the parameter, or one nested in it, lambdas
+  counting as their enclosing def) that call that parameter.
+- ``escapes``: a class whose value, or an instance of it, is an argument of an
+  external call - the first such site. The library instantiates it and calls its
+  methods, so an escaping class gets a ``refs`` edge to every method it defines.
+"""
+
+from __future__ import annotations
+
+import builtins
+
+from .symbols_model import Symbols
+
+MODULE = "<module>"
+_BUILTINS = frozenset(dir(builtins))
+
+
+class Flow:
+    def __init__(self, linker, out: Symbols, ext: str) -> None:
+        self.L, self.out, self.ext = linker, out, ext
+        self.params = {
+            (rel, q): names for rel, raw in linker.raws.items() for q, names in raw["params"]
+        }
+
+    def owner(self, rel: str, scope: str, name: str) -> str | None:
+        """The def whose parameter ``name`` is, as seen from ``scope``; None when a
+        local def of that name comes first or no enclosing def has it."""
+        if scope == MODULE:
+            return None
+        defs = self.L._defs(rel)
+        for sc in self.L._scopes(rel, scope):
+            if sc and name in self.params.get((rel, sc), ()):
+                return sc
+            if f"{sc}.{name}" in defs:
+                return None
+        return None
+
+    def target(self, rel: str, rec: list, types: dict, binds: dict) -> tuple | None:
+        """The def a ref names, as ("sym", path, qual), else None."""
+        L, scope, form, x, y = self.L, rec[0], rec[1], rec[2], rec[3]
+        if form == "s":
+            return L.h.member(("sym", rel, x), y)
+        found, cls = L._typed(rel, scope, x, types, binds)
+        if form == "n":
+            if found:
+                return cls
+            if self.owner(rel, scope, x):
+                return None
+            got = L._name(rel, scope, x, binds)
+            return got if isinstance(got, tuple) and got[0] == "sym" else None
+        if found:
+            return L.h.member(cls, y)
+        if self.owner(rel, scope, x):
+            return None
+        return L.h.member(L._name(rel, scope, x, binds), y)
+
+    def _bind(self, rel, raw, rec, call, val, types, binds) -> None:
+        """Record ``val`` as the value a call site passes as the parameter ``rec`` lands on."""
+        L = self.L
+        fn = call
+        if L._defs(call[1])[call[2]][0] == "class":
+            fn = L.h.member(call, "__init__")
+            if fn is None:
+                return
+        names = self.params.get((fn[1], fn[2]))
+        if not names:
+            return
+        site = raw["calls"][rec[6]]
+        skip = 1 if fn is not call else 0  # an __init__'s self
+        if skip == 0 and names[0] in ("self", "cls") and L._defs(fn[1])[fn[2]][0] == "method":
+            typed = L._typed(rel, site[0], site[2], types, binds)[0]
+            skip = 1 if site[1] != "a" or typed or names[0] == "cls" else 0
+        pos = rec[7]
+        if pos >= 0:
+            param = names[pos + skip] if pos + skip < len(names) else None
+        else:
+            param = rec[8] if rec[8] in names else None
+        if param is not None:
+            row = (rel, site[0], site[4], val[1], val[2])
+            rows = self.out.flows.setdefault((fn[1], fn[2], param), [])
+            if row not in rows:
+                rows.append(row)
+
+    def run(self) -> None:
+        L, out = self.L, self.out
+        for rel, raw in L.raws.items():
+            binds, types = L.h.binds[rel], L.h.types[rel]
+            for rec in raw["calls"]:
+                owner = self.owner(rel, rec[0], rec[2]) if rec[1] == "n" else None
+                if owner:
+                    hit = out.pcalls.setdefault((rel, owner, rec[2]), [])
+                    if (rel, rec[0]) not in hit:
+                        hit.append((rel, rec[0]))
+            site_target: dict[int, object] = {}
+            for rec in raw["refs"]:
+                val = self.target(rel, rec, types, binds)
+                if val is None:
+                    continue
+                if (rel, rec[0]) != (val[1], val[2]):
+                    key = (rel, rec[0], val[1], val[2])
+                    out.refs[key] = out.refs.get(key, 0) + 1
+                if rec[6] < 0:
+                    continue
+                if rec[6] not in site_target:
+                    site_target[rec[6]] = L._call(rel, raw["calls"][rec[6]], types, binds)
+                call = site_target[rec[6]]
+                if isinstance(call, tuple) and call[0] == "sym":
+                    self._bind(rel, raw, rec, call, val, types, binds)
+                elif call == self.ext and rec[5] == "arg":
+                    self._escape(rel, raw["calls"][rec[6]], val)
+        self._methods()
+
+    def _escape(self, rel: str, call: list, val: tuple) -> None:
+        if call[1] == "n" and call[2] in _BUILTINS:
+            return  # isinstance(x, Cls) hands the library nothing to call
+        if self.L._defs(val[1])[val[2]][0] != "class":
+            return
+        at = (rel, call[4])
+        key = (val[1], val[2])
+        if key not in self.out.escapes or at < self.out.escapes[key]:
+            self.out.escapes[key] = at
+
+    def _methods(self) -> None:
+        """An escaping class is instantiated and called by the library: every method
+        it defines is a value the class carries out."""
+        for path, cls in self.out.escapes:
+            for qual, (kind, _, _) in self.L._defs(path).items():
+                if kind == "method" and qual.rpartition(".")[0] == cls:
+                    key = (path, cls, path, qual)
+                    self.out.refs[key] = self.out.refs.get(key, 0) + 1
+
+
+def link(linker, out: Symbols, ext: str) -> None:
+    Flow(linker, out, ext).run()

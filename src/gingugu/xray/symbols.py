@@ -23,7 +23,7 @@ from __future__ import annotations
 import builtins
 from collections import deque
 
-from . import surface_link, symbols_value
+from . import surface_link, symbols_flow, symbols_value
 from .resolve import ModuleIndex, _from_base
 from .symbols_const import Consts
 from .symbols_model import Def, Entry, Key, Symbols, from_json, to_json  # noqa: F401
@@ -186,6 +186,7 @@ class _Linker:
             value = symbols_value.make(rel, raw, binds, self._bound, self.idx.view(rel))
             col.close(rel, resolve, value, self.consts.of(rel))
         col.finish()
+        symbols_flow.link(self, out, _EXT)
         out.sinks, out.entries = col.sinks, col.entries
         return out
 
@@ -211,11 +212,20 @@ def merge(a: Symbols, b: Symbols) -> Symbols:
         unresolved=a.unresolved + b.unresolved,
         sinks=a.sinks + [s for s in b.sinks if is_valid_path(s[0])],
         entries=a.entries + [e for e in b.entries if surface_link.placeable(e)],
+        refs={
+            **a.refs,
+            **{k: n for k, n in b.refs.items() if is_valid_path(k[0]) and is_valid_path(k[2])},
+        },
+        flows={**a.flows, **{p: f for p, f in b.flows.items() if is_valid_path(p[0])}},
+        pcalls={**a.pcalls, **{p: n for p, n in b.pcalls.items() if is_valid_path(p[0])}},
+        escapes={**a.escapes, **{n: at for n, at in b.escapes.items() if is_valid_path(n[0])}},
     )
 
 
 def callers(sym: Symbols, path: str, qual: str, *, limit: int | None = None, offset: int = 0):
     """Who calls ``qual`` in ``path``, directly and transitively; None if unknown.
+    A scope that uses it as a value counts, as does a def that calls a parameter it
+    is passed as.
 
     ``limit``/``offset`` page the lists; totals and ``reach_files`` are whole."""
     found = sym.defs.get(path, {}).get(qual)
@@ -224,6 +234,14 @@ def callers(sym: Symbols, path: str, qual: str, *, limit: int | None = None, off
     rev: dict[tuple[str, str], dict[tuple[str, str], int]] = {}
     for (sp, sq, dp, dq), sites in sym.edges.items():
         rev.setdefault((dp, dq), {})[(sp, sq)] = sites
+    # A def used as a value is "called" by the scope that uses it, and by whatever
+    # calls the parameter it is bound to (context-free: any binding of that parameter).
+    for (sp, sq, dp, dq), uses in sym.refs.items():
+        rev.setdefault((dp, dq), {}).setdefault((sp, sq), uses)
+    for param, bound in sym.flows.items():
+        for *_, vp, vq in bound:
+            for caller in sym.pcalls.get(param, ()):
+                rev.setdefault((vp, vq), {}).setdefault(caller, 1)
     seed = (path, qual)
     hops = {seed: 0}
     queue = deque([seed])
