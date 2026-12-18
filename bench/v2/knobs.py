@@ -22,6 +22,7 @@ from gingugu import search as search_mod
 from gingugu import semantic_pool as sp
 from gingugu.chunking import cohort_vectors
 from gingugu.models import Memory
+from gingugu.search import BM25_WEIGHTS as DEFAULT_BM25_WEIGHTS
 from gingugu.search import build_match_query
 from gingugu.search_common import COLUMNS, build_filters
 from gingugu.supersession import collapse_superseded
@@ -94,7 +95,7 @@ def prepare(
     """``depth`` FTS rows (to locate a deep target); pieces for the top ``piece_depth``.
 
     ``bm25_weights`` (title, content, about) re-weights FTS5's bm25 columns; None is
-    production's unweighted ``bm25(memories_fts)``. ``match`` overrides the FTS MATCH
+    production's ``search.BM25_WEIGHTS``. ``match`` overrides the FTS MATCH
     string only; the query vector, piece terms and phrase pairs keep ``query``.
 
     Pieces only ever score cohort members, so ``piece_depth`` must cover the
@@ -105,7 +106,8 @@ def prepare(
         return None
     filters, params = build_filters(namespace_id=namespace_id, created_before=created_before)
     where = " AND ".join(["memories_fts MATCH ?", *filters])
-    bm25 = "bm25(memories_fts" + "".join(f", {float(x)}" for x in bm25_weights or ()) + ")"
+    weights = DEFAULT_BM25_WEIGHTS if bm25_weights is None else bm25_weights
+    bm25 = "bm25(memories_fts" + "".join(f", {float(x)}" for x in weights) + ")"
     rows = conn.execute(
         f"SELECT {COLUMNS}, {bm25} AS bm25_score FROM memories_fts "
         f"JOIN memories m ON m.rowid = memories_fts.rowid WHERE {where} "

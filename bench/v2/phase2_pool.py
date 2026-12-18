@@ -6,6 +6,9 @@ covers FEWER query terms than the pool (3 vs 4.5) while being shorter (1,270 vs
 1,920 chars): long memories collect distinct terms by chance and BM25 rewards it.
 Yet 77% of those targets are in the semantic top 20.
 
+Since 2026-12-18 production's bm25 weights are (2, 1, 2), chosen from this grid,
+so ``base`` here is that, and a ``w=`` row is an absolute weighting.
+
 Candidates, each one variable around production (replica checked against
 ``search()`` at the defaults on every question):
 - ``cohort``: a deeper keyword pool and semantic cohort (dead fix #6 widened the
