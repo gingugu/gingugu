@@ -169,8 +169,57 @@ def _seeds(entry, n: Node, g: Graph) -> list[Ctx]:
     return [("s", entry.path, ln) for ln in sites] or [None]
 
 
-def walk(entry, g: Graph, max_via: int) -> dict[Node, tuple[int, tuple[str, ...], bool, bool]]:
-    """node -> (hops, via, by_value, by_interface) of the nearest way ``entry`` reaches it."""
+def _succ(g: Graph, node: Node) -> tuple:
+    """``node``'s outgoing steps as ``(next, kind, ctx)``, in the order ``walk`` takes
+    them, built once per node for the whole graph (every entry walks the same nodes).
+    ``kind``: 0 a call, 1 an interface call, 2 a value use (``ctx`` is then whether a
+    nested closure keeps the caller's ctx); else ``ctx`` is the one a call passes on."""
+    cache = g.__dict__.setdefault("_succ", {})
+    out = cache.get(node)
+    if out is None:
+        here = ("c", *node)
+        calls = g.get(node, ())
+        seen = set(calls)
+        steps = [(n, 0, here if n in g.relevant else None) for n in calls]
+        steps += [
+            (n, 1, here if n in g.relevant else None) for n in g.virt.get(node, ()) if n not in seen
+        ]
+        steps += [
+            (n, 2, _nested(n, node) and n in g.relevant)
+            for n in g.refs.get(node, ())
+            if n not in seen
+        ]
+        cache[node] = out = tuple(steps)
+    return out
+
+
+def can_reach(g: Graph, targets: set[Node]) -> set[Node]:
+    """Every node with some route to one of ``targets``, over every edge ``walk`` can
+    take whatever the ctx: a node outside it can lead ``walk`` to none of them."""
+    back: dict[Node, list[Node]] = {}
+    for edges in (g, g.virt, g.refs):
+        for node, outs in edges.items():
+            for d in outs:
+                back.setdefault(d, []).append(node)
+    for node, keys in g.binds.items():
+        for key in keys:
+            for r in g.flows[key]:
+                back.setdefault((r[3], r[4]), []).append(node)
+    found, queue = set(targets), deque(targets)
+    while queue:
+        for src in back.get(queue.popleft(), ()):
+            if src not in found:
+                found.add(src)
+                queue.append(src)
+    return found
+
+
+def walk(
+    entry, g: Graph, max_via: int, useful: set[Node] | None = None
+) -> dict[Node, tuple[int, tuple[str, ...], bool, bool]]:
+    """node -> (hops, via, by_value, by_interface) of the nearest way ``entry`` reaches it.
+    With ``useful`` (``can_reach``), a node outside it is not entered: it is not in the
+    result, and nothing below it is either - the caller wants only nodes inside it."""
     start = int(entry.inline)
     first: dict[Node, tuple[int, tuple[str, ...], bool, bool]] = {}
     seen: set[tuple] = set()
@@ -181,26 +230,24 @@ def walk(entry, g: Graph, max_via: int) -> dict[Node, tuple[int, tuple[str, ...]
                 seen.add((n, ctx))
                 queue.append((n, ctx, start, (n[1],), False, False))
 
-    def push(node: Node, ctx: Ctx, hops: int, via: tuple, byv: bool, byi: bool) -> None:
-        if (node, ctx) not in seen:
-            seen.add((node, ctx))
-            extended = via if len(via) >= max_via else via + (node[1],)
-            queue.append((node, ctx, hops, extended, byv, byi))
-
     while queue:
         node, ctx, hops, via, byv, byi = queue.popleft()
         first.setdefault(node, (hops, via, byv, byi))
-        calls = g.get(node, ())
-        for nxt in calls:
-            push(nxt, ("c", *node) if nxt in g.relevant else None, hops + 1, via, byv, byi)
-        for nxt in g.virt.get(node, ()):
-            if nxt not in calls:
-                push(nxt, ("c", *node) if nxt in g.relevant else None, hops + 1, via, byv, True)
-        for nxt in g.refs.get(node, ()):
-            if nxt not in calls:
-                keep = ctx if _nested(nxt, node) and nxt in g.relevant else None
-                push(nxt, keep, hops + 1, via, True, byi)
+        hops += 1
+        for nxt, kind, c in _succ(g, node):
+            if useful is not None and nxt not in useful:
+                continue
+            if kind == 2:
+                c = ctx if c else None
+            if (nxt, c) in seen:
+                continue
+            seen.add((nxt, c))
+            ext = via if len(via) >= max_via else via + (nxt[1],)
+            queue.append((nxt, c, hops, ext, byv or kind == 2, byi or kind == 1))
         for key in g.binds.get(node, ()):
             for val in _bound(g.flows[key], ctx):
-                push(val, None, hops + 1, via, True, byi)
+                if (useful is None or val in useful) and (val, None) not in seen:
+                    seen.add((val, None))
+                    ext = via if len(via) >= max_via else via + (val[1],)
+                    queue.append((val, None, hops, ext, True, byi))
     return first
