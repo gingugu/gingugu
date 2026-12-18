@@ -227,6 +227,7 @@ def walk(tree) -> dict:
             rec.refs.stray(node, scope, cls)
         elif t == "assignment_expression":
             rec.refs.assigned(node.child_by_field_name("right"), scope, cls)
+            rec.types.extend(orm_walk.this_field(node, cls))
             exported = module_export(node)
             if exported:
                 rec.exports.append(["default", "", exported])

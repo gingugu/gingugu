@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from .. import surface_link
 from ..symbols import MODULE, Symbols
-from . import factory_link, ts_flow
+from . import factory_link, ts_flow, ts_symbols_fields
 from .ts_exports import EXT, Modules
 from .ts_mount_values import Values
 from .ts_resolve import Resolver
@@ -252,9 +252,15 @@ class _Linker:
                     if (key[0], key[1]) != (key[2], key[3]):
                         out.edges[key] = out.edges.get(key, 0) + 1
             for rec in raw["chains"]:  # x.f.m(), this.f.m(), x.getRepository(C).m()
-                name = self.orm.chain(rel, rec)
-                if name is not None:
-                    col.call(rel, [rec[0], "a", rec[2], rec[3], rec[4]], None, name)
+                hit = ts_symbols_fields.resolve(self, rel, rec)
+                name = None if hit else self.orm.chain(rel, rec)
+                if hit is not None:
+                    out.resolved += 1
+                    key = (rel, rec[0], hit[1], hit[2])
+                    if (key[0], key[1]) != (key[2], key[3]):
+                        out.edges[key] = out.edges.get(key, 0) + 1
+                if hit is not None or name is not None:
+                    col.call(rel, rec, hit[1:] if hit else None, name)
             start = len(col.entries)
             col.close(rel, resolve, values)
             factory_link.attach(col, start, wrappers)
