@@ -26,7 +26,7 @@ from . import surface_link, symbols_ext, symbols_flow, symbols_sqlc, symbols_val
 from .resolve import ModuleIndex, _from_base
 from .symbols_const import Consts
 from .symbols_dispatch import Dispatch
-from .symbols_model import Def, Entry, Key, Symbols, from_json, to_json  # noqa: F401
+from .symbols_model import Def, Entry, Key, Node, Symbols, from_json, to_json  # noqa: F401
 from .symbols_mro import Hierarchy
 from .symbols_origin import origin
 from .symbols_query import callers, enclosing, label  # noqa: F401
@@ -155,6 +155,13 @@ class _Linker:
         target = self._name(rel, caller, x, binds)
         return target if target == _EXT else self.h.member(target, y)
 
+    def _init(self, target: tuple, rec: list) -> Node | None:
+        """A call of a class runs its ``__init__`` and no other method."""
+        if rec[1] not in ("n", "a") or self.out.defs[target[1]][target[2]][0] != "class":
+            return None
+        got = self.h.member(target, "__init__")
+        return got[1:] if isinstance(got, tuple) and got[0] == "sym" else None
+
     @staticmethod
     def _ext_name(rec: list, binds: dict) -> str | None:
         """The dotted name an external call targets: ``subprocess.run``, ``open``."""
@@ -197,6 +204,10 @@ class _Linker:
                     out.resolved += 1
                     key = (rel, rec[0], target[1], target[2])
                     if (key[0], key[1]) != (key[2], key[3]):
+                        out.edges[key] = out.edges.get(key, 0) + 1
+                    init = self._init(target, rec)
+                    if init and (rel, rec[0]) != init:
+                        key = (rel, rec[0], *init)
                         out.edges[key] = out.edges.get(key, 0) + 1
 
             def resolve(r: list, rel=rel, types=types, binds=binds):

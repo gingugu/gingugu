@@ -11,8 +11,11 @@ walk keeps, into four more maps on ``Symbols`` (``edges`` stay calls only):
 - ``pcalls``: the defs (the one that owns the parameter, or one nested in it, lambdas
   counting as their enclosing def) that call that parameter.
 - ``escapes``: a class whose value, or an instance of it, is an argument of an
-  external call - the first such site. The library instantiates it and calls its
-  methods, so an escaping class gets a ``refs`` edge to every method it defines.
+  external call - the first production site (a call in a test file is the test runner,
+  not a library). It feeds ``unused`` only. When the class OBJECT is the argument
+  (``Server(addr, Handler)``) the library instantiates it and calls its methods, so the
+  scope that hands it over gets a ``refs`` edge to every method the class defines; an
+  instance handed over (``register(obj)``) reaches nothing.
 """
 
 from __future__ import annotations
@@ -23,6 +26,7 @@ from .symbols_model import Symbols
 
 MODULE = "<module>"
 _BUILTINS = frozenset(dir(builtins))
+_BUILDERS = frozenset({"select", "insert", "update", "delete", "relationship", "aliased"})
 
 
 class FlowBase:
@@ -60,6 +64,10 @@ class FlowBase:
     def escape_ok(self, rel: str, call: list) -> bool:
         """Whether an external call record can be handed a value it then calls."""
         return True
+
+    def class_object(self, rel: str, rec: list) -> bool:
+        """Whether a ref names a class itself (not a variable holding an instance)."""
+        return False
 
     def owner(self, rel: str, scope: str, name: str) -> str | None:
         """The def whose parameter ``name`` is, as seen from ``scope``; None when a
@@ -127,25 +135,27 @@ class FlowBase:
                         self._bind(rel, raw, rec, call, val)
                 elif call == self.ext and rec[5] in ("arg", "new"):
                     if self.escape_ok(rel, raw["calls"][rec[6]]):
-                        self._escape(rel, raw["calls"][rec[6]], val)
-        self._methods()
+                        self._escape(rel, raw["calls"][rec[6]], val, rec)
 
-    def _escape(self, rel: str, call: list, val: tuple) -> None:
-        if self.out.defs[val[1]][val[2]][0] != "class":
+    def _escape(self, rel: str, call: list, val: tuple, rec: list) -> None:
+        from .lang import is_test  # lang imports the model, which imports us
+
+        if self.out.defs[val[1]][val[2]][0] != "class" or is_test(rel):
             return
         at = (rel, call[4])
         key = (val[1], val[2])
         if key not in self.out.escapes or at < self.out.escapes[key]:
             self.out.escapes[key] = at
+        if rec[5] == "arg" and self.class_object(rel, rec):
+            self._methods(rel, rec[0], key)
 
-    def _methods(self) -> None:
-        """An escaping class is instantiated and called by the library: every method
-        it defines is a value the class carries out."""
-        for path, cls in self.out.escapes:
-            for qual, (kind, _, _) in self.out.defs.get(path, {}).items():
-                if kind == "method" and qual.rpartition(".")[0] == cls:
-                    key = (path, cls, path, qual)
-                    self.out.refs[key] = self.out.refs.get(key, 0) + 1
+    def _methods(self, rel: str, scope: str, cls: tuple) -> None:
+        """The library instantiates the class a scope hands it and calls its methods."""
+        path, name = cls
+        for qual, (kind, _, _) in self.out.defs.get(path, {}).items():
+            if kind == "method" and qual.rpartition(".")[0] == name:
+                key = (rel, scope, path, qual)
+                self.out.refs[key] = self.out.refs.get(key, 0) + 1
 
 
 class Flow(FlowBase):
@@ -160,8 +170,17 @@ class Flow(FlowBase):
     def ctor(self, cls: tuple) -> tuple | None:
         return self.L.h.member(cls, "__init__")
 
+    def class_object(self, rel: str, rec: list) -> bool:
+        return (
+            rec[1] in ("n", "a")
+            and not self.L._typed(rel, rec[0], rec[2], self.types, self.binds)[0]
+        )
+
     def escape_ok(self, rel: str, call: list) -> bool:
-        return not (call[1] == "n" and call[2] in _BUILTINS)  # isinstance(x, C): nothing to call
+        name = call[3] if call[1] == "a" else call[2]
+        if call[1] == "n" and call[2] in _BUILTINS:
+            return False  # isinstance(x, C): nothing to call
+        return name not in _BUILDERS  # select(C): the ORM reads the class, never runs it
 
     def skip(self, rel: str, site: list, fn: tuple, call: tuple) -> int:
         if fn is not call:

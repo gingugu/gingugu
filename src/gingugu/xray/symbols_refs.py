@@ -87,7 +87,22 @@ class Refs:
         if names:
             self.params.append([qual, names])
 
+    def annotation(self, node: ast.AST | None) -> None:
+        """A type annotation is never a value: its literals (``tuple[App, str]``,
+        ``Callable[[A], B]``) are not read as value uses. A call inside one is
+        (``Annotated[str, Depends(get_db)]``), and what is inside it stays read."""
+        if node is None or isinstance(node, ast.Call):
+            return
+        if isinstance(node, _LITERALS):
+            self._done.add(id(node))
+        for child in ast.iter_child_nodes(node):
+            self.annotation(child)
+
     def call(self, node: ast.Call, scope: str, cls: str | None, site: int) -> None:
+        if isinstance(node.func, ast.Name) and node.func.id in ("isinstance", "issubclass"):
+            for arg in node.args:  # a type check names a class, it does not use it
+                self.skip(arg)
+            return
         for i, arg in enumerate(node.args):
             if not isinstance(arg, ast.Starred):
                 self.value(arg, "arg", scope, cls, (site, i, ""))
