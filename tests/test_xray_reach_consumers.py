@@ -72,13 +72,13 @@ FILES = {
 
 def test_compromise_reach_follows_a_callback():
     hits = {h["name"]: h for h in dep_reach.exposed(_sym(FILES), {"app/load.py"})}
-    assert set(hits) == {"/ui"}
-    assert hits["/ui"]["via"] == ["ui", "parse"] and hits["/ui"]["by_value"] is True
+    assert set(hits) == {"GET /ui"}
+    assert hits["GET /ui"]["via"] == ["ui", "parse"] and hits["GET /ui"]["by_value"] is True
 
 
 def test_compromise_reach_keeps_per_route_binding():
     hits = {h["name"] for h in dep_reach.exposed(_sym(FILES), {"app/b.py"})}
-    assert hits == {"/b"}  # /a binds _run_a: it never reaches app/b.py
+    assert hits == {"GET /b"}  # /a binds _run_a: it never reaches app/b.py
 
 
 def test_exposed_entries_counts_agree():
@@ -133,4 +133,4 @@ def test_the_hook_path_line_agrees_with_the_surface(tmp_path, state):  # noqa: F
         state,
     )
     lines = _surface(text)
-    assert any("`parse` is on a path from http /ui" in ln for ln in lines), lines
+    assert any("`parse` is on a path from http GET /ui" in ln for ln in lines), lines
