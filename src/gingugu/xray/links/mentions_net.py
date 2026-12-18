@@ -7,7 +7,7 @@ import re
 
 from .mentions_expect import is_expectation
 from .mentions_sink import Sink
-from .model import CITE, HOST, NAME, ROUTE, is_test, norm_host, norm_repo, norm_route
+from .model import CITE, HOST, NAME, ROUTE, RUNTIME_BASE, is_test, norm_host, norm_repo, norm_route
 
 MAX_NAMES = 20_000
 _URL = re.compile(r"\b(?:https?|wss?|grpcs?)://([A-Za-z0-9.-]+(?::\d{1,5})?)([^\s\"'`<>)\],;]*)")
@@ -57,15 +57,20 @@ def _is_test(path: str) -> bool:
 
 
 def _route_in(lit: str) -> str | None:
+    return _route_base_in(lit)[0]
+
+
+def _route_base_in(lit: str) -> tuple[str | None, bool]:
+    """The route a literal holds, and whether a runtime base (``{base}/x``) fronts it."""
     if lit.startswith("/"):
-        return None if lit.startswith("//") else norm_route(lit)
+        return (None if lit.startswith("//") else norm_route(lit)), False
     for k, ch in enumerate(lit):
         if ch in "})`" and lit.startswith("/", k + 1):  # `{base}/x`, `(url)/x`, a `/code` span
             rest = lit[k + 1 :]
             if ch == "`":  # a code span inside prose: the path ends where the span does
                 rest = rest.split("`", 1)[0]
-            return norm_route(rest)
-    return None
+            return norm_route(rest), ch != "`"
+    return None, False
 
 
 # A NAME is kept in the links cache on disk, so a value that may be a credential is
@@ -153,11 +158,12 @@ def scan_net(path: str, lines: list[str], sink: Sink, code: bool) -> None:
         if '"' in ln or "'" in ln or "`" in ln:
             norm = ln.replace("``", "`") if in_test else ""
             for lit, i0, j0 in literal_spans(ln):
-                route = _route_in(lit)
+                route, runtime = _route_base_in(lit)
                 if route and in_test and is_expectation(norm, i0, j0):
                     route = None  # a path a test compares with, not one it requests
                 if route and route != "/":
-                    sink.add(ROUTE, route, path, n, local_first=True)
+                    detail = RUNTIME_BASE if runtime else ""
+                    sink.add(ROUTE, route, path, n, detail=detail, local_first=True)
                 if not quiet:
                     _add_name(sink, lit, path, n)
         if not code and not quiet and (":" in ln or "=" in ln):

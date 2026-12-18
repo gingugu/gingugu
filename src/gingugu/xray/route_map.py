@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from typing import NamedTuple
 
-from . import hook_common, lang, route_join
+from . import hook_common, lang, route_base, route_join, route_reject
 from .links import model
 from .route_join import Call, Edge, Serve
 
@@ -38,15 +38,22 @@ def enabled() -> bool:
     return os.environ.get("MEMORY_XRAY_ROUTES", "on").lower() not in ("0", "off", "false")
 
 
-def serves_of(sym) -> list[Serve]:
-    """Served routes from a symbol graph's HTTP entries; a test's route serves nothing."""
+def serves_of(sym, root: Path | None = None) -> list[Serve]:
+    """Served routes from a symbol graph's HTTP entries; a test's route serves nothing,
+    nor does a catch-all whose Python handler only refuses with a 404 (read from the
+    checkout at ``root``)."""
     out = []
+    parsed: dict = {}
     for e in sym.entries:
         if e.kind != "http" or not e.route or lang.is_test(e.path):
             continue
         s = route_join.serve(e.route, e.path, e.line, e.method)
-        if s is not None:
-            out.append(s)
+        if s is None:
+            continue
+        if root is not None and route_base.is_rest(s):
+            if route_reject.handler_rejects(root, e.path, e.handler, parsed):
+                continue
+        out.append(s)
     return out
 
 
@@ -64,7 +71,7 @@ def read(
 
     if sym is None:
         sym = hook_common.symbols(root, state_dir, session_id)
-    serves = serves_of(sym)
+    serves = serves_of(sym, root)
     deadline = time.monotonic() + (DEFAULT_BUDGET_S if budget_s is None else budget_s)
     facts, left = index.scan_repo(
         root, state_dir, deadline, own=True, extract=index._default_extract

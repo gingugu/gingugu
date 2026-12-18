@@ -30,6 +30,7 @@ PACKAGE = "package"  # key: "py:<pep503>", "npm:<name>", "go:<module path>"
 IMAGE = "image"  # key: image path without registry, tag or digest
 HOST = "host"  # key: lowercased hostname; "*.x.com" for a wildcard
 ROUTE = "route"  # key: normalized path, see ``norm_route``; detail UNMOUNTED when partial
+RUNTIME_BASE = "?"  # a route fact's detail when its host is only known at runtime
 UNMOUNTED = "unmounted"  # a route on a router mounted elsewhere: the key is only its tail
 RESOURCE = "resource"  # key: an IaC-owned name (table, bucket, queue...); "*" globs
 PROVIDED = (PACKAGE, IMAGE, HOST, ROUTE, RESOURCE)
