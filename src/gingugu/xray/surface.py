@@ -16,10 +16,10 @@ static reading cannot say whether input actually flows along it.
 
 from __future__ import annotations
 
-from collections import deque
 from dataclasses import dataclass
 
 from . import surface_catalog as cat
+from . import surface_flow
 from .symbols import MODULE, Symbols, enclosing
 from .symbols_model import Entry, Node, Sink
 
@@ -37,6 +37,7 @@ class Reach:
     hops: int  # calls from the entry's handler; 0 is the handler itself
     via: tuple[str, ...]  # the quals walked, handler first; at most MAX_VIA
     cut: bool = False  # the path is longer than ``via`` shows
+    by_value: bool = False  # the path goes through a function or class used as a value
 
 
 def category(name: str) -> str | None:
@@ -53,15 +54,19 @@ def db_sinks(sym: Symbols, uses: dict[str, list[tuple[str, int]]]) -> list[Sink]
     return out
 
 
-def _adjacency(sym: Symbols) -> dict[Node, list[Node]]:
-    adj: dict[Node, list[Node]] = {}
-    for sp, sq, dp, dq in sorted(sym.edges):
-        adj.setdefault((sp, sq), []).append((dp, dq))
-    return adj
+def _adjacency(sym: Symbols) -> surface_flow.Graph:
+    """The call graph, with the value-use maps ``reach`` follows riding on it."""
+    return surface_flow.build(sym)
 
 
 def _rank(r: Reach) -> tuple:
     return (cat.CATEGORIES.index(r.category), r.hops, r.path, r.line, r.sink)
+
+
+def _bare(adj: dict) -> surface_flow.Graph:
+    g = surface_flow.Graph(adj)
+    g.refs, g.flows, g.binds, g.flow_at, g.relevant = {}, {}, {}, {}, set()
+    return g
 
 
 def reach(entry: Entry, adj: dict, at: dict[Node, list[tuple[str, int]]]) -> list[Reach]:
@@ -73,23 +78,15 @@ def reach(entry: Entry, adj: dict, at: dict[Node, list[tuple[str, int]]]) -> lis
     # A hop is one call from the handler: an inline callback's start nodes are what
     # it calls, a named handler's is the handler itself. The path is kept only as
     # its first MAX_VIA names, built as the walk goes: never a whole chain per node.
-    hops = {n: int(entry.inline) for n in entry.nodes}
-    via: dict[Node, tuple[str, ...]] = {n: (n[1],) for n in entry.nodes}
-    queue = deque(entry.nodes)
-    while queue:
-        node = queue.popleft()
-        for nxt in adj.get(node, ()):
-            if nxt not in hops:
-                hops[nxt] = hops[node] + 1
-                prefix = via[node]
-                via[nxt] = prefix if len(prefix) >= MAX_VIA else prefix + (nxt[1],)
-                queue.append(nxt)
-    for node, n in hops.items():
+    found = surface_flow.walk(
+        entry, adj if isinstance(adj, surface_flow.Graph) else _bare(adj), MAX_VIA
+    )
+    for node, (n, via, by_value) in found.items():
         for name, line in at.get(node, ()):
             kind = category(name)
             if kind is not None:
-                cut = n + 1 - int(entry.inline) > len(via[node])
-                out.append(Reach(name, kind, node[0], node[1], line, n, via[node], cut))
+                cut = n + 1 - int(entry.inline) > len(via)
+                out.append(Reach(name, kind, node[0], node[1], line, n, via, cut, by_value))
     return sorted(set(out), key=_rank)
 
 
