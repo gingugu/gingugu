@@ -51,7 +51,7 @@ __all__ = ["EXTRACTOR_VERSION", "Edge", "Extraction", "FileInfo", "XrayError", "
 # 17: Go embeds records (method promotion). 16: TS/Go round - default-export members,
 # chained returns, field types, interface dispatch (impls/iface records), catch-all edges.
 # 19: Python imports resolve against roots declared by nested pyproject.toml.
-EXTRACTOR_VERSION: int = 19
+EXTRACTOR_VERSION: int = 20
 MAX_FILE_BYTES: int = 2_000_000  # real source is far smaller; read at call time
 MAX_TOTAL_BYTES: int = 256_000_000  # vite's sources are ~10MB; read at call time
 
