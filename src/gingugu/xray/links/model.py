@@ -16,6 +16,15 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from .route_norm import (  # noqa: F401 - the route key readers live in route_norm
+    FS_PREFIXES,
+    MAX_KEY_CHARS,
+    REST,
+    WILD,
+    concrete,
+    norm_route,
+)
+
 # --- provided kinds (a repo sets the thing up) -------------------------------
 PACKAGE = "package"  # key: "py:<pep503>", "npm:<name>", "go:<module path>"
 IMAGE = "image"  # key: image path without registry, tag or digest
@@ -62,7 +71,6 @@ LOCKFILES = frozenset(
      "go.sum", "pipfile.lock", "cargo.lock", "composer.lock", "gemfile.lock"}
 )  # fmt: skip
 MAX_FILE_BYTES = 262_144
-MAX_KEY_CHARS = 300
 
 
 @dataclass(frozen=True)
@@ -146,16 +154,11 @@ def is_ci(path: str) -> bool:
 
 # --- routes --------------------------------------------------------------------
 
-_PARAM = re.compile(
-    r"^(?:\{[^{}]*\}|<[^<>]*>|:[A-Za-z_]\w*\??|\$\{[^{}]*\}|\$[A-Za-z_]\w*|\*\w*|\[[^\[\]]*\])$"
-)
-_SEGMENT = re.compile(r"^[A-Za-z0-9_.~-]+$")
-WILD = "*"
 GENERIC_ROUTES = frozenset(
     {"/", "/health", "/healthz", "/healthcheck", "/ready", "/readyz", "/live", "/livez",
      "/status", "/metrics", "/ping", "/version", "/docs", "/redoc", "/openapi.json",
      "/swagger.json", "/favicon.ico", "/login", "/logout", "/callback", "/api", "/v1",
-     "/v2", "/index", "/static", "/assets", "/robots.txt", "/*",
+     "/v2", "/index", "/static", "/assets", "/robots.txt", "/*", "/**",
      "/api/health", "/api/healthz", "/api/status", "/api/version", "/api/ping", "/api/info",
      "/api/me", "/api/login", "/api/logout", "/api/auth", "/api/config", "/api/settings",
      "/api/graphql", "/v1/health", "/v1/status", "/auth/login", "/auth/logout",
@@ -168,40 +171,6 @@ STANDARD_ROUTES = frozenset(
      "/v1/embeddings", "/embeddings", "/v1/models", "/models", "/v1/messages",
      "/v1/responses", "/responses", "/v1/images/generations", "/v1/audio/transcriptions"}
 )  # fmt: skip
-# Case-sensitive on purpose: "/Users/me" is a Mac home, "/users/{id}" is an API.
-FS_PREFIXES = (
-    "/etc/", "/usr/", "/var/", "/tmp/", "/opt/", "/home/", "/Users/", "/dev/", "/proc/",
-    "/bin/", "/sbin/", "/lib/", "/mnt/", "/srv/", "/root/", "/private/", "/sys/",
-    "/Library/", "/Applications/", "/Volumes/", "/nix/", "/github/workspace",
-)  # fmt: skip
-
-
-def norm_route(raw: str) -> str | None:
-    """A route as one key: no query or fragment, no trailing or doubled slash,
-    every parameter form (``{id}``, ``<int:id>``, ``:id``, ``${id}``, ``[id]``,
-    ``*``) as ``*``. None when it is not a URL path: no leading slash, a segment
-    that is neither a name nor a parameter, or a filesystem location."""
-    if not isinstance(raw, str) or not raw.startswith("/") or len(raw) > MAX_KEY_CHARS:
-        return None
-    path = re.split(r"[?#]", raw, maxsplit=1)[0]
-    if path.startswith(FS_PREFIXES):
-        return None
-    segs = []
-    for seg in path.split("/"):
-        if not seg:
-            continue
-        if _PARAM.match(seg):
-            segs.append(WILD)
-        elif _SEGMENT.match(seg):
-            segs.append(seg)
-        else:
-            return None
-    return "/" + "/".join(segs)
-
-
-def concrete(route: str) -> int:
-    """How many segments of a normalized route are names, not parameters."""
-    return sum(1 for s in route.split("/") if s and s != WILD)
 
 
 # --- other keys ------------------------------------------------------------------

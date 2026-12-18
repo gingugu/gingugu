@@ -107,6 +107,9 @@ def entry_route(label: str, call_args: list, env: Env) -> tuple[str, str]:
         method, route = ("" if last == "Any" else sr.method_of(label)), path or ""
         raw = path
     recv = label.rpartition(".")[0]
+    if last in ("HandleFunc", "Handle") and (recv == "http" or env.get("%" + recv)):
+        if route.endswith("/") and route != "/" and second is None:
+            route += "{rest...}"  # a net/http ServeMux pattern ending in "/" is a subtree
     if not route and raw != "":  # not a literal route: nothing to prefix
         return method, ""
     return method, sr.join(env.get(recv, ""), route)  # "" literal: the prefix itself
@@ -155,14 +158,17 @@ def bind(node, env: Env) -> None:
         if nm.type != "identifier":
             continue
         name, val = txt(nm), vals[i] if len(vals) == len(names) else None
-        for key in (name, "@" + name, "^" + name):
+        for key in (name, "@" + name, "^" + name, "%" + name):
             env.pop(key, None)
         if _is_group(val):
             recv, _ = _callee(val)  # type: ignore[misc]
             track(env, name, root_of(recv, env), _group_prefix(recv, args(val), env))
         elif val is not None and val.type == "call_expression":
-            if chain(val.child_by_field_name("function")) in NEW_ROUTER:
+            made = chain(val.child_by_field_name("function"))
+            if made in NEW_ROUTER:
                 track(env, name, name)
+                if made == "http.NewServeMux":
+                    env["%" + name] = "1"  # a net/http mux: "/x/" is a subtree
 
 
 def literal_env(call, env: Env) -> tuple[tuple, Env] | None:

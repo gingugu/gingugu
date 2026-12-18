@@ -20,7 +20,7 @@ from collections import defaultdict
 from typing import NamedTuple
 
 from .links import model
-from .links.join_index import _seg_eq, _segs
+from .links.join_index import _as_call, _seg_eq, _segs
 
 PREFIX = "{prefix}"  # surface_route: a prefix set at runtime, of unknown length
 MAX_EDGES = 20_000
@@ -117,6 +117,14 @@ def _matches(segs: list[str], c: _Cand) -> bool:
     if not c.serve.partial:
         return _seg_eq(segs, list(c.tail))
     head, tail = list(c.head), list(c.tail)
+    if tail[-1] == model.REST:  # the tail's fixed part, after the head, then anything
+        fixed = tail[:-1]
+        if len(segs) < len(head) + len(fixed) or not _seg_eq(segs[: len(head)], head):
+            return False
+        return any(
+            _seg_eq(segs[i : i + len(fixed)], fixed)
+            for i in range(len(head), len(segs) - len(fixed) + 1)
+        )
     if len(segs) < len(head) + len(tail):
         return False
     return _seg_eq(segs[: len(head)], head) and _seg_eq(segs[len(segs) - len(tail) :], tail)
@@ -124,15 +132,25 @@ def _matches(segs: list[str], c: _Cand) -> bool:
 
 class _Index:
     """Served routes by shape, each split into segments once: a complete route by
-    (length, last name), a partial one by its last name."""
+    (length, last name), a partial one by its last name. A route ending in the
+    rest segment is held apart: a complete one by its first name, a partial one
+    by the last name of its fixed tail."""
 
     def __init__(self, serves) -> None:
         self.complete: dict[tuple[int, str], list[_Cand]] = defaultdict(list)
         self.partial: dict[str, list[_Cand]] = defaultdict(list)
+        self.rest: dict[str, list[_Cand]] = defaultdict(list)
+        self.rest_partial: dict[str, list[_Cand]] = defaultdict(list)
         for s in list(s for s in serves if s is not None)[:MAX_SERVES]:
             tail = tuple(_segs(s.key))
             c = _Cand(s, tuple(_segs(s.head)) if s.partial else (), tail)
-            if s.partial:
+            if tail[-1] == model.REST:
+                fixed = tail[:-1]
+                if s.partial:
+                    self.rest_partial[fixed[-1] if fixed else model.WILD].append(c)
+                else:
+                    self.rest[fixed[0] if fixed else model.WILD].append(c)
+            elif s.partial:
                 self.partial[tail[-1]].append(c)
             else:
                 self.complete[(len(tail), tail[-1])].append(c)
@@ -143,6 +161,10 @@ class _Index:
         if last != model.WILD:  # a call's unknown last part matches only a parameter
             out = out + self.complete.get((len(segs), model.WILD), [])
             out = out + self.partial.get(model.WILD, [])
+        for name in {*segs, model.WILD}:  # rest routes rank after every fixed-length one
+            out = out + self.rest_partial.get(name, [])
+        for name in {segs[0], model.WILD}:
+            out = out + self.rest.get(name, [])
         return out[:MAX_CANDIDATES]
 
 
@@ -168,10 +190,15 @@ def _near_dirs(a: str, b: str) -> int:
     return n
 
 
+def _rank(s: Serve) -> tuple[bool, int, bool]:
+    """Most specific first: a fixed-length route, then the most names, then a complete one."""
+    return (_segs(s.key)[-1] != model.REST, _names(s), not s.partial)
+
+
 def _resolve(c: Call, hits: list[Serve]) -> tuple[list[Serve], bool]:
     """The serves a call resolves to, and whether more than one file is left."""
-    top = max((_names(s), not s.partial) for s in hits)
-    best = [s for s in hits if (_names(s), not s.partial) == top]
+    top = max(_rank(s) for s in hits)
+    best = [s for s in hits if _rank(s) == top]
     nearest = max(_near_dirs(c.path, s.path) for s in best)
     best = [s for s in best if _near_dirs(c.path, s.path) == nearest]
     return best, len({s.path for s in best}) > 1
@@ -193,7 +220,7 @@ def join(
         _check(deadline, i)
         if not _wanted(c, own_hosts):
             continue
-        segs = _segs(c.key)
+        segs = _as_call(_segs(c.key))
         hits = [
             k.serve for k in ix.candidates(segs) if k.serve.path != c.path and _matches(segs, k)
         ]
@@ -219,7 +246,7 @@ def _prefixes(serves) -> set[tuple[str, ...]]:
     for s in list(s for s in serves if s is not None)[:MAX_SERVES]:
         names = _segs(s.head) if s.partial else _segs(s.key)
         for i, name in enumerate(names):
-            if name == model.WILD:
+            if name in (model.WILD, model.REST):
                 break
             out.add(tuple(names[: i + 1]))
     return out
@@ -229,7 +256,7 @@ def near(c: Call, serves, prefixes: set | None = None) -> int:
     """Leading names ``c`` shares with the closest served route; a parameter
     ends the run. Linear in the call's length, whatever the route count."""
     known = prefixes if prefixes is not None else _prefixes(serves)
-    segs = _segs(c.key)
+    segs = _as_call(_segs(c.key))
     n = 0
     while n < len(segs) and tuple(segs[: n + 1]) in known:
         n += 1
@@ -251,7 +278,7 @@ def unserved(
         _check(deadline, i)
         if c in joined or not _wanted(c, own_hosts):
             continue
-        segs = _segs(c.key)
+        segs = _as_call(_segs(c.key))
         if any(_matches(segs, k) for k in ix.candidates(segs)):
             continue  # served, only in its own file: the route's own declaration
         n = near(c, serves, known)

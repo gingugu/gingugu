@@ -28,10 +28,21 @@ def _segs(route: str) -> list[str]:
 def _seg_eq(mention: list[str], provided: list[str]) -> bool:
     """A provider's parameter takes any segment; every name it gives must be
     matched by that name. A mention's ``*`` is unknown, so it matches only a
-    parameter: ``/messages/*`` is not ``/*/message``."""
+    parameter: ``/messages/*`` is not ``/*/message``. A provider ending in the
+    rest segment takes its fixed part, then zero or more segments."""
+    if provided and provided[-1] == model.REST:
+        provided = provided[:-1]
+        if len(mention) < len(provided):
+            return False
+        mention = mention[: len(provided)]
     if len(mention) != len(provided):
         return False
     return all(p == model.WILD or m == p for m, p in zip(mention, provided, strict=True))
+
+
+def _as_call(segs: list[str]) -> list[str]:
+    """A mention's segments: its ``**`` is read as ``*`` (an unknown part)."""
+    return [model.WILD if s == model.REST else s for s in segs]
 
 
 _GLOB_K = 3  # characters of a glob's literal end (or start) it is bucketed by
@@ -92,8 +103,9 @@ def _route_hits(ix: _Index, key: str) -> list[tuple[str, Fact, bool]]:
     """(repo, provider fact, exact) for a mentioned route."""
     if key in model.GENERIC_ROUTES or model.concrete(key) == 0:
         return []
-    m = _segs(key)
-    cands = ix.routes_by_last.get(model.WILD, [])  # a provider parameter takes anything
+    m = _as_call(_segs(key))
+    # a provider parameter takes anything, and a rest route takes any tail
+    cands = ix.routes_by_last.get(model.WILD, []) + ix.routes_by_last.get(model.REST, [])
     if m[-1] != model.WILD:
         cands = ix.routes_by_last.get(m[-1], []) + cands
     out = []
@@ -101,7 +113,12 @@ def _route_hits(ix: _Index, key: str) -> list[tuple[str, Fact, bool]]:
         r = _segs(f.key)
         if _seg_eq(m, r) and model.concrete(f.key) >= 1:
             out.append((rid, f, True))
-        elif len(m) > len(r) and model.concrete(f.key) >= 2 and _seg_eq(m[-len(r) :], r):
+        elif (
+            r[-1] != model.REST
+            and len(m) > len(r)
+            and model.concrete(f.key) >= 2
+            and _seg_eq(m[-len(r) :], r)
+        ):
             out.append((rid, f, False))
     return out
 
