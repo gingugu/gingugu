@@ -5,7 +5,8 @@ the renderer.
 Every walk record for an entry carries two strings beside the handler:
 
 - ``method``: ``""`` (any method, or not an HTTP entry), one of ``METHODS``, or
-  several of them joined by ``|`` in ``METHODS`` order (``"GET|POST"``).
+  several of them joined by ``|`` in ``METHODS`` order (``"GET|POST"``); a Go walk
+  record keeps the order written (``is_listed``), the linked entry is put in order.
 - ``route``: the route as the file spells it, with any prefix the same file
   gives the router joined in front (``APIRouter(prefix=...)``, ``@Controller``,
   ``r.Group(...)``); an MCP tool, prompt or resource's registered name or URI; a
@@ -70,6 +71,17 @@ def methods(names: list[object]) -> str:
     return "|".join(m for m in METHODS if m in found)
 
 
+def methods_ordered(names: list[str]) -> str:
+    """Like ``methods`` but in the order given (duplicates dropped)."""
+    out: list[str] = []
+    for n in names:
+        if n.upper() not in METHODS:
+            return ""
+        if n.upper() not in out:
+            out.append(n.upper())
+    return "|".join(out)
+
+
 def is_method(v: object) -> bool:
     if v == "":
         return True
@@ -77,6 +89,15 @@ def is_method(v: object) -> bool:
         return False
     parts = v.split("|")
     return parts == [m for m in METHODS if m in parts] and len(set(parts)) == len(parts)
+
+
+def is_listed(v: object) -> bool:
+    """``is_method`` that also takes distinct members in the order a registration wrote
+    them (Go ``Methods("HEAD,GET", ...)``): a walk record; the linker puts them in order."""
+    if not isinstance(v, str):
+        return False
+    parts = v.split("|") if v else []
+    return all(m in METHODS for m in parts) and len(set(parts)) == len(parts)
 
 
 def go_pattern(raw: str) -> tuple[str, str]:

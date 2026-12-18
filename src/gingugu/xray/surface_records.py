@@ -91,7 +91,11 @@ def is_entry(rec: object, lang: str) -> bool:
     if not (isinstance(rec, list) and len(rec) == 11 and all(_int(v) for v in rec[5:8])):
         return False
     scope, label, form, x, y, _line, start, end, method, route, recv = rec
-    if not (sr.is_method(method) and const.valid_route(route, lang) and is_recv(recv)):
+    if not (
+        (sr.is_method(method) or sr.is_listed(method))
+        and const.valid_route(route, lang)
+        and is_recv(recv)
+    ):
         return False
     if not (_qual(scope, module_ok=True) and isinstance(form, str) and form in FORMS):
         return False

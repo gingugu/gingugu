@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from .. import surface_catalog as cat
 from .. import surface_route as sr
+from ..surface_route_py import MAX_PATHS
 from .ts_symbols_types import text
 
 _Calls = list[tuple[str, object]]  # (verb, call node), outermost first
@@ -26,6 +27,18 @@ def literal(node) -> str | None:
         raw = text(node)
         return sr.clean(raw[1:-1]) if len(raw) >= 2 else ""
     return ""
+
+
+def array_routes(node) -> list[str]:
+    """The literal elements of an Express path array ``['/', '/:id']``, in order, at most
+    ``MAX_PATHS``; a non-literal (or empty or unsafe) element is skipped, never guessed."""
+    out: list[str] = []
+    for el in node.named_children:
+        if len(out) >= MAX_PATHS:
+            break
+        if el.type in ("string", "template_string") and literal(el):
+            out.append(literal(el))  # type: ignore[arg-type]
+    return out
 
 
 def rooted(route: str) -> str:

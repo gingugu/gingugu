@@ -9,159 +9,35 @@ the symbol graph does not name). Rules:
   ``s.mux.HandleFunc``) that ``entry_kind`` knows registers handlers: every function
   literal argument after the first (form "i"), plus the last argument when it is a
   name (``h``) or ``x.y`` on a bare name.
-- A query method (``SQL_METHODS["go"]``) handed a built string is flagged. Built: a
-  ``+`` chain with a non-literal operand, or ``fmt.Sprintf`` with arguments after
-  the format. A part is safe when it is a string literal, an UPPER_CASE name, an
-  expression holding a literal with a ``?``, or a name every assignment of which
-  (in the same function) is safe. A bare name is flagged when one of its
-  assignments is built and unsafe; a parameter alone is opaque.
+- A query method (``SQL_METHODS["go"]``) handed a built string is flagged
+  (``go_surface_sql``).
+- ``m.Combo(path).Get(h).Post(h2)`` is one entry per Combo (methods in order written,
+  handler = the first verb's last argument); a closure variable that is called is walked
+  at each call site, under that site's group (``go_surface_closures``).
 """
 
 from __future__ import annotations
 
-import re
-
 from .. import surface_catalog as cat
 from .. import surface_records as rec
+from .. import surface_route as sr
 from ..symbols_walk import MODULE
 from . import factory_records
+from . import go_surface_closures as clo
 from . import go_surface_mounts as mnt
 from . import go_surface_recv as recv_types
 from . import go_surface_route as route
+from . import go_surface_sql as sqlm
 from .go_surface_route import args as _args
 from .go_surface_route import chain as _chain
 from .go_surface_route import txt as _txt
 
-_LITS = ("interpreted_string_literal", "raw_string_literal")
 _FUNCS = ("function_declaration", "method_declaration")
 _WRAP_DEPTH = 4
-_UPPER = re.compile(r"^[A-Z][A-Z0-9_]*$")
-_Assigns = dict[str, list[tuple[object, bool]]]  # name -> (value node or None, is "+=")
 
 
 def _line(n) -> int:
     return n.start_point[0] + 1
-
-
-def _names(n) -> list:
-    return [c for c in n.named_children if c.type == "identifier"] if n is not None else []
-
-
-def _vals(n) -> list:
-    return list(n.named_children) if n is not None else []
-
-
-def _assigns(fn) -> _Assigns:
-    """Every assignment to a plain name anywhere inside the function ``fn``."""
-    out: _Assigns = {}
-    stack = [fn]
-    while stack:
-        n = stack.pop()
-        stack.extend(n.children)
-        if n.type in ("short_var_declaration", "assignment_statement"):
-            names = _names(n.child_by_field_name("left"))
-            vals = _vals(n.child_by_field_name("right"))
-            concat = any(c.type == "+=" for c in n.children)
-        elif n.type == "var_spec":
-            names = list(n.children_by_field_name("name"))
-            vals = _vals(n.child_by_field_name("value"))
-            concat = False
-        else:
-            continue
-        for i, nm in enumerate(names):
-            if nm.type == "identifier":
-                paired = len(vals) == len(names)  # a lone multi-result call is not a safe value
-                out.setdefault(_txt(nm), []).append((vals[i] if paired else None, concat))
-    return out
-
-
-def _has_marker(n) -> bool:
-    """Whether the expression holds a string literal with a ``?`` placeholder."""
-    stack = [n]
-    while stack:
-        c = stack.pop()
-        if c.type in _LITS and "?" in _txt(c):
-            return True
-        stack.extend(c.children)
-    return False
-
-
-def _operands(n) -> list:
-    """The operands of a ``+`` chain, flattened (a non-``+`` expression is its own).
-    A loop, not recursion: a crafted thousand-term chain must not cost the language."""
-    out, stack = [], [n]
-    while stack:
-        cur = stack.pop()
-        if cur is None:
-            continue
-        if cur.type == "binary_expression" and any(c.type == "+" for c in cur.children):
-            stack.extend((cur.child_by_field_name("right"), cur.child_by_field_name("left")))
-        else:
-            out.append(cur)
-    return out
-
-
-def _is_sprintf(n) -> bool:
-    return (
-        n.type == "call_expression" and _chain(n.child_by_field_name("function")) == "fmt.Sprintf"
-    )
-
-
-def _parts(n) -> list | None:
-    """The non-literal parts of a built string; None when ``n`` is not built."""
-    if _is_sprintf(n):
-        return _args(n)[1:] or None
-    ops = _operands(n)
-    if len(ops) < 2:
-        return None
-    return [o for o in ops if o.type not in _LITS] or None
-
-
-def _safe(n, assigns: _Assigns, memo: dict[str, bool]) -> bool:
-    """Whether one part is known safe. ``memo`` holds each local's verdict, so a
-    name is judged once per function (``x2 = x1 + x1`` doubling chains stay linear);
-    a name still being judged reads False, so a cycle is unsafe."""
-    if n is None:
-        return False
-    if n.type in _LITS or (n.type == "identifier" and _UPPER.match(_txt(n))):
-        return True
-    if _has_marker(n):
-        return True
-    if n.type != "identifier":
-        return False
-    name = _txt(n)
-    if name in memo:
-        return memo[name]
-    found = assigns.get(name)
-    if not found:
-        return False
-    memo[name] = False
-    memo[name] = all(_safe(v, assigns, memo) for v, _ in found)
-    return memo[name]
-
-
-def _unsafe_built(n, assigns: _Assigns, memo: dict[str, bool]) -> bool:
-    parts = _parts(n)
-    return parts is not None and not all(_safe(p, assigns, memo) for p in parts)
-
-
-def _flag(call, assigns: _Assigns) -> bool:
-    method = _txt(call.child_by_field_name("function").child_by_field_name("field"))
-    args = _args(call)
-    i = 1 if method.endswith("Context") else 0
-    if len(args) <= i:
-        return False
-    q, memo = args[i], {}
-    try:
-        if q.type == "identifier":
-            return any(
-                v is not None
-                and (_unsafe_built(v, assigns, memo) or (c and not _safe(v, assigns, memo)))
-                for v, c in assigns.get(_txt(q), ())
-            )
-        return _unsafe_built(q, assigns, memo)
-    except RecursionError:  # a crafted alias chain: flag the call, never lose the language
-        return True
 
 
 def _wrapped(call) -> tuple | None:
@@ -199,6 +75,30 @@ def _callee(call) -> tuple[str, str, str] | None:
     return None
 
 
+_COMBO_VERBS = frozenset(("Get", "Post", "Put", "Patch", "Delete", "Head", "Options"))
+
+
+def _combo_verbs(call) -> list[tuple[str, list]]:
+    """(verb, its arguments) per verb chained onto ``m.Combo(path)``, in order."""
+    out: list[tuple[str, list]] = []
+    node = call
+    while len(out) < 8:
+        sel = node.parent
+        if sel is None or sel.type != "selector_expression":
+            break
+        if sel.child_by_field_name("operand") != node:
+            break
+        outer = sel.parent
+        verb = _txt(sel.child_by_field_name("field"))
+        if outer is None or outer.type != "call_expression" or verb not in _COMBO_VERBS:
+            break
+        if outer.child_by_field_name("function") != sel:
+            break
+        out.append((verb, _args(outer)))
+        node = outer
+    return out
+
+
 def _handlers(
     call, label: str, scope: str, env: route.Env, found: list[list], fn=None, tables=None
 ) -> list[list]:
@@ -215,11 +115,17 @@ def _handlers(
     if not route.is_route(label, args, barred):
         return []
     method, path = route.entry_route(label, args, env)
+    hargs = args  # the arguments the handler is read from
+    if label.rsplit(".", 1)[-1] == "Combo":
+        verbs = _combo_verbs(call)
+        if not verbs:
+            return []  # a Combo with no verb chained registers nothing
+        method, hargs = sr.methods_ordered([v[0] for v in verbs]), [None, *verbs[0][1]]
     out: list[list] = []
-    for a in args[1:]:
+    for a in hargs[1:] if hargs is args else hargs[-1:]:
         if a.type == "func_literal":
             out.append([scope, label, "i", "", "", line, _line(a), a.end_point[0] + 1])
-    last = args[-1] if len(args) > 1 else None
+    last = hargs[-1] if len(hargs) > 1 else None
     if last is not None and last.type == "identifier":
         out.append([scope, label, "n", _txt(last), "", line, 0, 0])
     elif last is not None and last.type == "selector_expression":
@@ -239,6 +145,28 @@ def _handlers(
     return [r for r in out if rec.is_entry(r, "go")]
 
 
+def _once(records: list[list]) -> list[list]:
+    """``records`` without exact repeats (a closure walked at two call sites of one group)."""
+    return list({tuple(r): r for r in records}.values())
+
+
+def _closure_calls(call, f, held: dict, env: route.Env, budget: list[int]) -> list[tuple]:
+    """(body literal, env) per closure variable ``call`` calls or takes as a group body."""
+    out: list[tuple] = []
+    if f is not None and f.type == "identifier" and _txt(f) in held:
+        lit = held[_txt(f)]
+        inner = clo.call_env(lit, call, env, budget)
+        if inner is not None:
+            out.append((lit, inner))
+    a = _args(call)
+    if len(a) > 1 and a[1].type == "identifier" and a[1].text.decode() in held:
+        lit = held[_txt(a[1])]
+        inner = clo.group_env(lit, call, env, budget)
+        if inner is not None:
+            out.append((lit, inner))
+    return out
+
+
 def surface(root, pkg: str, scopes: dict) -> dict:
     """``{"entries": [...], "sql": [...], "mounts": [...]}`` in source order; ``scopes`` maps each
     function node's ``(start_byte, end_byte)`` to the qual the symbol walk gave it."""
@@ -247,18 +175,26 @@ def surface(root, pkg: str, scopes: dict) -> dict:
     sql: list[list] = []
     mounts: list[list] = []
     tables = recv_types.file_tables(root)
-    cache: dict[tuple, _Assigns] = {}
+    cache: dict[tuple, sqlm.Assigns] = {}
     lit_env: dict[tuple, route.Env] = {}  # chi closure span -> env its body runs under
     stack: list[tuple[object, str | None, object, route.Env]] = [(root, MODULE, None, {})]
+    held: dict[int, dict] = {}  # function start -> its used closure variables
+    skip: set[tuple] = set()  # spans of closure bodies walked at their call sites instead
+    budget = [0]  # call sites the current function may still expand
     while stack:
         node, scope, fn, env = stack.pop()
         if node.type in _FUNCS:
             scope, fn, env = scopes.get((node.start_byte, node.end_byte)), node, {}
+            held[node.start_byte] = clo.closures(node)
+            skip.update((v.start_byte, v.end_byte) for v in held[node.start_byte].values())
+            budget[0] = clo.MAX_EXPAND
             mnt.bind_params(node, env)
             is_main = node.type == "function_declaration" and pkg == "main"
             if scope is not None and is_main and _txt(node.child_by_field_name("name")) == "main":
                 entries.append([MODULE, "main", "d", "main", "", _line(node), 0, 0, "", "", ""])
         elif node.type == "func_literal":
+            if (node.start_byte, node.end_byte) in skip:
+                continue
             env = lit_env.pop((node.start_byte, node.end_byte), env)
         elif node.type in ("short_var_declaration", "assignment_statement", "var_spec"):
             route.bind(node, env)
@@ -268,6 +204,10 @@ def surface(root, pkg: str, scopes: dict) -> dict:
                 lit_env[scoped[0]] = scoped[1]
             mounts.extend(mnt.mounts(node, scope, env))
             f = node.child_by_field_name("function")
+            for body, inner in _closure_calls(
+                node, f, held.get(fn.start_byte if fn is not None else -1, {}), env, budget
+            ):
+                stack.extend((c, scope, fn, inner) for c in reversed(body.children))
             if f is not None and f.type == "selector_expression":
                 label = _chain(f)
                 if label and cat.entry_kind("go", label):
@@ -275,13 +215,13 @@ def surface(root, pkg: str, scopes: dict) -> dict:
                 if _txt(f.child_by_field_name("field")) in cat.SQL_METHODS["go"]:
                     key = (fn.start_byte, fn.end_byte) if fn is not None else ()
                     if key not in cache:
-                        cache[key] = _assigns(fn) if fn is not None else {}
-                    if _flag(node, cache[key]):
+                        cache[key] = sqlm.assigns(fn) if fn is not None else {}
+                    if sqlm.flag(node, cache[key]):
                         sql.append([scope, _line(node)])
         stack.extend((c, scope, fn, env) for c in reversed(node.children))
     return {
-        "entries": entries,
-        "sql": sql,
-        "mounts": mounts,
+        "entries": _once(entries),
+        "sql": _once(sql),
+        "mounts": _once(mounts),
         "factories": factories[: factory_records.MAX_PER_FILE],
     }

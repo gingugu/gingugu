@@ -194,16 +194,19 @@ class Surface:
 
     def _entry(self, label: str, args: list, scope: str, cls: str | None, line: int) -> None:
         args = [a for a in args if a.type != "comment"]
-        if len(args) < 2 or args[0].type not in ("string", "template_string"):
+        if len(args) < 2:
             return
-        route = tr.literal(args[0]) or ""
-        if (
-            "." in label
-            and cat.entry_kind("typescript", "router." + label.rsplit(".", 1)[1]) == "http"
-        ):
-            route = tr.rooted(route)  # a route call (declared-router ones included)
+        verb = "." in label and cat.entry_kind("typescript", "router." + label.rsplit(".", 1)[1])
+        if args[0].type == "array" and verb == "http":  # app.METHOD([p1, p2], h): one per path
+            routes = [tr.rooted(r) for r in tr.array_routes(args[0])]
+        elif args[0].type in ("string", "template_string"):
+            route = tr.literal(args[0]) or ""
+            routes = [tr.rooted(route) if verb == "http" else route]  # declared routers too
+        else:
+            return
         recv = self.mounts.entry(label, scope)
-        self._handlers(label, args[1:], scope, cls, line, sr.method_of(label), route, recv)
+        for route in routes:
+            self._handlers(label, args[1:], scope, cls, line, sr.method_of(label), route, recv)
 
     def _handlers(self, label, args, scope, cls, line, method, route, recv="") -> None:
         """One entry per inline handler, plus the last name-shaped one."""

@@ -24,6 +24,7 @@ from dataclasses import replace
 from . import surface_catalog as cat
 from . import surface_const_py as const
 from . import surface_mounts as sm
+from . import surface_route as sr
 from .symbols_model import Entry, Node, Sink
 from .symbols_walk import MODULE
 from .validate import is_valid_path
@@ -59,6 +60,8 @@ class Collector:
         self._mount_recs: list[list] = []
         self._refs: list[sm.Ref | None] = []  # per entry: the router it is registered on
         self._mounts: list[sm.Mount] = []
+        self._own: dict[sm.Ref, tuple[str, str]] = {}  # router -> (own prefix, "o" | "oa")
+        self._file_own: list = []
         self._globals: list[tuple[str, str]] = []  # (path, prefix): Nest setGlobalPrefix
 
     def file(self, rel: str, raw: dict) -> None:
@@ -67,6 +70,7 @@ class Collector:
         self._recs = recs[:MAX_PER_FILE]
         self._mount_recs = list(raw.get("mounts", []))[:MAX_PER_FILE]
         self._spans = {}
+        self._file_own = list(raw.get("own", []))[:MAX_PER_FILE]
         for r in self._recs:
             if r[2] == "i":
                 self._spans.setdefault(r[0], []).append((r[6], r[7], set(), []))
@@ -106,6 +110,7 @@ class Collector:
         for scope, label, form, x, y, line, start, end, method, route, recv in self._recs:
             kind = cat.entry_kind(self.lang, label)
             route = const.substitute(route, consts or (lambda _name: None))
+            method = sr.methods(method.split("|")) if "|" in method else method  # in order
             if self.file_route and form == "d" and scope == MODULE and label in cat.NEXT_VERBS:
                 route = self.file_route(rel)  # a route file's own export: the path is the route
                 if route is None:
@@ -125,6 +130,10 @@ class Collector:
             self.entries.append(e)
             self._refs.append(self._recv_ref(rel, scope, recv, value))
         if value is not None:
+            for name, prefix, form in self._file_own:  # the router's own prefix, set here
+                ref = value(rel, MODULE, "n", name, "")
+                if ref is not None:
+                    self._own[ref] = (prefix, form)
             for rec in self._mount_recs:
                 self._mount(rel, rec, resolve, value)
         self._recs, self._spans, self._mount_recs = [], {}, []
@@ -164,7 +173,14 @@ class Collector:
             routes = [e.route]
             if ref is not None and e.route:  # one entry per URL a mounted router answers at
                 found = sm.prefixes(ref, idx)
-                routes = list(dict.fromkeys(sm.route(p, e.route) for p in found))
+                own = self._own.get(ref) if ref[0] != e.path else None  # another file's router
+                if own is None:
+                    routes = list(dict.fromkeys(sm.route(p, e.route) for p in found))
+                elif own[1] == "o":  # Flask: a registered url_prefix replaces the own one
+                    routes = list(dict.fromkeys(sm.route(p or own[0], e.route) for p in found))
+                else:  # a router's own prefix sits inside whatever mounts it
+                    inner = sm.route(own[0], e.route)
+                    routes = list(dict.fromkeys(sm.route(p, inner) for p in found))
             if e.route and self.lang == "typescript" and _is_nest(e):
                 for where, prefix in sorted(self._globals):
                     if sm.under(e.path, sm.project_dir(where)):

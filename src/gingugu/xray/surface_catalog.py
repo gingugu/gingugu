@@ -145,7 +145,7 @@ TS_DECOS = frozenset("Get Post Put Patch Delete All Head Options".split())  # Ne
 NEXT_VERBS = frozenset("GET POST PUT PATCH DELETE HEAD OPTIONS".split())
 _GO_LAST = frozenset(
     "HandleFunc Handle Method MethodFunc GET POST PUT PATCH DELETE Get Post Put Patch Delete "
-    "Any".split()
+    "Any Combo Methods".split()
 )
 # Method names that run a query: a built string handed to one is flagged.
 SQL_METHODS: dict[str, frozenset[str]] = {

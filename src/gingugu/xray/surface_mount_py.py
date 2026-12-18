@@ -11,6 +11,12 @@
   child, url_prefix=...)`` (Flask) and Django ``path("api/", include("app.urls"))``.
   A literal prefix is joined behind the one the same file gives ``P``; a prefix that
   is not a literal is ``surface_route.PREFIX``; none is the parent's alone.
+- ``own``: ``[name, prefix, form]`` for a module-level ``name = Blueprint(..,
+  url_prefix="/p")`` (form ``"o"``; ``*Router(prefix=)`` / ``Namespace(path=)`` are
+  ``"oa"``), so a file that imports ``name`` can learn the prefix. A literal prefix and a
+  single assignment only. The linker applies it to a route registered from another
+  file: a registered ``url_prefix`` REPLACES a Blueprint's own (``"o"``), a router's own
+  sits inside the mount's (``"oa"``).
 - ``vars``: ``[scope, name, home]`` for every receiver or child name the file uses
   that is assigned in ``scope`` or a scope enclosing it (class bodies excepted, as
   Python scopes them); ``home`` is the innermost such scope. The linker turns it
@@ -49,9 +55,23 @@ def _dotted_module(value: str) -> bool:
     return bool(value) and all(p.isidentifier() for p in value.split("."))
 
 
+def is_own(rec: object) -> bool:
+    """Whether ``rec`` is an ``own`` record (see the module docstring)."""
+    return (
+        isinstance(rec, list)
+        and len(rec) == 3
+        and all(isinstance(v, str) for v in rec)
+        and rec[0].isidentifier()
+        and rec[1] != ""
+        and sr.is_route(rec[1])
+        and rec[2] in ("o", "oa")
+    )
+
+
 class Mounts:
     def __init__(self, assigns: dict[str, dict[str, list]]) -> None:
         self.mounts: list[list] = []
+        self.owns: list[list] = []
         self._assigns = assigns
         self._params: dict[str, list[str]] = {}
         self._classes: set[str] = set()
@@ -60,6 +80,17 @@ class Mounts:
     @property
     def vars(self) -> list[list]:
         return [[s, n, h] for (s, n), h in self._vars.items()]
+
+    def own(self) -> None:
+        """Record the literal own prefix of every module-level router assigned once."""
+        for name, values in self._assigns.get(MODULE, {}).items():
+            made = values[0] if len(values) == 1 else None
+            prefix = route._own(made) if isinstance(made, ast.Call) else None
+            if not prefix or prefix == sr.PREFIX or route._ctor(made).endswith("Api"):
+                continue
+            form = "o" if route._ctor(made).endswith("Blueprint") else "oa"
+            self._root(MODULE, name)
+            self.owns.append([name, prefix, form])
 
     def definition(self, node: ast.AST, qual: str) -> None:
         """A def or class has been entered; ``qual`` is its qualified name."""

@@ -38,6 +38,7 @@ from . import sqlconst_walk as sqlc
 from . import symbols_ext_walk as extw
 from . import symbols_member as member
 from . import symbols_path, symbols_refs
+from .surface_mount_py import is_own
 from .surface_walk_py import Surface
 
 MODULE = "<module>"
@@ -135,7 +136,7 @@ def _is_var(rec: object) -> bool:
     )
 
 
-OPTIONAL = frozenset({"ext", "sqlk", "sqlu"})  # left out of a file's records when empty
+OPTIONAL = frozenset({"ext", "sqlk", "sqlu", "own"})  # left out of a file's records when empty
 _CHECKS = {
     "defs": _is_def,
     "binds": _is_bind,
@@ -149,6 +150,7 @@ _CHECKS = {
     "ext": extw.is_ext,
     "sqlk": sqlc.is_k,
     "sqlu": sqlc.is_u,
+    "own": is_own,
 }
 
 
@@ -303,5 +305,6 @@ def walk(tree: ast.Module) -> dict:
         "ext": ext.records,
         "sqlk": consts.records,
         "sqlu": consts.used,
+        "own": surface.own,
     }
     return {k: v for k, v in found.items() if v or k not in OPTIONAL}
