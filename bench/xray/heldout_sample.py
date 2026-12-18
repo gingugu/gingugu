@@ -11,9 +11,15 @@ Claim classes (what a reader would act on):
 - ``reach_first``  the first path an entry is shown to take really exists.
 - ``by_value``     a path marked "by value" (through a callback, closure or bound
                    parameter) really exists; empty before the value-flow round.
+- ``by_interface`` a path marked "by interface" (a call on a repo interface linked
+                   to an implementer) really exists; empty before the TS/Go round.
+- ``orm_first``    an entry's first path ends in a typed ORM/DB-client sink (unit 7,
+                   chained returns) and that call really is one.
 - ``dead`` / ``tests_only`` / ``maybe_external``  an ``unused`` row's label is right.
 - ``unserved``     a route call is served nowhere in the repo.
 - ``route_edge``   a joined call -> route edge (code callers only) is real.
+- ``catch_all_edge`` a call joined only through a catch-all route really is meant
+                   for it (a dispatcher), not a route X-ray failed to find.
 
 ``sample`` pools the rows of one or more runs per class, drops duplicates (a row
 both runs make is verified once), draws ``--per-class`` per class with a fixed
@@ -47,11 +53,14 @@ CLASSES = (
     "zero_reach",
     "reach_first",
     "by_value",
+    "by_interface",
+    "orm_first",
     "dead",
     "tests_only",
     "maybe_external",
     "unserved",
     "route_edge",
+    "catch_all_edge",
 )
 VERDICTS = ("correct", "wrong", "unclear")
 MIN_N = 15  # decided rows (correct + wrong) per class
@@ -76,6 +85,16 @@ def claims(run: dict) -> dict[str, list[dict]]:
                 out["by_value"].append(
                     {**base, "claim": f"reaches {f['sink']} at {f['path']}:{f['line']} via {via}"}
                 )
+            for f in e.get("by_interface", []):
+                via = " > ".join(f.get("via") or ())
+                out["by_interface"].append(
+                    {**base, "claim": f"reaches {f['sink']} at {f['path']}:{f['line']} via {via}"}
+                )
+            first = e.get("first") or {}
+            if first.get("category") == "db" and not str(first.get("sink", "")).startswith("db:"):
+                out["orm_first"].append(
+                    {**base, "claim": f"calls {first['sink']} at {first['path']}:{first['line']}"}
+                )
             if e["reach_total"] and e.get("first"):
                 f = e["first"]
                 path = " > ".join(f.get("via") or ()) or "(in the handler)"
@@ -99,7 +118,16 @@ def claims(run: dict) -> dict[str, list[dict]]:
                 {"repo": cite, "at": m["at"], "route": m["key"], "claim": "served nowhere here"}
             )
         for e in ro.get("edges", []):
-            if e["call_class"] == "code":
+            if e["call_class"] == "code" and e.get("catch_all"):
+                out["catch_all_edge"].append(
+                    {
+                        "repo": cite,
+                        "at": e["call"],
+                        "route": e["call_key"],
+                        "claim": f"is meant for the catch-all {e['serve_key']} at {e['serve']}",
+                    }
+                )
+            elif e["call_class"] == "code":
                 out["route_edge"].append(
                     {
                         "repo": cite,

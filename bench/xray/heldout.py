@@ -86,6 +86,7 @@ def _surface(root: str) -> dict:
                 "reach_total": e["reach_total"],
                 "first": first,
                 "by_value": [r for r in e["reach"] if r.get("by_value")][:5],
+                "by_interface": [r for r in e["reach"] if r.get("by_interface")][:5],
             }
         )
     return {"totals": a["totals"], "entries": rows}
@@ -121,6 +122,7 @@ def _routes(root: str) -> dict:
             "serve": f"{e.serve.path}:{e.serve.line}",
             "serve_key": (e.serve.head + e.serve.key) if e.serve.partial else e.serve.key,
             "exact": e.exact,
+            "catch_all": getattr(e, "catch_all", False),
             "ambiguous": e.ambiguous,
         }
         for e in m.edges
@@ -131,6 +133,7 @@ def _routes(root: str) -> dict:
         "edges": len(m.edges),
         "code_edges": sum(e["call_class"] == "code" for e in edges),
         "unserved": len(m.unserved),
+        "catch_all_only": sum(1 for e in edges if e["catch_all"]),
         "complete": m.complete,
     }
     return {"totals": totals, "edges": edges, "unserved": miss}

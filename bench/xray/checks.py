@@ -214,8 +214,13 @@ def u5(m):
 
 
 def r3(m):
+    # gingugu's GET /ui/api/{rest:path} is a real dispatcher, so its calls are
+    # meant to be served only via the catch-all: they must not be unserved, and
+    # once catch-all edges are marked (2026-12-18) the detail says how many.
     left = [u for u in m["routes"].get("unserved", []) if u.startswith(_REST_PREFIX)]
-    return not left, ", ".join(left) or "-"
+    via = m["routes"]["totals"].get("catch_all_only")
+    note = f"; {via} only via catch-all (a dispatcher)" if via is not None else ""
+    return not left, (", ".join(left) or "-") + note
 
 
 CHECKS: list[tuple[str, str, Callable[[dict], tuple[bool, str]]]] = [
