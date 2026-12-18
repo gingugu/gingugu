@@ -143,6 +143,34 @@ def test_go_a_repo_function_declared_to_return_a_tx():
     assert ("Save", "database/sql.Tx.ExecContext") in _sinks(golang.ADAPTER, {"db.go": src}, GOMOD)
 
 
+def test_go_a_plain_assignment_types_a_predeclared_variable():
+    # `var tx *sql.Tx` / `tx, err = db.Begin()`: an `=` assignment into a variable
+    # declared earlier (or a named result) types it the same as `:=` does.
+    src = (
+        'package m\n\nimport (\n\t"context"\n\t"database/sql"\n)\n\n'
+        "func Save(ctx context.Context, db *sql.DB) (err error) {\n"
+        "\tvar tx *sql.Tx\n"
+        '\ttx.ExecContext(ctx, "UPDATE t SET a = 0")\n'
+        "\tvar st *sql.Stmt\n"
+        "\tvar e error\n"
+        "\tconn, e := db.Conn(ctx)\n"
+        '\tst, err = conn.PrepareContext(ctx, "SELECT 1")\n'
+        "\tst.QueryContext(ctx)\n"
+        "\t_ = e\n"
+        "\treturn err\n}\n"
+        "func Later(ctx context.Context, db *sql.DB) error {\n"
+        "\tvar err error\n"
+        "\tvar tx2 *sql.Tx\n"
+        "\ttx2, err = db.BeginTx(ctx, nil)\n"
+        '\ttx2.ExecContext(ctx, "UPDATE t SET a = 1")\n'
+        "\treturn err\n}\n"
+    )
+    s = _sinks(golang.ADAPTER, {"db.go": src}, GOMOD)
+    assert ("Save", "database/sql.Tx.ExecContext") in s  # a `var x T` declaration
+    assert ("Save", "database/sql.Stmt.QueryContext") in s  # `st, err = ...`
+    assert ("Later", "database/sql.Tx.ExecContext") in s
+
+
 def test_python_a_session_from_a_sessionmaker_and_a_connection_from_an_engine():
     src = (
         "from sqlalchemy import create_engine, text\n"
