@@ -12,6 +12,9 @@ forms need more, and each rides in ``ext``: ``[kind, scope, name, form, x, y]`` 
   [T, ...]`` - what a ``with`` on a call of it yields is ``T``. ``name`` is "".
 - ``derived``: ``with <call> as name`` - ``name`` is what that call yields: form "n"
   the call ``x()``, form "a" the call ``x.y()``.
+- ``made``: ``name = <call>`` - ``name`` is what that call returns (``surface_orm.RETURNS``
+  or a repo function's ``rtype``): forms "n" ``x()``, "a" ``x.y()``, "c" ``x(...)()``.
+- ``rtype``: function ``scope`` is annotated ``-> T`` (not a generator); ``name`` is "".
 
 Beside them, ``Assign`` adds type records through ``assign``: ``self.f = v`` where ``v``
 is typed in the scope (a field from a typed parameter), and Django's
@@ -28,7 +31,7 @@ from . import surface_orm as orm
 from .symbols_member import Ref, type_ref
 
 MODULE = "<module>"
-KINDS = ("alias", "targ", "ret", "derived", "pathy")
+KINDS = ("alias", "targ", "ret", "derived", "pathy", "made", "rtype")
 MAX_EXT = 2_000
 
 
@@ -79,6 +82,8 @@ class ExtWalk:
         ref = ret(getattr(node, "returns", None))
         if ref is not None:
             self._add("ret", qual, "", ref)
+        elif (ref := type_ref(getattr(node, "returns", None))) is not None:
+            self._add("rtype", qual, "", ref)
 
     def annotated(self, scope: str, var: str, annotation: ast.expr | None) -> None:
         ref = targ(annotation)
@@ -95,10 +100,25 @@ class ExtWalk:
         elif isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name):
             self._add("derived", scope, var.id, ("a", fn.value.id, fn.attr))
 
+    def made(self, var: ast.expr, value: ast.expr, scope: str) -> None:
+        """``var = f()`` / ``x.f()`` / ``x(...)()``: ``var`` is what the call returns."""
+        call = value.value if isinstance(value, ast.Await) else value
+        if not (isinstance(var, ast.Name) and isinstance(call, ast.Call)):
+            return
+        fn = call.func
+        if isinstance(fn, ast.Name):
+            self._add("made", scope, var.id, ("n", fn.id, ""))
+        elif isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name):
+            self._add("made", scope, var.id, ("a", fn.value.id, fn.attr))
+        elif isinstance(fn, ast.Call) and isinstance(fn.func, ast.Name):
+            self._add("made", scope, var.id, ("c", fn.func.id, ""))
+
     def assign(self, node: ast.Assign, scope: str, cls: str | None) -> list[list]:
         """Type records an assignment adds beyond ``symbols_walk``'s own."""
         value, found = node.value, []
         first = node.targets[0] if len(node.targets) == 1 else None
+        if first is not None:
+            self.made(first, value, scope)
         if scope == MODULE and isinstance(first, ast.Name):
             if isinstance(value, ast.Subscript) and _last(value.value) == "Annotated":
                 ref = type_ref(value)
@@ -140,10 +160,14 @@ def is_ext(rec: object) -> bool:
     kind, scope, name, form, x, y = rec
     if not (isinstance(scope, str) and is_qual(scope, module_ok=True)):
         return False
-    if not (isinstance(name, str) and (name == "" if kind == "ret" else name.isidentifier())):
+    if not (
+        isinstance(name, str) and (name == "" if kind in ("ret", "rtype") else name.isidentifier())
+    ):
         return False
     if not (isinstance(x, str) and x.isidentifier() and len(x) <= 512):
         return False
     if kind == "pathy" and form == "v":  # a variable the value derives from (symbols_path)
         return y == ""
+    if form == "c":  # ``x(...)()``: only a ``made`` has it
+        return kind == "made" and y == ""
     return (form == "n" and y == "") or (form == "a" and isinstance(y, str) and y.isidentifier())

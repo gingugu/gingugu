@@ -28,6 +28,8 @@ _key = {
     "ret": lambda rel, r: (rel, r[1]),
     "targ": lambda rel, r: (rel, r[1], r[2]),
     "derived": lambda rel, r: (rel, r[1], r[2]),
+    "made": lambda rel, r: (rel, r[1], r[2]),
+    "rtype": lambda rel, r: (rel, r[1]),
     "pathy": lambda rel, r: (rel, r[1], r[2]),
 }
 Type = tuple
@@ -41,12 +43,16 @@ class ExtTypes:
         self.rets: dict[tuple[str, str], list] = {}
         self.derived: dict[tuple[str, str, str], list] = {}
         self.pathy: dict[tuple[str, str, str], list] = {}
+        self.made: dict[tuple[str, str, str], list] = {}
+        self.rtypes: dict[tuple[str, str], list] = {}
         tables = {
             "alias": self.alias,
             "targ": self.targs,
             "ret": self.rets,
             "derived": self.derived,
             "pathy": self.pathy,
+            "made": self.made,
+            "rtype": self.rtypes,
         }
         for rel, raw in linker.raws.items():
             for r in raw.get("ext", ()):  # [kind, scope, name, form, x, y]
@@ -68,7 +74,7 @@ class ExtTypes:
         if bind is None or L._bound(rel, bind) != "external":
             return None
         base = dotted(bind, "" if form == "n" else y, form == "n")
-        return ("ext", base) if base else None
+        return ("ext", orm.RETURNS.get(base, base)) if base else None  # create_engine() -> Engine
 
     def is_django(self, path: str, qual: str) -> bool:
         key = (path, qual)
@@ -121,10 +127,46 @@ class ExtTypes:
                 if y in orm.PY_FACTORY_CALLS
                 else None
             )
-        if made is not None or not (isinstance(fn, tuple) and fn[0] == "sym"):
+        if made is not None:
             return made
+        if not (isinstance(fn, tuple) and fn[0] == "sym"):
+            return self._returned(rel, scope, d, types, binds, 0)
         rec = self.rets.get((fn[1], fn[2]))
         return self.resolve(fn[1], MODULE, rec) if rec is not None else None
+
+    def _returned(
+        self, rel: str, scope: str, d: list, types: dict, binds: dict, depth: int
+    ) -> Type | None:
+        """What ``name = <call>`` holds: a repo function's ``-> T``, or ``RETURNS`` of the
+        external receiver's class (``engine.connect()``, ``SessionLocal()``)."""
+        L, form, x, y = self.L, d[3], d[4], d[5]
+        if depth >= _DEPTH:
+            return None
+        if form == "c":  # sessionmaker(...)()
+            recv = self.resolve(rel, scope, [None, None, "n", x, ""])
+            return self._call_of(recv, "__call__")
+        fn = L._name(rel, scope, x, binds)
+        if form == "a":
+            fn = L.h.member(fn, y)
+        if isinstance(fn, tuple) and fn[0] == "sym":
+            rec = self.rtypes.get((fn[1], fn[2]))
+            return self.resolve(fn[1], MODULE, rec) if rec is not None else None
+        recv = self.var_type(rel, scope, x, types, binds, depth + 1)
+        if form == "n" and recv is not None and recv[0] == "ext":
+            made = self._factory_arg(rel, scope, x, types, binds)
+            return made or self._call_of(recv, "__call__")
+        if form == "a" and recv is not None:
+            if recv[0] == "sym":  # a method of a repo class declared ``-> T``
+                for p, q in L.h.mro(recv[1], recv[2]):
+                    if (rec := self.rtypes.get((p, f"{q}.{y}"))) is not None:
+                        return self.resolve(p, q, rec)
+                return None
+            return self._call_of(recv, y)
+        return None
+
+    def _call_of(self, recv: Type | None, meth: str) -> Type | None:
+        got = orm.RETURNS.get(f"{recv[1]}.{meth}") if recv and recv[0] == "ext" else None
+        return ("ext", got) if got else None
 
     def _path(
         self, rel: str, s: str, rec: list, types: dict, binds: dict, depth: int
@@ -148,6 +190,8 @@ class ExtTypes:
             hit = self.resolve(rel, s, rec) if rec is not None else None
             if hit is None and (d := self.derived.get((rel, s, var))) is not None:
                 hit = self._yield(rel, s, d, types, binds)
+            if hit is None and (d := self.made.get((rel, s, var))) is not None:
+                hit = self._returned(rel, s, d, types, binds, depth)
             if hit is None and (d := self.pathy.get((rel, s, var))) is not None:
                 hit = self._path(rel, s, d, types, binds, depth)
             if hit is not None:
