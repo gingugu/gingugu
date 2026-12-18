@@ -165,21 +165,50 @@ class Collector:
         up = self._recv_ref(rel, scope, parent, value) if parent else None
         self._mounts.append(sm.Mount(up, prefix, child, rel, line))
 
+    def _with_own(self) -> list[sm.Mount]:
+        """The mounts as Flask composes Blueprints: a child's own prefix goes in where its
+        register call gave no ``url_prefix`` (a ``url_prefix`` replaces it), and a parent's
+        own prefix is left to the parent's mount when something mounts the parent (the walk
+        baked it into the child's mount prefix), so it is counted once."""
+        up = sm.Index(self._mounts)
+        out = []
+        for m in self._mounts:
+            par = self._own.get(m.parent) if m.parent else None
+            baked = par[0] if par and m.parent[0] == m.path else ""  # same file: in m.prefix
+            rest = m.prefix
+            if baked and up.parents(m.parent) and m.prefix.startswith(baked.rstrip("/")):
+                rest = m.prefix[len(baked.rstrip("/")) :]  # the parent's own is added above
+            own = self._own.get(m.child)
+            if (
+                own is not None
+                and own[1] == "o"
+                and rest in ("", baked if rest == m.prefix else "")
+            ):
+                rest = sr.join(rest, own[0])  # no url_prefix on the register call
+            out.append(m if rest == m.prefix else m._replace(prefix=rest))
+        return out
+
     def finish(self) -> None:
         """Every file is linked: put each entry's route under the mounts above it."""
         out = []
         idx = sm.Index(self._mounts)  # once: every entry looks its router up in it
+        idx_own = sm.Index(self._with_own())  # for a Blueprint made in another file
         for e, ref in zip(self.entries, self._refs, strict=True):
             routes = [e.route]
             if ref is not None and e.route:  # one entry per URL a mounted router answers at
                 found = sm.prefixes(ref, idx)
-                own = self._own.get(ref) if ref[0] != e.path else None  # another file's router
+                own, tail = self._own.get(ref), e.route
+                if own is not None and ref[0] == e.path:  # the walk baked the own prefix in
+                    pre = own[0].rstrip("/") + "/"
+                    tail = e.route[len(pre) - 1 :] if e.route.startswith(pre) else ""
+                    own = own if own[1] == "o" and tail else None  # replaceable only if stripped
                 if own is None:
                     routes = list(dict.fromkeys(sm.route(p, e.route) for p in found))
                 elif own[1] == "o":  # Flask: a registered url_prefix replaces the own one
-                    routes = list(dict.fromkeys(sm.route(p or own[0], e.route) for p in found))
+                    found = sm.prefixes(ref, idx_own) if idx.parents(ref) else [own[0]]
+                    routes = list(dict.fromkeys(sm.route(p, tail) for p in found))
                 else:  # a router's own prefix sits inside whatever mounts it
-                    inner = sm.route(own[0], e.route)
+                    inner = sm.route(own[0], tail)
                     routes = list(dict.fromkeys(sm.route(p, inner) for p in found))
             if e.route and self.lang == "typescript" and _is_nest(e):
                 for where, prefix in sorted(self._globals):
