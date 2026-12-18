@@ -55,5 +55,27 @@ class GoFlow(FlowBase):
         return ("sym", *member) if isinstance(member, tuple) else None
 
 
+_TEMPLATES = frozenset({"html/template", "text/template"})
+
+
+def _func_maps(linker, flow: GoFlow, out: Symbols) -> None:
+    """A function that returns ``template.FuncMap`` holds the map of functions a template
+    may call by name: its elements are used, but the library runs one only when a template
+    names it, so they are ``out.mapped`` - no path for reach, still a use for ``unused``."""
+    for rel, raw in linker.raws.items():
+        scopes = {
+            q
+            for q, x, y in raw["results"]
+            if y == "FuncMap" and linker.imports[rel].get(x) in _TEMPLATES
+        }
+        for rec in raw["refs"] if scopes else ():
+            val = flow.target(rel, rec) if rec[0] in scopes and rec[5] == "elem" else None
+            if val is not None and (rel, rec[0]) != (val[1], val[2]):
+                key = (rel, rec[0], val[1], val[2])
+                out.mapped[key] = out.mapped.get(key, 0) + 1
+
+
 def link(linker, out: Symbols, ext: str) -> None:
-    GoFlow(linker, out, ext).run()
+    flow = GoFlow(linker, out, ext)
+    flow.run()
+    _func_maps(linker, flow, out)

@@ -52,6 +52,8 @@ def _values_before(cached: Symbols, after: Symbols, rel: str) -> dict:
     """The value-use maps, ``rel``'s rows (by the file that uses the value) as cached."""
     refs = {k: n for k, n in after.refs.items() if k[0] != rel}
     refs.update({k: n for k, n in cached.refs.items() if k[0] == rel})
+    mapped = {k: n for k, n in after.mapped.items() if k[0] != rel}
+    mapped.update({k: n for k, n in cached.mapped.items() if k[0] == rel})
     flows: dict = {}
     for src, keep in ((after.flows, lambda r: r[0] != rel), (cached.flows, lambda r: r[0] == rel)):
         for param, rows in src.items():
@@ -67,6 +69,7 @@ def _values_before(cached: Symbols, after: Symbols, rel: str) -> dict:
     escapes.update({n: at for n, at in cached.escapes.items() if at[0] == rel})
     return {
         "refs": refs,
+        "mapped": mapped,
         "flows": {p: r for p, r in flows.items() if r},
         "pcalls": {p: n for p, n in pcalls.items() if n},
         "escapes": escapes,

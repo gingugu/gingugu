@@ -11,10 +11,10 @@ from .. import symbols_refs
 from ..surface_records import KEYS
 from ..surface_records import valid as surface_valid
 from ..symbols_walk import is_qual
-from . import factory_records, go_promote, go_symbols_iface
+from . import factory_records, go_promote, go_symbols_chain, go_symbols_iface
 
 _KINDS = {"function", "method", "class"}
-_FORMS = {"t", "c", "?"}
+_FORMS = {"t", "c", "k", "?"}
 MAX_PATH = 512
 
 
@@ -61,7 +61,14 @@ def is_type(r: object) -> bool:
         return False
     if r[2] == "?":
         return is_qual(r[0], module_ok=True) and ident(r[1]) and r[3] == "" and r[4] == ""
-    return is_qual(r[0], module_ok=True) and ident(r[1]) and ident(r[3], True) and ident(r[4])
+    if r[2] == "k":  # a chain: y is "f.m" - the root function and the methods applied to it
+        parts = r[4].split(".") if isinstance(r[4], str) else []
+        return len(parts) >= 2 and all(map(ident, parts)) and _typed(r)
+    return _typed(r) and ident(r[4])
+
+
+def _typed(r: list) -> bool:
+    return is_qual(r[0], module_ok=True) and ident(r[1]) and ident(r[3], True)
 
 
 def is_result(r: object) -> bool:
@@ -95,6 +102,10 @@ _OPTIONAL = {  # newer than the first cached walks: absent from an older record
     "ifaces": go_symbols_iface.is_iface,
     "arities": go_symbols_iface.is_arity,
     "embeds": go_promote.is_embed,
+    "kcalls": go_symbols_chain.is_kcall,
+    "ifres": is_field,
+    "rets": go_symbols_chain.is_ret,
+    "lits": go_symbols_chain.is_lit,
 }
 _CHECKS = {
     "fields": is_field,

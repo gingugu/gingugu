@@ -50,10 +50,15 @@ class Graph(dict):
 def _registered(sym: Symbols) -> dict:
     """``sym.refs`` less the handler each route registration hands to its framework:
     the framework calls it as its own entry, so the scope that registers it gains no
-    edge to it (a plain callback to a library still does)."""
+    edge to it (a plain callback to a library still does), and less ``sym.mapped``."""
     from .symbols import MODULE, enclosing
 
     refs = dict(sym.refs)
+    for key, n in sym.mapped.items():  # a template func map: used, but no path for reach
+        if key in refs:
+            refs[key] -= n
+            if refs[key] <= 0:
+                del refs[key]
     for e in sym.entries:
         if e.inline or not e.nodes:
             continue

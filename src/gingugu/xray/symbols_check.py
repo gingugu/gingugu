@@ -163,5 +163,6 @@ def _use_ok(data: dict) -> bool:
         ("sqlc", _is_sqlc),
         ("virtual", _is_edge),
         ("capped", _is_capped),
+        ("mapped", _is_edge),
     )
     return all(isinstance(data[k], list) and all(map(f, data[k])) for k, f in checks)
