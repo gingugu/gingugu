@@ -186,7 +186,7 @@ def _repo(m: route_map.RouteMap, limit: int) -> dict:
             "unserved": len(m.unserved),
             "uncalled": sum(1 for k in groups if k not in hits),
             "complete": m.complete,
-            **({"catch_all_only": len(rest)} if rest else {}),  # present only when nonzero
+            "catch_all_only": len(rest),  # calls only a catch-all route serves
         },
     }
 
