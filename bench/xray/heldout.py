@@ -56,8 +56,8 @@ def _surface(root: str) -> dict:
     """Every entry, uncapped: the tool's answer stops at its row cap (200), which
     would hide the zero-reach entries of a big repo (they sort last)."""
     from gingugu.config import load_config
-    from gingugu.xray.lang import is_test
     from gingugu.xray import hook_common, local, surface, surface_tool, table_map
+    from gingugu.xray.lang import is_test
 
     repo = local.root(root)
     state = load_config().db_path.parent / "hook-sessions"
