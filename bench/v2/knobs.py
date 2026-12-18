@@ -88,19 +88,26 @@ def prepare(
     piece_depth: int | None = None,
     limit: int = 10,
     created_before: str | None = None,
+    bm25_weights: tuple[float, ...] | None = None,
+    match: str | None = None,
 ) -> Prepared | None:
     """``depth`` FTS rows (to locate a deep target); pieces for the top ``piece_depth``.
+
+    ``bm25_weights`` (title, content, about) re-weights FTS5's bm25 columns; None is
+    production's unweighted ``bm25(memories_fts)``. ``match`` overrides the FTS MATCH
+    string only; the query vector, piece terms and phrase pairs keep ``query``.
 
     Pieces only ever score cohort members, so ``piece_depth`` must cover the
     largest cohort any knob will ask for; it defaults to ``depth``.
     """
-    match = build_match_query(query)
+    match = match or build_match_query(query)
     if match is None:
         return None
     filters, params = build_filters(namespace_id=namespace_id, created_before=created_before)
     where = " AND ".join(["memories_fts MATCH ?", *filters])
+    bm25 = "bm25(memories_fts" + "".join(f", {float(x)}" for x in bm25_weights or ()) + ")"
     rows = conn.execute(
-        f"SELECT {COLUMNS}, bm25(memories_fts) AS bm25_score FROM memories_fts "
+        f"SELECT {COLUMNS}, {bm25} AS bm25_score FROM memories_fts "
         f"JOIN memories m ON m.rowid = memories_fts.rowid WHERE {where} "
         "ORDER BY bm25_score LIMIT ?",
         [match, *params, max(depth, limit, phrase_rank.PHRASE_DEPTH)],
@@ -125,9 +132,12 @@ def prepare(
         [embedder.dim, *params],
     ):
         prep.head_sims[r["id"]] = emb.cosine(qvec, emb.unpack(r["embedding"]))
-    for mid, vec in cohort_vectors(
-        conn, embedder, query, sorted(prep.bm25[: piece_depth or depth])
-    ).items():
+    # Production chooses pieces on the cohort AFTER phrase promotion, so a holder
+    # promoted from below ``piece_depth`` must have its piece too.
+    full = prep.phrase_total >= phrase_rank.MIN_PAIRS
+    promotable = {m for m, h in prep.phrase_hits.items() if full and h == prep.phrase_total}
+    pieced = set(prep.bm25[: piece_depth or depth]) | promotable
+    for mid, vec in cohort_vectors(conn, embedder, query, sorted(pieced)).items():
         prep.piece_sims[mid] = emb.cosine(qvec, vec)
     return prep
 
