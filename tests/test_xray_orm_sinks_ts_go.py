@@ -47,10 +47,12 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("MEMORY_DB_PATH", str(tmp_path / "x.db"))
 
 
-def _sinks(tmp_path, files) -> dict[str, list[dict]]:
-    """handler -> its reach rows, over every entry."""
+def _sinks(tmp_path, files) -> dict[tuple, list[dict]]:
+    """(entry index, name, handler) -> its reach rows, over every entry. Keyed per
+    entry: inline TS routes all have the handler "<module>", so a handler key kept
+    only the last route's rows."""
     out = surface_tool.answer(str(_repo(tmp_path, files)), None, 200)
-    return {e["handler"]: e["reach"] for e in out["entries"]}
+    return {(i, e.get("name"), e["handler"]): e["reach"] for i, e in enumerate(out["entries"])}
 
 
 def _names(rows) -> set[str]:
