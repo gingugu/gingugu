@@ -24,6 +24,8 @@ _DEV_TOOLS, _SERVED, _ZERO_REACH_TOOLS = _KEY["dev_tools"], _KEY["served"], _KEY
 _DEAD, _TEST_ONLY_DEFS, _LIVE = _KEY["dead"], _KEY["test_only_defs"], _KEY["live"]
 _MAYBE_EXTERNAL = _KEY["maybe_external"]
 # 2026-12-18 retest (memories a88b51c0, 40cd3b69): value flow, re-exports, escape, rest routes.
+# POST /token/release is a true zero: DerivedTokens.release pops an in-memory dict under a
+# lock - no IO, no catalogued sink - so it sits in true_zero, not factory_routes.
 _ESCAPES_AT, _BOUND, _FACTORY = _KEY["escapes_at"], _KEY["bound_routes"], _KEY["factory_routes"]
 _TRUE_ZERO, _CLASS_VALUE, _REEXPORT = (
     _KEY["true_zero"],

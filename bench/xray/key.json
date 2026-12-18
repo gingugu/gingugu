@@ -99,12 +99,12 @@
  },
  "factory_routes": [
   "POST /token/derive",
-  "POST /token/release",
   "GET /ui/api/{rest:path}"
  ],
  "true_zero": [
   "http OPTIONS (route not literal) src/gingugu/webui.py",
-  "main __main__ .claude/hooks/session_start.py"
+  "main __main__ .claude/hooks/session_start.py",
+  "http POST /token/release src/gingugu/serve.py"
  ],
  "class_value_entry": [
   "main __main__ ui/api.py",
