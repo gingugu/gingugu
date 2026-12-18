@@ -12,7 +12,8 @@ Records (lists, so a JSON round trip is the identity):
   ``x.y()`` on a bare name, "s" is ``this.y()`` in a class, ``x`` being the class.
   Any other shape (chains, ``super()``, ``import()``) is only counted in ``other``.
 - entries, sql, mounts: the X7d surface records of ``ts_surface_walk`` (see
-  ``surface_records``).
+  ``surface_records``); factories: ``factory_records``.
+- refs, params: values used as values and def parameters (``ts_symbols_refs``).
 - decls:  ``[scope, name]``, a variable declared by name (``ts_surface_mounts``); a
   ``module.exports = x`` is an export record of the default.
 - type:   ``[scope, var, form, x, y]``, the forms of ``ts_symbols_types``.
@@ -32,6 +33,7 @@ from ..symbols_walk import MODULE, is_qual
 from . import ts_parse
 from .ts_surface_mounts import module_export
 from .ts_surface_walk import Surface
+from .ts_symbols_refs import TsRefs
 from .ts_symbols_types import UNKNOWN, text, type_ref, value_ref
 from .ts_symbols_valid import valid
 
@@ -67,6 +69,7 @@ class _Records:
         self.exports: list[list] = []
         self.other = 0
         self.surface = Surface()
+        self.refs = TsRefs()
 
     def result(self) -> dict:
         entries, sql, mounts = self.surface.result()
@@ -77,7 +80,10 @@ class _Records:
             "types": self.types,
             "rets": self.rets,
             "exports": self.exports,
-            "other": self.other,
+            "other": self.other + self.refs.dropped,
+            "refs": self.refs.refs,
+            "params": self.refs.params,
+            "factories": self.surface.factory_records(),
             "entries": entries,
             "sql": sql,
             "mounts": mounts,
@@ -244,6 +250,7 @@ def walk(tree) -> dict:
             rec.params(node, inner or MODULE)
             if name:
                 rec.surface.mounts.params(node, inner)
+            rec.refs.function(node, inner, body_cls, bool(name))
             stack.extend((c, inner, None, body_cls, None) for c in reversed(kids))
             continue
         if name and kind == "class":
@@ -258,6 +265,7 @@ def walk(tree) -> dict:
         if t == "variable_declarator":
             rec.surface.declarator(node, scope)
             value = node.child_by_field_name("value")
+            rec.refs.assigned(value, scope, cls)
             var = _ident(node.child_by_field_name("name"))
             if value is not None and value.type in _EXPRS and var is not None:
                 for c in reversed(kids):
@@ -271,10 +279,17 @@ def walk(tree) -> dict:
             if node.parent is not None and node.parent.type == "program":
                 rec.surface.export(node)
         elif t in ("call_expression", "new_expression"):
+            before = len(rec.calls)
             rec.call(node, scope, cls)
+            rec.refs.call(node, scope, cls, before if len(rec.calls) > before else -1)
             if t == "call_expression":
                 rec.surface.call(node, scope, cls)
+        elif t == "return_statement":
+            rec.refs.returned(next(iter(node.named_children), None), scope, cls)
+        elif t in ("object", "array"):
+            rec.refs.stray(node, scope, cls)
         elif t == "assignment_expression":
+            rec.refs.assigned(node.child_by_field_name("right"), scope, cls)
             exported = module_export(node)
             if exported:
                 rec.exports.append(["default", "", exported])

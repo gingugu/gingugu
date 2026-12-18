@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from .. import surface_link
 from ..symbols import MODULE, Symbols
+from . import factory_link, ts_flow
 from .ts_exports import EXT, Modules
 from .ts_mount_values import Values
 from .ts_resolve import Resolver
@@ -192,7 +193,13 @@ class _Linker:
         col = surface_link.Collector("typescript", out.defs, route_of)
         values = Values(self.raws, self.mods)
         for rel, raw in self.raws.items():
-            col.file(rel, raw)
+
+            def resolve(r: list, rel=rel):
+                t = self._call(rel, r)
+                return t[1:] if isinstance(t, tuple) else None
+
+            file_raw, wrappers = factory_link.promote(raw, resolve)
+            col.file(rel, file_raw)
             for rec in raw["calls"]:
                 target = self._call(rel, rec)
                 node = target[1:] if isinstance(target, tuple) else None
@@ -206,13 +213,11 @@ class _Linker:
                     key = (rel, rec[0], target[1], target[2])
                     if (key[0], key[1]) != (key[2], key[3]):
                         out.edges[key] = out.edges.get(key, 0) + 1
-
-            def resolve(r: list, rel=rel):
-                t = self._call(rel, r)
-                return t[1:] if isinstance(t, tuple) else None
-
+            start = len(col.entries)
             col.close(rel, resolve, values)
+            factory_link.attach(col, start, wrappers)
         col.finish()
+        ts_flow.link(self, out, EXT)
         out.sinks, out.entries = col.sinks, col.entries
         return out
 

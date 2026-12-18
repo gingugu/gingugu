@@ -24,6 +24,7 @@ import re
 from .. import surface_catalog as cat
 from .. import surface_records as rec
 from ..symbols_walk import MODULE
+from . import factory_records
 from . import go_surface_mounts as mnt
 from . import go_surface_route as route
 from .go_surface_route import args as _args
@@ -185,7 +186,21 @@ def _wrapped(call) -> tuple | None:
     return None
 
 
-def _handlers(call, label: str, scope: str, env: route.Env) -> list[list]:
+def _callee(call) -> tuple[str, str, str] | None:
+    """``(form, x, y)`` of what ``call`` calls: ``f`` or ``x.f`` on a bare name."""
+    f = call.child_by_field_name("function")
+    if f is not None and f.type == "identifier":
+        return "n", _txt(f), ""
+    op = f.child_by_field_name("operand") if f is not None else None
+    if f is not None and f.type == "selector_expression" and op is not None:
+        if op.type == "identifier":
+            return "a", _txt(op), _txt(f.child_by_field_name("field"))
+    return None
+
+
+def _handlers(call, label: str, scope: str, env: route.Env, found: list[list]) -> list[list]:
+    """The entry records of one registering call; its wrapping callee, if the last
+    argument is a call, goes to ``found`` (``factory_records``)."""
     args, line = _args(call), _line(call)
     if not route.is_route(label, args):
         return []
@@ -207,6 +222,9 @@ def _handlers(call, label: str, scope: str, env: route.Env) -> list[list]:
         if wrapped is not None:
             out.append([scope, label, *wrapped[:3], line, *wrapped[3:]])
     recv = mnt.recv_of(label, env)
+    if last is not None and last.type == "call_expression" and _callee(last) is not None:
+        made = [scope, label, *_callee(last), line, method, path, recv]
+        found.extend([made] if factory_records.is_factory(made, "go") else [])
     out = [r + [method, path, recv] for r in out]
     return [r for r in out if rec.is_entry(r, "go")]
 
@@ -215,6 +233,7 @@ def surface(root, pkg: str, scopes: dict) -> dict:
     """``{"entries": [...], "sql": [...], "mounts": [...]}`` in source order; ``scopes`` maps each
     function node's ``(start_byte, end_byte)`` to the qual the symbol walk gave it."""
     entries: list[list] = []
+    factories: list[list] = []
     sql: list[list] = []
     mounts: list[list] = []
     cache: dict[tuple, _Assigns] = {}
@@ -241,7 +260,7 @@ def surface(root, pkg: str, scopes: dict) -> dict:
             if f is not None and f.type == "selector_expression":
                 label = _chain(f)
                 if label and cat.entry_kind("go", label):
-                    entries.extend(_handlers(node, label, scope, env))
+                    entries.extend(_handlers(node, label, scope, env, factories))
                 if _txt(f.child_by_field_name("field")) in cat.SQL_METHODS["go"]:
                     key = (fn.start_byte, fn.end_byte) if fn is not None else ()
                     if key not in cache:
@@ -249,4 +268,9 @@ def surface(root, pkg: str, scopes: dict) -> dict:
                     if _flag(node, cache[key]):
                         sql.append([scope, _line(node)])
         stack.extend((c, scope, fn, env) for c in reversed(node.children))
-    return {"entries": entries, "sql": sql, "mounts": mounts}
+    return {
+        "entries": entries,
+        "sql": sql,
+        "mounts": mounts,
+        "factories": factories[: factory_records.MAX_PER_FILE],
+    }

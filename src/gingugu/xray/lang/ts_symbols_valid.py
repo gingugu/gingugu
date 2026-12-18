@@ -6,8 +6,9 @@ identifier chain; a record of any other shape sends the file to be parsed again.
 
 from __future__ import annotations
 
-from .. import surface_records
+from .. import surface_records, symbols_refs
 from ..symbols_walk import is_qual
+from . import factory_records
 
 _KINDS = {"function", "method", "class"}
 
@@ -69,15 +70,19 @@ _CHECKS = {
     "rets": _ret,
     "exports": _export,
     "decls": _decl,
+    "refs": symbols_refs.is_ref,
+    "params": symbols_refs.is_params,
 }
 
 
 def valid(raw: object) -> bool:
     """Whether ``raw`` is exactly the shape ``ts_symbols_walk.walk`` returns."""
-    keys = {*_CHECKS, "other", *surface_records.KEYS}
+    keys = {*_CHECKS, "other", "factories", *surface_records.KEYS}
     if not isinstance(raw, dict) or set(raw) != keys or not _int(raw["other"]):
         return False
-    return surface_records.valid(raw, "typescript") and all(
+    ok = surface_records.valid(raw, "typescript") and factory_records.valid(raw, "typescript")
+    ok = ok and all(
         isinstance(raw[k], list) and all(isinstance(r, list) and f(r) for r in raw[k])
         for k, f in _CHECKS.items()
     )
+    return ok and symbols_refs.sites_in_range(raw)

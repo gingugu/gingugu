@@ -23,6 +23,7 @@ import re
 from .. import surface_catalog as cat
 from .. import surface_route as sr
 from ..symbols_walk import is_qual
+from . import ts_surface_factory as fac
 from . import ts_surface_next as tn
 from . import ts_surface_route as tr
 from .ts_surface_mounts import MountScan
@@ -99,6 +100,8 @@ class Surface:
 
     def __init__(self) -> None:
         self.entries: list[list] = []
+        self.factories: list[list] = []  # see factory_records
+        self._fpending: list[tuple[list, str]] = []
         self._sql: list[tuple[int, str, int, object]] = []
         self._decls: dict[tuple[str, str], list] = {}
         self._memo: dict[tuple[str, str], bool] = {}  # filled only in ``result``, post-walk
@@ -166,9 +169,11 @@ class Surface:
         if label and cat.entry_kind("typescript", label):
             self._entry(label, args.named_children, scope, cls, line)
         elif label and self.mounts.maybe(label):  # a router only if the file declares it so
-            start = len(self.entries)
+            start, fstart = len(self.entries), len(self.factories)
             self._entry(label, args.named_children, scope, cls, line)
-            self.mounts.pending(self.entries[start:], label.split(".")[0])
+            root = label.split(".")[0]
+            self.mounts.pending(self.entries[start:], root)
+            self._fpending.extend((f, root) for f in self.factories[fstart:])
         elif fn.type == "member_expression":
             chain = tr.chained(node)
             for verb, call in chain[2] if chain else []:
@@ -207,27 +212,31 @@ class Surface:
             if a.type in _FUNCS:
                 span = (a.start_point[0] + 1, a.end_point[0] + 1)
                 self.entries.append([scope, label, "i", "", "", line, *span, method, route, recv])
-        ref = self._handler_ref(args[-1], cls) if args else None
+        last = args[-1] if args else None
+        ref = fac.handler_ref(last, cls) if last is not None else None
         if ref is not None:
             self.entries.append([scope, label, *ref, line, 0, 0, method, route, recv])
+        elif last is not None and last.type == "call_expression":
+            self._wrapped(last, label, scope, cls, (line, method, route, recv))
 
-    @staticmethod
-    def _handler_ref(node, cls: str | None) -> tuple[str, str, str] | None:
-        if node.type == "identifier":
-            return ("n", text(node), "") if _ident(text(node)) else None
-        if node.type != "member_expression":
-            return None
-        obj, prop = node.child_by_field_name("object"), node.child_by_field_name("property")
-        if obj is None or prop is None or prop.type != "property_identifier":
-            return None
-        y = text(prop)
-        if not _ident(y):
-            return None
-        if obj.type == "identifier" and _ident(text(obj)):
-            return "a", text(obj), y
-        if obj.type == "this" and cls is not None:
-            return "s", cls, y
-        return None
+    def _wrapped(self, call, label: str, scope: str, cls: str | None, site: tuple) -> None:
+        """A handler argument that is a call: the handler inside it, and the callee."""
+        line, method, route, recv = site
+        found = fac.unwrap(call, cls)
+        if found is not None:
+            form, x, y, start, end = found
+            self.entries.append([scope, label, form, x, y, line, start, end, method, route, recv])
+        via = fac.callee(call, cls)
+        if via is not None:
+            self.factories.append([scope, label, *via, line, method, route, recv])
+
+    def factory_records(self) -> list[list]:
+        """The ``factories`` records, once ``result`` has settled which receivers are routers."""
+        gone = {id(f) for f, name in self._fpending if name not in self.mounts.routers}
+        for f, name in self._fpending:
+            if id(f) not in gone:
+                f[1], f[8] = f"router.{f[1].rsplit('.', 1)[-1]}", self.mounts.recv([name], f[0])
+        return [f for f in self.factories if id(f) not in gone]
 
     def _unsafe(self, arg, scope: str) -> bool:
         try:
