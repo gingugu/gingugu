@@ -59,6 +59,27 @@ class Symbols:
     pcalls: dict[Param, list[Node]] = field(default_factory=dict)  # who calls that parameter
     escapes: dict[Node, tuple[str, int]] = field(default_factory=dict)  # class -> external site
     sqlc: list[SqlConst] = field(default_factory=list)  # who names a module's SQL constant
+    failed: tuple[str, ...] = ()  # languages whose linking raised: their call graph is missing
+
+
+def link_failed(sym: Symbols, out: dict) -> dict:
+    """``out`` marked incomplete, with the languages that failed to link, if any.
+
+    A clean graph leaves ``out`` untouched (no ``link_failed`` key); a failed one adds the
+    key, sets ``complete`` False and prefixes ``text`` with a warning, so a missing call
+    graph is never read as an empty answer.
+    """
+    if not sym.failed:
+        return out
+    langs = ", ".join(sym.failed)
+    warn = (
+        f"WARNING: the {langs} call graph failed to link; its callers, reach and "
+        "unused rows are missing (see the server log)"
+    )
+    marked = {**out, "link_failed": list(sym.failed), "complete": False}
+    if "text" in marked:
+        marked["text"] = f"{warn}\n{marked['text']}"
+    return marked
 
 
 def to_json(sym: Symbols) -> dict:
@@ -79,6 +100,7 @@ def to_json(sym: Symbols) -> dict:
         "pcalls": [[*p, *n] for p, ns in sym.pcalls.items() for n in ns],
         "escapes": [[*n, *at] for n, at in sym.escapes.items()],
         "sqlc": [list(r) for r in sym.sqlc],
+        "failed": list(sym.failed),
     }
 
 
@@ -210,7 +232,7 @@ def _use_ok(data: dict) -> bool:
 def from_json(data: object) -> Symbols | None:
     """The cache form back, or None for any shape ``to_json`` never writes (untrusted)."""
     keys = {"defs", "edges", "resolved", "external", "unresolved", "sinks", "entries"}
-    use = {"refs", "flows", "pcalls", "escapes", "sqlc"}  # a graph from before value use has none
+    use = {"refs", "flows", "pcalls", "escapes", "sqlc", "failed"}  # older graphs lack these
     if not isinstance(data, dict) or not keys <= set(data) <= keys | use:
         return None
     data = {**{k: [] for k in use}, **data}
@@ -230,6 +252,9 @@ def from_json(data: object) -> Symbols | None:
         return None
     if not _use_ok(data):
         return None
+    failed = data["failed"]
+    if not (isinstance(failed, list) and all(isinstance(f, str) and f.isalnum() for f in failed)):
+        return None
     return Symbols(
         defs={p: {q: (d[0], d[1], d[2]) for q, d in qs.items()} for p, qs in defs.items()},
         edges={(e[0], e[1], e[2], e[3]): e[4] for e in edges},
@@ -243,6 +268,7 @@ def from_json(data: object) -> Symbols | None:
         pcalls=_group(data["pcalls"], lambda p: (p[3], p[4])),
         escapes={(e[0], e[1]): (e[2], e[3]) for e in data["escapes"]},
         sqlc=[(r[0], r[1], r[2], r[3], r[4], r[5]) for r in data["sqlc"]],
+        failed=tuple(failed),
     )
 
 

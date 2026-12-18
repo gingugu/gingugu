@@ -18,9 +18,9 @@ logger = logging.getLogger(__name__)
 
 
 def contained(lang: str, link: Callable[..., Symbols], *args: Any) -> Symbols:
-    """``link(*args)``, or an empty graph if it raises; the failure is logged."""
+    """``link(*args)``, or an empty graph naming ``lang`` in ``failed`` if it raises (logged)."""
     try:
         return link(*args)
     except Exception:  # noqa: BLE001 - any linker bug, RecursionError included
         logger.warning("x-ray: %s symbol linking failed; no call graph for it", lang, exc_info=True)
-        return Symbols()
+        return Symbols(failed=(lang,))

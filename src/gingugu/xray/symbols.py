@@ -229,6 +229,7 @@ def merge(a: Symbols, b: Symbols) -> Symbols:
         pcalls={**a.pcalls, **{p: n for p, n in b.pcalls.items() if is_valid_path(p[0])}},
         escapes={**a.escapes, **{n: at for n, at in b.escapes.items() if is_valid_path(n[0])}},
         sqlc=a.sqlc + b.sqlc,
+        failed=tuple(sorted({*a.failed, *b.failed})),
     )
 
 

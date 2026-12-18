@@ -8,6 +8,7 @@ proxy, like ``brief.answer``.
 from __future__ import annotations
 
 from . import hook_common, local, symbols
+from .symbols_model import link_failed
 
 MAX_LIMIT = 200
 MAX_CANDIDATES = 20
@@ -49,12 +50,13 @@ def answer(
         sym, rel, symbol, limit=min(max(0, limit), MAX_LIMIT), offset=max(0, offset)
     )
     if out is None:
-        return {
+        miss = {
             "ok": False,
             "error": f"no definition '{symbol}' in {rel}",
             "candidates": _candidates(sym, rel, symbol),
         }
-    return {
+        return link_failed(sym, miss)
+    done = {
         "ok": True,
         **out,
         "coverage": {
@@ -64,3 +66,4 @@ def answer(
         },
         "caveat": CAVEAT,
     }
+    return link_failed(sym, done)
