@@ -135,6 +135,8 @@ def test_hooks_are_byte_identical_on_a_fancy_terminal(hook, tmp_path):
         "MEMORY_XRAY_ENV": "off",
         "MEMORY_XRAY_DOCS": "off",
         "MEMORY_XRAY_ROUTES": "off",
+        "MEMORY_XRAY_DEPS": "off",  # dep_hook.BUDGET_S, added after this list (X8)
+        "MEMORY_XRAY_TABLES": "off",  # table_hook.BUDGET_S, likewise
     }
     (tmp_path / "home").mkdir()
     # Each run gets its own data dir: hooks keep per-session state ("first read gets a map").
