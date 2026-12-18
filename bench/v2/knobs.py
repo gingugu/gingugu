@@ -36,6 +36,14 @@ class Knobs:
     cohort: int = sp.SEMANTIC_COHORT
     entrant_cap: int = sp.ENTRANT_CAP
     floor: float = sp._SEMANTIC_ENTRY_MIN
+    # How an ENTRANT (a memory outside the keyword pool) is scored. Production
+    # uses its head vector; phase 1 measures pieces beyond the cohort:
+    # "max_piece" = best of head and every piece, "lex_piece" = the lexically
+    # chosen piece (keyword matches past the pool only; others keep the head).
+    entrant_vec: str = "head"
+    # Phase 1: re-rank the top ``phrase_depth`` FTS rows by how many of the
+    # query's adjacent word pairs they hold verbatim (0 = off, production).
+    phrase_depth: int = 0
 
 
 DEFAULT = Knobs()
@@ -51,6 +59,9 @@ class Prepared:
     filters: list[str]
     filter_params: list[object]
     rows: dict[str, sqlite3.Row] = field(default_factory=dict)
+    max_piece_sims: dict[str, float] = field(default_factory=dict)  # best piece, every row
+    lex_deep_sims: dict[str, float] = field(default_factory=dict)  # lexical piece, deep FTS
+    phrase_hits: dict[str, int] = field(default_factory=dict)  # query bigrams held, deep FTS
 
 
 @dataclass
@@ -117,7 +128,7 @@ def _semantic_ranks(prep: Prepared, k: Knobs, pool: list[str]) -> dict[str, int]
     in_pool = set(pool)
     cands, entrants = [], []
     for mid, head in prep.head_sims.items():
-        sim = prep.piece_sims.get(mid, head) if mid in cohort else head
+        sim = prep.piece_sims.get(mid, head) if mid in cohort else _entrant_sim(prep, k, mid, head)
         if mid in cohort:
             cands.append((mid, sim))
         elif mid in in_pool:
@@ -128,6 +139,14 @@ def _semantic_ranks(prep: Prepared, k: Knobs, pool: list[str]) -> dict[str, int]
     sims = cands + entrants[: k.entrant_cap]
     sims.sort(key=lambda x: x[1], reverse=True)
     return {mid: i + 1 for i, (mid, _) in enumerate(sims)}
+
+
+def _entrant_sim(prep: Prepared, k: Knobs, mid: str, head: float) -> float:
+    if k.entrant_vec == "max_piece":
+        return max(head, prep.max_piece_sims.get(mid, head))
+    if k.entrant_vec == "lex_piece":
+        return prep.lex_deep_sims.get(mid, prep.piece_sims.get(mid, head))
+    return head
 
 
 def _fuse(bm25: dict[str, int], sem: dict[str, int], k: Knobs) -> dict[str, float]:
@@ -155,7 +174,14 @@ def rank(
 ) -> Trace:
     # The FTS pool is max(cohort, limit) deep in production; a bigger cohort
     # knob therefore also deepens the BM25 pool, exactly as it would in src.
-    pool = prep.bm25[: max(knobs.cohort, limit)]
+    order = prep.bm25
+    if knobs.phrase_depth:
+        head = sorted(
+            enumerate(order[: knobs.phrase_depth]),
+            key=lambda x: (-prep.phrase_hits.get(x[1], 0), x[0]),
+        )
+        order = [mid for _, mid in head] + order[knobs.phrase_depth :]
+    pool = order[: max(knobs.cohort, limit)]
     bm25 = {mid: i + 1 for i, mid in enumerate(pool)}
     sem = _semantic_ranks(prep, knobs, pool)
     fused = _fuse(bm25, sem, knobs)
