@@ -21,6 +21,7 @@ from .brief import _safe
 from .hook_common import _show
 from .lang import is_test
 from .symbols import label
+from .symbols_model import link_failed
 
 ACTIONS = ("surface",)
 MAX_LIMIT = 200
@@ -161,4 +162,5 @@ def answer(
             "unreached": len(data["unreached"]),
         },
     }
-    return {"ok": True, **out, "text": render(out, repo.name), "caveat": CAVEAT}
+    done = {"ok": True, **out, "complete": True, "text": render(out, repo.name), "caveat": CAVEAT}
+    return link_failed(sym, done)

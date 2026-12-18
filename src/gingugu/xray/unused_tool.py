@@ -22,6 +22,7 @@ from pathlib import Path
 from . import dep_usage, hook_common, local, unused_refs
 from .hook_common import _show
 from .lang import is_test
+from .symbols_model import link_failed
 
 _TS_EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts")
 ACTIONS = ("unused",)
@@ -243,4 +244,5 @@ def answer(
     start, limit = max(0, offset), min(max(0, limit), MAX_LIMIT)
     out = {"unused": found[start : start + limit], "totals": totals}
     out["complete"] = not totals["unchecked"]
-    return {"ok": True, **out, "text": render(out, repo.name), "caveat": CAVEAT}
+    done = {"ok": True, **out, "text": render(out, repo.name), "caveat": CAVEAT}
+    return link_failed(sym, done)
