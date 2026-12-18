@@ -4,7 +4,7 @@ _Last updated: 2026-12-17 (0.65.0 released; X-ray self-test: `unused`, `importer
 
 ## In Flight
 
-**Vectorized cosine scans (2026-12-17, feature/numpy-semantic-scan; rebuild #4 latency; RELEASED in 0.65.0).**
+**Vectorized cosine scans (2026-12-17, #254, merged; rebuild #4 latency; RELEASED in 0.65.0).**
 Profiled first: `embeddings.cosine` was 81% of `search()` time, ~6,100 per-row Python calls
 per search on the 6,354-memory snapshot. New `vector_scan.cosine_many` (one float64 numpy
 pass, built-in floats out, overrides for cohort pieces) replaces the loops in
@@ -17,7 +17,7 @@ query as a list of float32, so the old loop ran float32-mixed math (up to 8.6e-7
 the scan is float64. Recall sweep 104 -> 39 ms over 2,028 memories. Tests:
 `tests/test_vector_scan.py`, `tests/test_recall_sweep_scan.py`.
 
-**X-ray self-test, security review fixes (2026-12-17, across the three self-test branches; local, not pushed; RELEASED in 0.65.0).**
+**X-ray self-test, security review fixes (2026-12-17, across the three self-test PRs #251-#253, merged; RELEASED in 0.65.0).**
 A `security-reviewer` pass on the stack found no injection, traversal, env-value leak or
 cross-namespace exposure, and seven resource and hygiene findings, all fixed with tests
 (`tests/test_xray_hostile_deps_env.py`, `tests/test_xray_resolve_overlay.py`,
@@ -33,7 +33,7 @@ streams `git grep` under a 64 MB cap per batch and a tracked timer kill, batches
 `unused_tool` splits lines as tokenize does; `store.importers` pages by `limit`/`offset`, at most
 200 files. Self-test still 21/21; suite 6174 passed.
 
-**X-ray self-test, PR3: unused, importers, summary (2026-12-17, feature/xray-selftest-unused, stacked on feature/xray-selftest-calls-routes; local, not pushed; RELEASED in 0.65.0).**
+**X-ray self-test, PR3: unused, importers, summary (2026-12-17, #253, merged; RELEASED in 0.65.0).**
 Self-test 15/20 -> 21/21 (check U4 added; the answer key moved from `bench/xray/checks.py` to
 `bench/xray/key.json`, because a code file naming a dead fixture is a text reference that `unused` rightly
 counts). The four things the dead-code scan had to build outside X-ray: `overview` gains `test_only` and
@@ -53,7 +53,7 @@ description moved to `handlers/xray_doc.py` (`handlers/xray.py` back under 300 l
 Specs first (unit C), a minion implemented, reviewed on the main thread. Tests: unit C specs for
 `test_only`, `importers`, `summary` and `unused` (handler, proxy and CLI wiring).
 
-**X-ray self-test, PR2: calls, routes, script imports (2026-12-17, feature/xray-selftest-calls-routes, stacked on feature/xray-selftest-env-deps; local, not pushed; RELEASED in 0.65.0).**
+**X-ray self-test, PR2: calls, routes, script imports (2026-12-17, #252, merged; RELEASED in 0.65.0).**
 Self-test 9/20 -> 15/20. A Python file in a directory with no `__init__.py` (outside the repo root and
 `src/`) now imports its siblings first (`ModuleIndex.view`), as Python's `sys.path` does for a script.
 The call graph walks base classes across files (`symbols_mro.py`, `MAX_MRO` 16, each base resolved in the
@@ -71,7 +71,7 @@ implemented, reviewed on the main thread; one spec error of mine (route display 
 Tests: `tests/test_xray_source_roots.py` (fixtures moved off the script dir), the unit B specs for
 inheritance, fields, constants, route tables and `http.server`.
 
-**X-ray self-test, PR1: env, tables, deps, entries (2026-12-17, feature/xray-selftest-env-deps; local, not pushed; RELEASED in 0.65.0).**
+**X-ray self-test, PR1: env, tables, deps, entries (2026-12-17, #251, merged; RELEASED in 0.65.0).**
 The 2026-12-17 dead-code scan of this repo found `code_xray` wrong on real code in ways its
 fixture tests cannot show, so `bench/xray` (`uv run python -m bench.xray [--out F] [--compare F]
 [--rescore]`) now runs every action in-process on a checkout, records counts, flagged names and
@@ -92,9 +92,7 @@ feed cannot shift a row. Specs first (unit A), implemented by a minion, reviewed
 Tests: `tests/test_xray_env_indirect.py`, `test_xray_tables_prose.py`, `test_xray_deps_usage.py`,
 `test_xray_entries_config.py`.
 
-**RRF fusion k=10, semantic weight 0.75 (2026-12-17, feature/rrf-fusion; rebuild #4; RELEASED in 0.65.0).**
-
-**FTS query drops filler words (2026-12-17, #250, merged; unreleased; rebuild #4 lead 1; RELEASED in 0.65.0).**
+**FTS query drops filler words (2026-12-17, #250, merged; rebuild #4 lead 1; RELEASED in 0.65.0).**
 `search.build_match_query` drops `chunking.QUERY_STOPWORDS` from the OR-ed FTS query,
 keeping all tokens if only stopwords remain; it feeds `search()` and `search_listing`.
 Measured first (`bench/v2/stopwords_ab.py`, paired CIs, base = RRF k=10/0.75): track B
@@ -105,7 +103,7 @@ LongMemEval M recall_all@10 0.798 -> 0.811, multi-session all@10 0.636 -> 0.669.
 `tests/test_fts_stopwords.py`, `tests/test_bench_v2_stopwords.py`; `tests/test_search.py`'s
 operator-quoting check now uses NEAR (`or` is a stopword).
 
-**RRF fusion k=10, semantic weight 0.75 (2026-12-17, #249, merged; unreleased; rebuild #4; RELEASED in 0.65.0).**
+**RRF fusion k=10, semantic weight 0.75 (2026-12-17, #249, merged; rebuild #4; RELEASED in 0.65.0).**
 `search._RRF_K` 60 -> 10 and new `_SEMANTIC_WEIGHT` 0.75 in `_fuse_ranks` (max score
 normalized to `(1 + w)`), chosen by measurement: Phase 0 attribution (fusion lost 120
 of 148 BM25 #1 hits), Phase A grid (k 1-20 x w 0.5-1.0 on track D live + LongMemEval),
@@ -121,7 +119,7 @@ and the tuning rig (`bench/v2/knobs.py`, `ci.py`, `sweep.py`, `phase0_d.py`,
 `tests/test_bench_v2_probes.py`; `tests/test_recall_limit_invariance.py`'s tie test now pins
 equal weights, since a weighted fusion no longer ties a swapped rank pair by construction.
 
-**memory_context resume field + max_chars budget (2026-12-17, #248, merged; unreleased; RELEASED in 0.65.0).**
+**memory_context resume field + max_chars budget (2026-12-17, #248, merged; RELEASED in 0.65.0).**
 `memory_context` moved to `handlers/context_tool.py` (`recall.py` keeps `memory_recall`); new
 `context_resume.find_resumes` and `handlers/context_budget.fit_payload`. The response gains
 `resume: {namespace: full memory}` (tags `resume` + `start-here`, newest live head of the
@@ -133,9 +131,9 @@ max 58.3K chars, 0.9% past Claude Code's 50K spill; after, resume delivered 276/
 older resume notes ranked, max 39,981, 0 spills, ranked+pinned per load 42.1 -> 39.6.
 `/sink-the-ship` now teaches that note (tags `resume,start-here,session-end`, supersedes the
 previous one) and `shipped.py` registers the skill so plain `init` refreshes a stock copy
-(`tests/test_sink_the_ship_resume.py`). Tests: `tests/test_context_resume_budget.py`, `tests/test_context_budget_log.py`. Unreleased.
+(`tests/test_sink_the_ship_resume.py`). Tests: `tests/test_context_resume_budget.py`, `tests/test_context_budget_log.py`.
 
-**Bench v2 track D (2026-12-17, #247, merged; unreleased; RELEASED in 0.65.0).**
+**Bench v2 track D (2026-12-17, #247, merged; RELEASED in 0.65.0).**
 `bench/v2/probes.py` wires the v1 unique-phrase probes into v2: stages `mine-d`/`score-d`
 (and `all`), closed-world scoring (every non-target is grade 0, so no judge and $0),
 blocks per phrase position (head/middle/tail), every probe by default (`--n-d` samples;
@@ -147,7 +145,7 @@ hybrid MRR 0.206 vs BM25 0.223 vs dense 0.091; R@10 0.429 vs 0.465; dense falls 
 the lexically-selected pieces; the gap is the next retrieval target (rebuild item #4).
 Tests: `tests/test_bench_v2_probes.py`.
 
-**Prompt hook skips subagent hand-backs (2026-12-17, #246, merged; unreleased; RELEASED in 0.65.0).**
+**Prompt hook skips subagent hand-backs (2026-12-17, #246, merged; RELEASED in 0.65.0).**
 `recall_gate.strip_notifications` strips `<agent-message from="...">` blocks as well as
 `<task-notification>` (one tag list, one regex; attributes allowed, matching close tag
 required, an unclosed block dropped to the end), so both callers - `prompt_hook._recall`
