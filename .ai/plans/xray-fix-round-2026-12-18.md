@@ -134,6 +134,60 @@ foreign base. That reverses a pinned decision; decide on held-out precision of t
   `literals()` to report each literal's start offset (a new `literal_spans`, keeping
   `literals` as is).
 
+### ORM and DB-client sinks (unit 7)
+
+Held-out census of call sites (git grep, 11 repos): SQLAlchemy/SQLModel session ops
+dify ~15.6k, langflow ~2.9k (`async with session_scope() as session`), mealie ~450,
+FastAPI template 43; Django `Model.objects` paperless ~3.2k, linkding ~550, plus
+`.save()` ~500/~240; Sequelize statics outline ~2k and instance calls ~1k; TypeORM
+`getRepository(E).m()` Flowise ~320; Go `database/sql` memos ~100; xorm through
+`db.GetEngine(ctx)` gitea ~1k; Prisma umami ~60. knex, gorm, sqlx, ent: ~0.
+
+Decisions:
+
+- **A sink needs a typed receiver, never a name.** `x.save()` on an untyped or non-ORM
+  value stays an unresolved call (guards pin it). The receiver's class comes from
+  annotations (and `Annotated[T, ...]` aliases), constructors (also as `with` items), a
+  call on `sessionmaker[T]`, a `with` on a repo function annotated
+  `(Async)Generator[T]`/`Iterator[T]`/`ContextManager[T]`, a field set from a typed
+  parameter, a module-level variable imported from another module, and catalogued
+  field types of external classes (`flask_sqlalchemy.SQLAlchemy.session` ->
+  `scoped_session`). TS adds a `bases` record; Go types struct fields.
+- **Inherited ORM methods.** A repo class whose bases reach an external ORM base
+  (`django.db.models.Model`, Sequelize `Model`, TypeORM `BaseEntity`): a method the
+  repo does not define resolves to `<base>.<m>`; Django's `objects` is the Manager.
+  Manager getters (`get`, `create`, `first`...) and Sequelize finders return an instance.
+- **Writes and reads both count**, each with a `mode` - `write`, `read`, or `query`
+  (an arbitrary statement: `execute`, `QueryContext`, `raw`). Reads are exposure.
+- **Certainty.** Typed and inherited sinks are certain. One pattern tier, labelled:
+  the chain `<x>.getRepository(<Class>).<m>()` in a file importing `typeorm` is
+  `typeorm.Repository.<m>?`; tool rows say `"certain": false`, text `(by pattern)`.
+- **Not this round (measured gap):** gitea's xorm behind its own `Engine` interface
+  (`db.GetEngine(ctx).Where(...).Find(...)`, ~1k sites). An interface method has no
+  definition to type, and guessing by name is what the design refuses.
+- Catalogue: names are the dotted import path plus class and method
+  (`sqlmodel.Session.add`, `django.db.models.Manager.filter`,
+  `sequelize-typescript.Model.findAll`, `@prisma/client.PrismaClient.*.create`,
+  `database/sql.DB.QueryContext`); category `db`; a method -> mode table per family.
+  Tool rows carry `mode` only for these sinks (absent on X7c `db:<table>` rows).
+
+### `unused` text references (unit 8)
+
+Root cause (measured on outline): git grep with many `-e` patterns tries each pattern
+against every line and, with `-o`, starts over across the list after each hit - cost
+~ patterns x matches. Not `-w` (no change without it), not size: 24 names sharing
+"on" went 0.09 s (3) -> 0.65 s (6) -> 2.0 s (12) -> 6.5 s (24), and the lowercase batch
+(`on`, `open`, `out`, `path`, `options`) ran past 120 s. A single PCRE alternation took
+0.10 s, but `-P` is not in every git build.
+
+Fix: no grep. `git ls-files -z -- <code specs>` (the only git call), read each file once
+(skip symlinks, missing, binary by git's NUL-in-8000-bytes rule, files over
+`MAX_FILE_BYTES` 8 MB), count `[A-Za-z0-9_]+` words in a set. Same counts as git grep
+(0 differences on gingugu and linkding); outline 0.58 s, langflow 1.9 s, dify 4.4 s.
+Budgets (`MAX_SCAN_BYTES` 1 GB, `DEADLINE_S` 30 s) end the pass early with *unchecked*
+names, never an error. `count(..., stats=)` reports files, bytes and git calls, so the
+cost shape is testable.
+
 ## Red tests (this branch)
 
 | File | Tests | Covers |
@@ -143,6 +197,9 @@ foreign base. That reverses a pinned decision; decide on held-out precision of t
 | tests/test_xray_unused_escape.py | 5 (4 red, 1 guard) | E, Python/TS/Go |
 | tests/test_xray_value_flow_ts_go.py | 5 red | A/B/C + factories + wrappers, TS and Go |
 | tests/test_xray_routes_rest.py | 9 (7 red, 2 guards) | F, Go subtree, G |
+| tests/test_xray_orm_sinks_py.py | 7 (6 red, 1 guard) | unit 7, Python |
+| tests/test_xray_orm_sinks_ts_go.py | 5 (3 red, 2 guards) | unit 7, TS/JS and Go |
+| tests/test_xray_unused_refs_cost.py | 6 (4 red, 2 guards) | unit 8: cost shape, budgets, skips |
 | bench/xray checks V1-V5, U5, R3 | 7 red (21 old pass) | the same on gingugu itself |
 
 A guard passes today and must still pass after: it pins what the fix must not do
@@ -170,8 +227,21 @@ A guard passes today and must still pass after: it pins what the fix must not do
 6. **U6 unused escape (E)** - linkers' `escapes` (Python in U3's linker file, TS/Go in
    U5's) consumed by unused_tool.py. Tests: test_xray_unused_escape.py, check U5. After
    U3 and U5.
-7. **U7 docs + caveats** - .ai/memory.md (grant_named drift + module rows),
-   .ai/specs/01-architecture.md, docs/, CHANGELOG, README tool text. Last.
+7. **U7 ORM / DB-client sinks** - surface_catalog.py (+ a new `surface_orm.py` for the
+   class/method/mode tables), the typing additions in symbols_member.py / symbols.py
+   (Python), ts_symbols*.py (TS `bases`, client classes, the getRepository pattern),
+   go_symbols*.py (struct field types), surface_tool.py (`mode`, `certain`). Tests:
+   test_xray_orm_sinks_py.py, test_xray_orm_sinks_ts_go.py. Python half after U3, TS/Go
+   half after U5.
+8. **U8 unused text references** - unused_refs.py rewritten as one pass. Tests:
+   test_xray_unused_refs_cost.py, test_xray_unused*.py stay green. Independent; start now.
+9. **U9 docs + caveats** - .ai/memory.md (grant_named drift + module rows),
+   .ai/specs/01-architecture.md, docs/, CHANGELOG, README tool text, the surface caveat
+   (by value, mode, by pattern). Last.
+
+Order: **now, in parallel: U1, U2, U8.** Then U3 (rebased on U1). Then U4 and U5 in
+parallel. Then U6 and U7 (Python half can start right after U3; TS/Go half after U5).
+U9 last. Held-out after-run and the blind sample once U1-U8 are merged.
 
 Main thread between units: read every diff (specs pin behaviour, not cost); full suite
 (`uv run pytest -n auto`); self-test `python -m bench.xray`; held-out after-run.
@@ -205,9 +275,8 @@ What the baseline says beyond this round:
   `reach_first` and gingugu checks, and the zero-reach class on its precision (is a
   "reaches nothing" claim true *given the catalogue*), not on its count. An ORM/DB-client
   catalogue is the next round's biggest lever.
-- **`unused` fails outright on dify, langflow and outline**: `git grep took over 60s`
-  (unused_refs.py: 500 `-w -F` patterns per batch, a timeout fails the whole action;
-  outline is only 2.9k files). It needs its own unit.
+- **`unused` fails outright on dify, langflow and outline**: `git grep took over 60s`.
+  Root-caused and in this round as unit 8.
 
 ## Held-out validation
 
