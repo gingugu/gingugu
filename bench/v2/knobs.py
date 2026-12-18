@@ -16,7 +16,7 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass, field
 
-from gingugu import decay
+from gingugu import decay, phrase_rank
 from gingugu import embeddings as emb
 from gingugu import search as search_mod
 from gingugu import semantic_pool as sp
@@ -41,12 +41,13 @@ class Knobs:
     # "max_piece" = best of head and every piece, "lex_piece" = the lexically
     # chosen piece (keyword matches past the pool only; others keep the head).
     entrant_vec: str = "head"
-    # Phase 1: re-rank the top ``phrase_depth`` FTS rows by how many of the
-    # query's adjacent word pairs they hold verbatim (0 = off, production).
-    phrase_depth: int = 0
+    # Re-rank the top ``phrase_depth`` FTS rows by how many of the query's
+    # adjacent word pairs they hold verbatim (0 = off; production: phrase_rank).
+    phrase_depth: int = phrase_rank.PHRASE_DEPTH
     # Only a row holding at least this share of the query's pairs is promoted
     # (and at least 2 pairs); below it the row keeps its BM25 place.
-    phrase_min: float = 0.0
+    # (0.0 = promote on any pair; production promotes only every-pair holders).
+    phrase_min: float = 1.0
 
 
 DEFAULT = Knobs()
@@ -102,9 +103,16 @@ def prepare(
         f"SELECT {COLUMNS}, bm25(memories_fts) AS bm25_score FROM memories_fts "
         f"JOIN memories m ON m.rowid = memories_fts.rowid WHERE {where} "
         "ORDER BY bm25_score LIMIT ?",
-        [match, *params, max(depth, limit)],
+        [match, *params, max(depth, limit, phrase_rank.PHRASE_DEPTH)],
     ).fetchall()
     prep = Prepared([r["id"] for r in rows], {}, {}, filters, params, {r["id"]: r for r in rows})
+    grams = phrase_rank.query_bigrams(query)
+    prep.phrase_total = len(grams)
+    if grams:
+        prep.phrase_hits = {
+            r["id"]: phrase_rank.phrase_hits(grams, f"{r['title'] or ''} {r['content'] or ''}")
+            for r in rows
+        }
     if embedder is None or not getattr(embedder, "enabled", False):
         return prep
     qvec = embedder.encode(query)
@@ -180,7 +188,9 @@ def rank(
     # knob therefore also deepens the BM25 pool, exactly as it would in src.
     order = prep.bm25
     if knobs.phrase_depth:
-        need = max(2, knobs.phrase_min * prep.phrase_total) if knobs.phrase_min else 1
+        need = 1
+        if knobs.phrase_min:
+            need = max(phrase_rank.MIN_PAIRS, knobs.phrase_min * prep.phrase_total)
 
         def hits(mid: str) -> int:
             h = prep.phrase_hits.get(mid, 0)

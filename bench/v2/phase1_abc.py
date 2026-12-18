@@ -80,7 +80,6 @@ def main() -> None:
             )  # fmt: skip
         if prep is not None and prep.head_sims:
             p1.fill_pieces(conn, prep, emb.encode(q.query), q.query)
-            p1.fill_phrases(prep, q.query)
         for n, k in CANDIDATES.items():
             t = None if prep is None else rank(conn, prep, k, weights=w, decay_lambda=DECAY_LAMBDA)
             ranked[n][q.id] = [] if t is None else t.final

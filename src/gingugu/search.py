@@ -28,6 +28,7 @@ from . import decay
 from .chunking import QUERY_STOPWORDS
 from .embeddings import EmbeddingProvider
 from .models import Confidence, Memory
+from .phrase_rank import PHRASE_DEPTH, reorder
 from .search_common import COLUMNS, build_filters
 from .semantic_pool import ENTRANT_CAP, SEMANTIC_COHORT, semantic_pool
 from .supersession import collapse_superseded
@@ -175,7 +176,10 @@ def search(
         "ORDER BY bm25_score "
         "LIMIT ?"
     )
-    rows = conn.execute(sql, [match, *filter_params, pool_size]).fetchall()
+    # Read deeper than the pool so a verbatim-phrase holder past BM25 rank 40 can
+    # be promoted into it (see `phrase_rank`); the pool is cut after the re-order.
+    fetched = conn.execute(sql, [match, *filter_params, max(pool_size, PHRASE_DEPTH)]).fetchall()
+    rows = reorder(fetched, query)[:pool_size]
 
     # BM25 ranking: rows are already ordered ascending by bm25_score
     # (more negative = better match), so position is the rank (1-indexed).

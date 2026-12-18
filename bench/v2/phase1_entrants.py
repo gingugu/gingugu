@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sqlite3
 import sys
 import time
@@ -28,7 +27,7 @@ from pathlib import Path
 import numpy as np
 
 from gingugu import search as search_mod
-from gingugu.chunking import QUERY_STOPWORDS, choose_piece, query_terms
+from gingugu.chunking import choose_piece, query_terms
 from gingugu.config import _DEFAULT_WEIGHTS
 from gingugu.embedding_text import embedding_input
 
@@ -104,37 +103,10 @@ def fill_pieces(conn: sqlite3.Connection, prep: Prepared, qvec, query: str) -> N
             prep.lex_deep_sims[r["id"]] = by_mid[r["id"]].get(sp[chosen][0], 0.0)
 
 
-_TOK = re.compile(r"\w+", re.UNICODE)
-
-
-def query_bigrams(query: str) -> set[tuple[str, str]]:
-    """Adjacent word pairs of the query, minus pairs that are both filler."""
-    toks = [t.lower() for t in _TOK.findall(query)]
-    return {
-        (a, b)
-        for a, b in zip(toks, toks[1:], strict=False)
-        if not (a in QUERY_STOPWORDS and b in QUERY_STOPWORDS)
-    }
-
-
-def fill_phrases(prep: Prepared, query: str, depth: int = 200) -> None:
-    grams = query_bigrams(query)
-    prep.phrase_total = len(grams)
-    if not grams:
-        return
-    for mid in prep.bm25[:depth]:
-        row = prep.rows.get(mid)
-        if row is None:
-            continue
-        toks = [t.lower() for t in _TOK.findall(f"{row['title']} {row['content']}")]
-        prep.phrase_hits[mid] = len(grams & set(zip(toks, toks[1:], strict=False)))
-
-
 def _rank_all(conn, prep, query, embedder, ns=None):
     w = dict(_DEFAULT_WEIGHTS)
     qvec = embedder.encode(query)
     fill_pieces(conn, prep, qvec, query)
-    fill_phrases(prep, query)
     prod = search_mod.search(
         conn, query=query, namespace_id=ns, limit=10, weights=w,
         decay_lambda=DECAY_LAMBDA, embedder=embedder,
