@@ -168,6 +168,8 @@ def is_ext(rec: object) -> bool:
         return False
     if kind == "pathy" and form == "v":  # a variable the value derives from (symbols_path)
         return y == ""
+    if kind == "pathy" and form == "f":  # a field ``x.y`` of a variable
+        return isinstance(y, str) and y.isidentifier()
     if form == "c":  # ``x(...)()``: only a ``made`` has it
         return kind == "made" and y == ""
     return (form == "n" and y == "") or (form == "a" and isinstance(y, str) and y.isidentifier())

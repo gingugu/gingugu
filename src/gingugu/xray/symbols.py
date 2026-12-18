@@ -125,11 +125,17 @@ class _Linker:
 
     def _typed(self, rel: str, caller: str, var: str, types: dict, binds: dict):
         """(found, class) for ``var`` in ``caller`` or a scope enclosing it."""
+        found = False
         for scope in self._scopes(rel, caller):
             rec = types.get((scope or MODULE, var))
             if rec is not None:
-                return True, self._class(rel, scope or MODULE, rec, binds)
-        return False, None
+                cls = self._class(rel, scope or MODULE, rec, binds)
+                if cls is not None:
+                    return True, cls
+                found = True
+                break
+        made = self.ext.made_class(rel, caller, var, types, binds)  # var = f() with f -> T
+        return (True, made) if made is not None else (found, None)
 
     def _call(self, rel: str, rec: list, types: dict, binds: dict) -> tuple | str | None:
         caller, form, x, y = rec[0], rec[1], rec[2], rec[3]
