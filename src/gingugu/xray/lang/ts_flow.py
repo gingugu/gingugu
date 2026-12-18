@@ -21,6 +21,9 @@ class TsFlow(FlowBase):
     def ctor(self, cls: tuple) -> tuple | None:
         return self.L._member(cls, "constructor")
 
+    def class_object(self, rel: str, rec: list) -> bool:
+        return rec[1] == "n" and not self.L._typed(rel, rec[0], rec[2])[0]
+
     def escape_ok(self, rel: str, call: list) -> bool:
         from .ts_symbols import JS_GLOBALS
 

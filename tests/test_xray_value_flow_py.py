@@ -206,9 +206,7 @@ def test_a_class_passed_to_an_external_constructor_reaches_its_methods():
         ),
     }
     r = _reach(files)  # the __main__ block is an inline entry: its key is "<module>"
-    assert r["<module>"] == [
-        ("subprocess.run", ("main", "build", "Handler", "Handler.do_GET"), True)
-    ]
+    assert r["<module>"] == [("subprocess.run", ("main", "build", "Handler.do_GET"), True)]
 
 
 def test_plain_calls_are_not_marked_by_value():
