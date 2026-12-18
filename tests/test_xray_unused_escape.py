@@ -161,3 +161,50 @@ def test_go_a_value_passed_to_a_stdlib_call_escapes(tmp_path, env):
     assert rows["Handler.ServeHTTP"]["label"] == "maybe external"
     assert rows["Handler.ServeHTTP"]["escapes_at"] == "srv/srv.go:14"
     assert rows["Store.Grant"]["label"] == "tests only"
+
+
+INLINE = {
+    "app/__init__.py": "",
+    "app/plug.py": (
+        "class Widget:\n    def render(self):\n        pass\n"
+        "class Shown:\n    def show(self):\n        pass\n"
+        "class Kept:\n    def touch(self):\n        pass\n"
+    ),
+    "app/main.py": (
+        "from somelib import register\n"  # 1
+        "from app.plug import Kept, Shown, Widget\n"  # 2
+        "from app.local import keep\n"  # 3
+        "def build():\n"  # 4
+        "    register(Widget())\n"  # 5
+        "    print(Shown())\n"  # 6
+        "    keep(Kept())\n"  # 7
+        "if __name__ == '__main__':\n    build()\n"
+    ),
+    "app/local.py": "def keep(x):\n    return x\n",
+    "tests/test_plug.py": (
+        "from app.plug import Kept, Shown, Widget\n"
+        "def test_x():\n"
+        "    Widget().render()\n    Shown().show()\n    Kept().touch()\n"
+    ),
+}
+
+
+def test_an_instance_built_inline_as_an_external_argument_escapes(tmp_path, env):
+    """``register(Widget())`` hands the library an instance, the same as passing a
+    variable holding one. A builtin (``print``) or repo code (``keep``) is no escape."""
+    rows = _rows(tmp_path, INLINE)
+    assert rows["Widget.render"]["label"] == "maybe external"
+    assert rows["Widget.render"]["escapes_at"] == "app/main.py:5"
+    assert rows["Shown.show"]["label"] == "tests only"
+    assert rows["Kept.touch"]["label"] == "tests only"
+
+
+def test_the_linker_records_an_inline_instance_escape(tmp_path):
+    """The linker half of the rule above: ``escapes`` maps (path, class) to the
+    first (path, line) where it escapes."""
+    from gingugu.xray import extract
+
+    sym = extract.extract(_repo(tmp_path, INLINE)).symbols
+    assert sym.escapes.get(("app/plug.py", "Widget")) == ("app/main.py", 5)
+    assert ("app/plug.py", "Shown") not in sym.escapes
+    assert ("app/plug.py", "Kept") not in sym.escapes
