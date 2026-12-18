@@ -144,10 +144,10 @@ def run_abc(a) -> dict:
 
     from .abc_knobs import FTS_DEPTH, METRICS, _per_question
     from .pool import _namespace_ids
-    from .run import LockedCache, _c_labels, _pool_grades
+    from .run import LockedCache, _c_labels, _pool_grades, judge_all
     from .schema import load_questions
 
-    conn = sqlite3.connect(f"file:{a.db}?immutable=1", uri=True)
+    conn = sqlite3.connect(f"file:{a.db}?immutable=1", uri=True, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     emb = FastEmbedProvider()
     qs = [q for q in load_questions(a.data_dir / "questions.jsonl") if q.track in ("A", "B", "C")]
@@ -164,6 +164,17 @@ def run_abc(a) -> dict:
         ranked["b"][q.id], ranked["e"][q.id] = b, e
         bad += mis
     cache = LockedCache(a.data_dir / "judgments.jsonl")
+    if a.judge:
+        # The bench v2 lazy-judging path (run.stage_score): grade what no pool nominated.
+        todo = []
+        for q in qs:
+            new = {m for arm in ranked.values() for m in arm[q.id]}
+            new = sorted(m for m in new if cache.get(q.id, m, "sonnet") is None)
+            if new:
+                todo.append((q, new))
+        print(f"judging {sum(len(m) for _, m in todo)} pairs in {len(todo)} questions",
+              file=sys.stderr)  # fmt: skip
+        judge_all(conn, todo, model="sonnet", cache=cache, workers=a.workers)
     c_labels = _c_labels(a.data_dir)
     grades = {}
     for q in qs:
@@ -186,10 +197,13 @@ def main() -> None:
     ap.add_argument("--data-dir", type=Path)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--judge", action="store_true", help="abc: judge unjudged hits (quota)")
+    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--tag", default="")
     a = ap.parse_args()
     run = {"lme": run_lme, "d": run_d, "abc": run_abc}[a.track]
     report = run(a)
-    (a.out / f"phase1-stop-{a.track}.json").write_text(json.dumps(report, indent=1))
+    (a.out / f"phase1-stop-{a.track}{a.tag}.json").write_text(json.dumps(report, indent=1))
     print(json.dumps(report, indent=1))
 
 
