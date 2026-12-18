@@ -19,7 +19,9 @@ matter (a def that calls a parameter, or one enclosing such a def); everywhere e
 - a def that calls parameter ``p`` reaches the values bound to ``p`` where ``ctx``
   says it was entered from; with no ``ctx``, every value any site binds (the union).
 
-A path through a value edge is ``by_value``: it can run, not that it must.
+A path through a value edge is ``by_value``: it can run, not that it must. ``virtual``
+edges (a call on a repo interface, linked to each implementer) are followed like calls and
+mark the path ``by_interface``: one of the implementers runs, not necessarily this one.
 """
 
 from __future__ import annotations
@@ -37,6 +39,7 @@ class Graph(dict):
     the value-use maps ``surface.reach`` follows."""
 
     refs: dict[Node, list[Node]]
+    virt: dict[Node, list[Node]]  # a call on an interface -> each implementer's method
     flows: dict[tuple, list[tuple]]
     binds: dict[Node, list[tuple]]
     flow_at: dict[Node, set[tuple[str, int]]]
@@ -81,7 +84,9 @@ def build(sym: Symbols) -> Graph:
     g = Graph()
     for sp, sq, dp, dq in sorted(sym.edges):
         g.setdefault((sp, sq), []).append((dp, dq))
-    g.refs = {}
+    g.refs, g.virt = {}, {}
+    for sp, sq, dp, dq in sorted(sym.virtual):
+        g.virt.setdefault((sp, sq), []).append((dp, dq))
     g.span = _spans(sym)
     for sp, sq, dp, dq in sorted(_registered(sym)):
         g.refs.setdefault((sp, sq), []).append((dp, dq))
@@ -164,34 +169,38 @@ def _seeds(entry, n: Node, g: Graph) -> list[Ctx]:
     return [("s", entry.path, ln) for ln in sites] or [None]
 
 
-def walk(entry, g: Graph, max_via: int) -> dict[Node, tuple[int, tuple[str, ...], bool]]:
-    """node -> (hops, via, by_value) of the nearest way ``entry`` reaches it."""
+def walk(entry, g: Graph, max_via: int) -> dict[Node, tuple[int, tuple[str, ...], bool, bool]]:
+    """node -> (hops, via, by_value, by_interface) of the nearest way ``entry`` reaches it."""
     start = int(entry.inline)
-    first: dict[Node, tuple[int, tuple[str, ...], bool]] = {}
+    first: dict[Node, tuple[int, tuple[str, ...], bool, bool]] = {}
     seen: set[tuple] = set()
     queue: deque = deque()
     for n in entry.nodes:
         for ctx in _seeds(entry, n, g):
             if (n, ctx) not in seen:
                 seen.add((n, ctx))
-                queue.append((n, ctx, start, (n[1],), False))
+                queue.append((n, ctx, start, (n[1],), False, False))
 
-    def push(node: Node, ctx: Ctx, hops: int, via: tuple, byv: bool) -> None:
+    def push(node: Node, ctx: Ctx, hops: int, via: tuple, byv: bool, byi: bool) -> None:
         if (node, ctx) not in seen:
             seen.add((node, ctx))
-            queue.append((node, ctx, hops, via if len(via) >= max_via else via + (node[1],), byv))
+            extended = via if len(via) >= max_via else via + (node[1],)
+            queue.append((node, ctx, hops, extended, byv, byi))
 
     while queue:
-        node, ctx, hops, via, byv = queue.popleft()
-        first.setdefault(node, (hops, via, byv))
+        node, ctx, hops, via, byv, byi = queue.popleft()
+        first.setdefault(node, (hops, via, byv, byi))
         calls = g.get(node, ())
         for nxt in calls:
-            push(nxt, ("c", *node) if nxt in g.relevant else None, hops + 1, via, byv)
+            push(nxt, ("c", *node) if nxt in g.relevant else None, hops + 1, via, byv, byi)
+        for nxt in g.virt.get(node, ()):
+            if nxt not in calls:
+                push(nxt, ("c", *node) if nxt in g.relevant else None, hops + 1, via, byv, True)
         for nxt in g.refs.get(node, ()):
             if nxt not in calls:
                 keep = ctx if _nested(nxt, node) and nxt in g.relevant else None
-                push(nxt, keep, hops + 1, via, True)
+                push(nxt, keep, hops + 1, via, True, byi)
         for key in g.binds.get(node, ()):
             for val in _bound(g.flows[key], ctx):
-                push(val, None, hops + 1, via, True)
+                push(val, None, hops + 1, via, True, byi)
     return first

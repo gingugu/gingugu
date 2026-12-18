@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from .. import surface_records, symbols_refs
 from ..symbols_walk import is_qual
-from . import factory_records, ts_symbols_orm_walk
+from . import factory_records, ts_symbols_impls, ts_symbols_orm_walk
 
 _KINDS = {"function", "method", "class"}
 
@@ -78,9 +78,18 @@ _CHECKS = {
 
 
 def valid(raw: object) -> bool:
-    """Whether ``raw`` is exactly the shape ``ts_symbols_walk.walk`` returns."""
+    """Whether ``raw`` is exactly the shape ``ts_symbols_walk.walk`` returns (``impls``, newer
+    than the first cached walks, may be absent)."""
     keys = {*_CHECKS, "other", "factories", *surface_records.KEYS}
-    if not isinstance(raw, dict) or set(raw) != keys or not _int(raw["other"]):
+    if not isinstance(raw, dict) or not keys <= set(raw) <= keys | {"impls"}:
+        return False
+    if not _int(raw["other"]):
+        return False
+    impls = raw.get("impls", [])
+    if not (
+        isinstance(impls, list)
+        and all(isinstance(r, list) and ts_symbols_impls.is_impl(r) for r in impls)
+    ):
         return False
     ok = surface_records.valid(raw, "typescript") and factory_records.valid(raw, "typescript")
     ok = ok and all(

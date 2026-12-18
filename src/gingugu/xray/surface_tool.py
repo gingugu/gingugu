@@ -42,7 +42,12 @@ CAVEAT = (
     "field) is not followed; a route the source does not spell as a literal is shown as "
     "not literal. A path marked 'by value' goes through a function or class used as a "
     "value - a callback, a returned closure, a bound parameter, a class a library "
-    "instantiates: it can run, not that it must. Test files are left out."
+    "instantiates: it can run, not that it must. A path marked 'by interface' goes through "
+    "a call on an interface the repo declares (Go, TypeScript, Python), linked to every "
+    "repo type that implements the method (at most 16; past that the call is listed in "
+    "the symbol graph's capped calls and none are linked): one of them runs, not "
+    "necessarily this one. An interface from outside the repo (a library's, like an ORM "
+    "engine) is not followed yet. Test files are left out."
 )
 
 
@@ -58,6 +63,7 @@ def _reach(r: surface.Reach) -> dict:
         "via_cut": r.cut,
     }
     row = {**row, "by_value": True} if r.by_value else row
+    row = {**row, "by_interface": True} if r.by_interface else row
     row = {**row, "mode": r.mode} if r.mode else row
     return {**row, "certain": False} if orm.by_pattern(r.sink) else row
 
@@ -87,6 +93,7 @@ def _reach_line(r: dict) -> str:
         return f"{kind}{r['sink']} at {where} (in the handler){tail}"
     path = " > ".join(r["via"]) + (" > ..." if r["via_cut"] else "")
     path += ", by value" if r.get("by_value") else ""
+    path += ", by interface" if r.get("by_interface") else ""
     hops = f"{r['hops']} hop" + ("s" if r["hops"] > 1 else "")
     return f"{kind}{r['sink']} at {where} ({hops}: {path}){tail}"
 

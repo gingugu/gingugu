@@ -22,12 +22,14 @@ Records (lists, so a JSON round trip is the identity; lines are 1-based):
 - results: ``[qual, x, y]``, the declared first result type of a function.
 - entries, sql: the X7d records (``go_surface_walk``; shape in ``surface_records``);
   factories: ``factory_records``.
+- ifaces, arities: interface declarations and method arities (``go_symbols_iface``).
 - refs, params: values used as values and function parameters (``go_symbols_refs``).
 """
 
 from __future__ import annotations
 
 from ..symbols_walk import MODULE, is_qual
+from . import go_symbols_iface as iface
 from . import go_symbols_orm_walk as orm_walk
 from .go_surface_walk import surface
 from .go_symbols_refs import GoRefs
@@ -97,7 +99,9 @@ class _Walk:
     def __init__(self) -> None:
         self.pkg = ""
         self.out: dict[str, list] = {
-            k: [] for k in ("binds", "defs", "calls", "types", "results", "fields", "chains")
+            k: []
+            for k in ("binds", "defs", "calls", "types", "results", "fields", "chains")
+            + ("ifaces", "arities")
         }
         self.other = 0
         self.refs = GoRefs()
@@ -155,6 +159,8 @@ class _Walk:
         self.out["defs"].append([qual, kind, _line(node), node.end_point[0] + 1])
         if recv is not None:
             self.type(qual, _txt(recv), ("t", "", qual.split(".")[0]))
+        if node.type == "method_declaration" and len(self.out["arities"]) < iface.MAX_RECS * 8:
+            self.out["arities"].append([qual, iface.arity(node.child_by_field_name("parameters"))])
         self.params(node.child_by_field_name("parameters"), qual)
         self.refs.define(qual, node.child_by_field_name("parameters"))
         res = node.child_by_field_name("result")
@@ -220,6 +226,8 @@ class _Walk:
             if is_def(rec):
                 self.out["defs"].append(rec)
             self.out["fields"].extend(orm_walk.struct_fields(node, base_type))
+            got = iface.decl(node) if len(self.out["ifaces"]) < iface.MAX_RECS else None
+            self.out["ifaces"].extend([got] if got else [])
         elif t == "call_expression":
             self.call(node, scope)
         elif t == "return_statement" and scope is not None:

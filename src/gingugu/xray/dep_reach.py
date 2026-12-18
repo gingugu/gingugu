@@ -113,11 +113,14 @@ def _first_hit(e: Entry, adj, files: set[str]) -> dict | None:
     if e.path in files:
         return {"file": e.path, "hops": 0, "via": [label(e.handler)], "via_cut": False}
     start = int(e.inline)
-    for node, (hops, via, by_value) in surface_flow.reached(e, adj, surface.MAX_VIA).items():
+    for node, (hops, via, by_value, by_iface) in surface_flow.reached(
+        e, adj, surface.MAX_VIA
+    ).items():
         if node[0] in files:
             cut = hops + 1 - start > len(via)
             hit = {"file": node[0], "hops": hops, "via": [label(q) for q in via], "via_cut": cut}
-            return {**hit, "by_value": True} if by_value else hit
+            hit = {**hit, "by_value": True} if by_value else hit
+            return {**hit, "by_interface": True} if by_iface else hit
     return None
 
 

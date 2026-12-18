@@ -12,14 +12,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from . import surface_catalog as cat
-from . import surface_route as sr
-from .symbols_walk import is_qual
+from .symbols_check import (
+    _count,
+    _is_def,
+    _is_edge,
+    _is_entry,
+    _is_sink,
+    _qual,
+    _use_ok,
+)
 from .validate import is_valid_path
-
-_KINDS = ("function", "method", "class")
-MAX_LINE = 10_000_000  # a line number past any real file is a crafted one
-MAX_NAME = 512  # likewise a qualified name: rendered, so bounded
 
 Def = tuple[str, int, int]  # (kind, line, end)
 Key = tuple[str, str, str, str]  # (src path, src symbol, dst path, dst symbol)
@@ -27,6 +29,7 @@ Node = tuple[str, str]  # (path, qual)
 Sink = tuple[str, str, str, int]  # (path, caller qual, catalogue name, line)
 Param = tuple[str, str, str]  # (fn path, fn qual, parameter name)
 SqlConst = tuple[str, int, int, str, str, int]  # (const path, start, end, user path, scope, line)
+Capped = tuple[str, str, str, int]  # (path, caller qual, method, implementers)
 Flow = tuple[str, str, int, str, str]  # (site path, site qual, site line, value path, value qual)
 
 
@@ -59,6 +62,10 @@ class Symbols:
     pcalls: dict[Param, list[Node]] = field(default_factory=dict)  # who calls that parameter
     escapes: dict[Node, tuple[str, int]] = field(default_factory=dict)  # class -> external site
     sqlc: list[SqlConst] = field(default_factory=list)  # who names a module's SQL constant
+    # Interface dispatch (see ``symbols_virtual``): calls on a repo interface, kept apart from
+    # ``edges`` (which are calls the source names) and labelled "by interface" on every path.
+    virtual: dict[Key, int] = field(default_factory=dict)  # caller -> an implementer's method
+    capped: list[Capped] = field(default_factory=list)  # calls with more implementers than the cap
     failed: tuple[str, ...] = ()  # languages whose linking raised: their call graph is missing
 
 
@@ -100,116 +107,10 @@ def to_json(sym: Symbols) -> dict:
         "pcalls": [[*p, *n] for p, ns in sym.pcalls.items() for n in ns],
         "escapes": [[*n, *at] for n, at in sym.escapes.items()],
         "sqlc": [list(r) for r in sym.sqlc],
+        "virtual": [[*k, n] for k, n in sym.virtual.items()],
+        "capped": [list(c) for c in sym.capped],
         "failed": list(sym.failed),
     }
-
-
-def _count(v: object, low: int = 0) -> bool:
-    return isinstance(v, int) and not isinstance(v, bool) and low <= v <= MAX_LINE
-
-
-def _qual(v: object, module_ok: bool = False) -> bool:
-    return isinstance(v, str) and len(v) <= MAX_NAME and is_qual(v, module_ok=module_ok)
-
-
-def _is_def(d: object) -> bool:
-    return isinstance(d, list) and len(d) == 3 and d[0] in _KINDS and _count(d[1]) and _count(d[2])
-
-
-def _is_edge(e: object) -> bool:
-    return (
-        isinstance(e, list)
-        and len(e) == 5
-        and is_valid_path(e[0])
-        and is_valid_path(e[2])
-        and _qual(e[1], module_ok=True)
-        and _qual(e[3])
-        and _count(e[4], 1)
-    )
-
-
-def _is_param(p: list) -> bool:
-    return is_valid_path(p[0]) and _qual(p[1]) and _qual(p[2]) and "." not in p[2]
-
-
-def _is_flow(f: object) -> bool:
-    return (
-        isinstance(f, list)
-        and len(f) == 8
-        and _is_param(f[:3])
-        and is_valid_path(f[3])
-        and _qual(f[4], module_ok=True)
-        and _count(f[5])
-        and is_valid_path(f[6])
-        and _qual(f[7])
-    )
-
-
-def _is_pcall(p: object) -> bool:
-    return isinstance(p, list) and len(p) == 5 and _is_param(p[:3]) and _is_node(p[3:])
-
-
-def _is_escape(e: object) -> bool:
-    return (
-        isinstance(e, list)
-        and len(e) == 4
-        and is_valid_path(e[0])
-        and _qual(e[1])
-        and is_valid_path(e[2])
-        and _count(e[3])
-    )
-
-
-def _is_sqlc(r: object) -> bool:
-    return (
-        isinstance(r, list)
-        and len(r) == 6
-        and is_valid_path(r[0])
-        and _count(r[1])
-        and _count(r[2])
-        and is_valid_path(r[3])
-        and _qual(r[4], module_ok=True)
-        and _count(r[5])
-    )
-
-
-def _is_sink(s: object) -> bool:
-    return (
-        isinstance(s, list)
-        and len(s) == 4
-        and is_valid_path(s[0])
-        and _qual(s[1], module_ok=True)
-        and cat.category(s[2]) is not None
-        and _count(s[3])
-    )
-
-
-def _is_node(n: object) -> bool:
-    return isinstance(n, list) and len(n) == 2 and is_valid_path(n[0]) and _qual(n[1], True)
-
-
-def _is_direct(d: object) -> bool:
-    return isinstance(d, list) and len(d) == 2 and cat.category(d[0]) is not None and _count(d[1])
-
-
-def _is_entry(e: object) -> bool:
-    if not (isinstance(e, list) and len(e) == 10 and isinstance(e[2], str)):
-        return False
-    path, label, kind, line, handler, nodes, direct, inline, method, route = e
-    return (
-        sr.is_method(method)
-        and sr.is_route(route)
-        and is_valid_path(path)
-        and cat.is_label(label)
-        and kind in cat.KINDS
-        and _count(line)
-        and _qual(handler, module_ok=True)
-        and isinstance(inline, bool)
-        and isinstance(nodes, list)
-        and all(_is_node(n) for n in nodes)
-        and isinstance(direct, list)
-        and all(_is_direct(d) for d in direct)
-    )
 
 
 def _entry(e: list) -> Entry:
@@ -218,21 +119,19 @@ def _entry(e: list) -> Entry:
     return Entry(e[0], e[1], e[2], e[3], e[4], nodes, direct, e[7], e[8], e[9])
 
 
-def _use_ok(data: dict) -> bool:
-    checks = (
-        ("refs", _is_edge),
-        ("flows", _is_flow),
-        ("pcalls", _is_pcall),
-        ("escapes", _is_escape),
-        ("sqlc", _is_sqlc),
-    )
-    return all(isinstance(data[k], list) and all(map(f, data[k])) for k, f in checks)
-
-
 def from_json(data: object) -> Symbols | None:
     """The cache form back, or None for any shape ``to_json`` never writes (untrusted)."""
     keys = {"defs", "edges", "resolved", "external", "unresolved", "sinks", "entries"}
-    use = {"refs", "flows", "pcalls", "escapes", "sqlc", "failed"}  # older graphs lack these
+    use = {
+        "refs",
+        "flows",
+        "pcalls",
+        "escapes",
+        "sqlc",
+        "virtual",
+        "capped",
+        "failed",
+    }  # older graphs lack these
     if not isinstance(data, dict) or not keys <= set(data) <= keys | use:
         return None
     data = {**{k: [] for k in use}, **data}
@@ -268,6 +167,8 @@ def from_json(data: object) -> Symbols | None:
         pcalls=_group(data["pcalls"], lambda p: (p[3], p[4])),
         escapes={(e[0], e[1]): (e[2], e[3]) for e in data["escapes"]},
         sqlc=[(r[0], r[1], r[2], r[3], r[4], r[5]) for r in data["sqlc"]],
+        virtual={(e[0], e[1], e[2], e[3]): e[4] for e in data["virtual"]},
+        capped=[(c[0], c[1], c[2], c[3]) for c in data["capped"]],
         failed=tuple(failed),
     )
 
