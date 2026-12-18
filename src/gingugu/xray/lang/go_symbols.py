@@ -26,6 +26,7 @@ from .. import surface_link
 from ..symbols import Symbols
 from ..symbols_walk import MODULE
 from . import factory_link, go_flow
+from .go_symbols_orm import GoOrm
 from .go_symbols_value import value_resolver
 
 _EXT = "external"
@@ -72,6 +73,7 @@ class _Linker:
         self.local: dict[str, dict[tuple[str, str], list | None]] = {}
         self.imports: dict[str, dict[str, str]] = {}
         self._index()
+        self.orm = GoOrm(self)  # typed database-client receivers
 
     def _index(self) -> None:
         for rel, r in self.raws.items():
@@ -223,7 +225,8 @@ class _Linker:
             for rec in r["calls"]:
                 target = self._call(rel, rec)
                 node = target if isinstance(target, tuple) else None
-                col.call(rel, rec, node, self._ext_name(rel, rec) if target == _EXT else None)
+                ext = self._ext_name(rel, rec) if target == _EXT else None
+                col.call(rel, rec, node, ext or (self.orm.name(rel, rec) if not node else None))
                 if target == _EXT:
                     out.external += 1
                 elif target is None:
@@ -233,6 +236,9 @@ class _Linker:
                     key = (rel, rec[0], target[0], target[1])
                     if (key[0], key[1]) != (key[2], key[3]):
                         out.edges[key] = out.edges.get(key, 0) + 1
+            for rec in r["chains"]:  # x.f.m(): a client held in a struct field
+                if (name := self.orm.chain(rel, rec)) is not None:
+                    col.call(rel, [rec[0], "a", rec[2], rec[3], rec[4]], None, name)
             start = len(col.entries)
             col.close(rel, resolve, value)
             factory_link.attach(col, start, wrappers)

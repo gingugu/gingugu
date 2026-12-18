@@ -70,7 +70,30 @@ def is_result(r: object) -> bool:
     )
 
 
+def is_field(r: object) -> bool:
+    return (
+        isinstance(r, list)
+        and len(r) == 4
+        and ident(r[0])
+        and ident(r[1])
+        and ident(r[2], True)
+        and ident(r[3])
+    )
+
+
+def is_chain(r: object) -> bool:
+    if not (isinstance(r, list) and len(r) == 5 and r[1] == "f"):
+        return False
+    parts = r[3].split(".") if isinstance(r[3], str) else []
+    ok = (
+        is_qual(r[0], module_ok=True) and ident(r[2]) and len(parts) == 2 and all(map(ident, parts))
+    )
+    return ok and _int(r[4])
+
+
 _CHECKS = {
+    "fields": is_field,
+    "chains": is_chain,
     "binds": is_bind,
     "defs": is_def,
     "calls": is_call,

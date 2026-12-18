@@ -26,6 +26,7 @@ Key = tuple[str, str, str, str]  # (src path, src symbol, dst path, dst symbol)
 Node = tuple[str, str]  # (path, qual)
 Sink = tuple[str, str, str, int]  # (path, caller qual, catalogue name, line)
 Param = tuple[str, str, str]  # (fn path, fn qual, parameter name)
+SqlConst = tuple[str, int, int, str, str, int]  # (const path, start, end, user path, scope, line)
 Flow = tuple[str, str, int, str, str]  # (site path, site qual, site line, value path, value qual)
 
 
@@ -57,6 +58,7 @@ class Symbols:
     flows: dict[Param, list[Flow]] = field(default_factory=dict)  # a def bound to a parameter
     pcalls: dict[Param, list[Node]] = field(default_factory=dict)  # who calls that parameter
     escapes: dict[Node, tuple[str, int]] = field(default_factory=dict)  # class -> external site
+    sqlc: list[SqlConst] = field(default_factory=list)  # who names a module's SQL constant
 
 
 def to_json(sym: Symbols) -> dict:
@@ -76,6 +78,7 @@ def to_json(sym: Symbols) -> dict:
         "flows": [[*p, *f] for p, fs in sym.flows.items() for f in fs],
         "pcalls": [[*p, *n] for p, ns in sym.pcalls.items() for n in ns],
         "escapes": [[*n, *at] for n, at in sym.escapes.items()],
+        "sqlc": [list(r) for r in sym.sqlc],
     }
 
 
@@ -135,6 +138,19 @@ def _is_escape(e: object) -> bool:
     )
 
 
+def _is_sqlc(r: object) -> bool:
+    return (
+        isinstance(r, list)
+        and len(r) == 6
+        and is_valid_path(r[0])
+        and _count(r[1])
+        and _count(r[2])
+        and is_valid_path(r[3])
+        and _qual(r[4], module_ok=True)
+        and _count(r[5])
+    )
+
+
 def _is_sink(s: object) -> bool:
     return (
         isinstance(s, list)
@@ -186,6 +202,7 @@ def _use_ok(data: dict) -> bool:
         ("flows", _is_flow),
         ("pcalls", _is_pcall),
         ("escapes", _is_escape),
+        ("sqlc", _is_sqlc),
     )
     return all(isinstance(data[k], list) and all(map(f, data[k])) for k, f in checks)
 
@@ -193,7 +210,7 @@ def _use_ok(data: dict) -> bool:
 def from_json(data: object) -> Symbols | None:
     """The cache form back, or None for any shape ``to_json`` never writes (untrusted)."""
     keys = {"defs", "edges", "resolved", "external", "unresolved", "sinks", "entries"}
-    use = {"refs", "flows", "pcalls", "escapes"}  # a graph from before value use has none
+    use = {"refs", "flows", "pcalls", "escapes", "sqlc"}  # a graph from before value use has none
     if not isinstance(data, dict) or not keys <= set(data) <= keys | use:
         return None
     data = {**{k: [] for k in use}, **data}
@@ -225,6 +242,7 @@ def from_json(data: object) -> Symbols | None:
         flows=_group(data["flows"], lambda f: (f[3], f[4], f[5], f[6], f[7])),
         pcalls=_group(data["pcalls"], lambda p: (p[3], p[4])),
         escapes={(e[0], e[1]): (e[2], e[3]) for e in data["escapes"]},
+        sqlc=[(r[0], r[1], r[2], r[3], r[4], r[5]) for r in data["sqlc"]],
     )
 
 

@@ -28,6 +28,7 @@ Records (lists, so a JSON round trip is the identity; lines are 1-based):
 from __future__ import annotations
 
 from ..symbols_walk import MODULE, is_qual
+from . import go_symbols_orm_walk as orm_walk
 from .go_surface_walk import surface
 from .go_symbols_refs import GoRefs
 from .go_symbols_valid import ident, is_bind, is_call, is_def, is_result, is_type, valid
@@ -95,7 +96,9 @@ def _rhs(node) -> list:
 class _Walk:
     def __init__(self) -> None:
         self.pkg = ""
-        self.out: dict[str, list] = {k: [] for k in ("binds", "defs", "calls", "types", "results")}
+        self.out: dict[str, list] = {
+            k: [] for k in ("binds", "defs", "calls", "types", "results", "fields", "chains")
+        }
         self.other = 0
         self.refs = GoRefs()
         self.scopes: dict[tuple[int, int], str | None] = {}  # function span -> qual (X7d)
@@ -181,6 +184,17 @@ class _Walk:
             self.out["calls"].append(rec)
         else:
             self.other += 1
+            got = (
+                orm_walk.chain(fn, scope, _line(node))
+                if scope is not None and fn is not None
+                else None
+            )
+            if (
+                got is not None
+                and fn.type == "selector_expression"
+                and len(self.out["chains"]) < orm_walk.MAX_RECS
+            ):
+                self.out["chains"].append(got)
         if scope is not None:
             self.refs.call(node, scope, before if len(self.out["calls"]) > before else -1)
 
@@ -205,6 +219,7 @@ class _Walk:
             ]
             if is_def(rec):
                 self.out["defs"].append(rec)
+            self.out["fields"].extend(orm_walk.struct_fields(node, base_type))
         elif t == "call_expression":
             self.call(node, scope)
         elif t == "return_statement" and scope is not None:

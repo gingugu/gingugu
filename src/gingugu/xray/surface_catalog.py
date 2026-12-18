@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import re
 
+from . import surface_orm as orm
+
 # Most dangerous first: the order the map is read in.
 CATEGORIES = ("exec", "eval", "deserialize", "sql", "fs", "secret", "net", "db")
 KINDS = ("http", "mcp", "cli", "task", "main", "lambda")
@@ -47,6 +49,7 @@ _PY: dict[str, str] = {
     **_names("fs", "shutil", "rmtree move copy copy2 copyfile copytree"),
     **_names("fs", "tempfile", "mktemp"),
     **_names("secret", "keyring", "get_password set_password delete_password"),
+    **_names("secret", "secrets", "token_urlsafe token_hex token_bytes"),
     **_names("net", "urllib.request", "urlopen urlretrieve"),
     **_names("net", "requests", "get post put patch delete head request"),
     **_names("net", "httpx", "get post put patch delete head request stream"),
@@ -80,6 +83,9 @@ _GO: dict[str, str] = {
     **_names("net", "net", "Dial DialTimeout"),
 }
 
+_PY.update(dict.fromkeys(orm.PY, "db"))
+_TS.update(dict.fromkeys(orm.TS, "db"))
+_GO.update(dict.fromkeys(orm.GO, "db"))
 SINKS: dict[str, dict[str, str]] = {"python": _PY, "typescript": _TS, "go": _GO}
 _ALL: dict[str, str] = {SQL_BUILT: "sql", **_PY, **_TS, **_GO}
 
@@ -87,6 +93,9 @@ _ALL: dict[str, str] = {SQL_BUILT: "sql", **_PY, **_TS, **_GO}
 def sink(lang: str, dotted: str) -> str | None:
     """The category of the external call ``dotted`` in ``lang``; None: not a sink."""
     return SINKS.get(lang, {}).get(dotted)
+
+
+mode = orm.mode  # a db or secret sink's mode ("write", "mint"...), "" for any other
 
 
 def category(name: str) -> str | None:
