@@ -195,3 +195,18 @@ def test_a_runtime_base_call_joins_no_catch_all(tmp_path, monkeypatch):
     assert "web/page.ts:2" not in catch
     assert "bundles/rel.py:3" in catch  # guard: a relative call keeps its catch-all
     assert ("bundles/ha.py:5", "/api/v1/flows", False) in rows  # guard: base joins fixed
+
+
+def test_a_symlinked_handler_file_is_never_read(tmp_path):
+    # route_reject reads the handler's file from the checkout; a symlink out of it is
+    # not followed, so its handler is not judged a reject (the catch-all stays served).
+    from gingugu.xray import route_reject
+
+    outside = tmp_path / "outside.py"
+    outside.write_text("def h():\n    raise HTTPException(status_code=404)\n")
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / "main.py").symlink_to(outside)
+    assert route_reject.handler_rejects(root, "main.py", "h", {}) is False
+    (root / "real.py").write_text(outside.read_text())
+    assert route_reject.handler_rejects(root, "real.py", "h", {}) is True

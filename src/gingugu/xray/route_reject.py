@@ -88,7 +88,8 @@ def handler_rejects(root: Path, rel: str, qual: str, cache: dict) -> bool:
     if rel not in cache:
         try:
             path = root / rel
-            ok = path.is_file() and path.stat().st_size <= MAX_BYTES
+            # a symlink may point out of the checkout: never followed (as unused_refs)
+            ok = not path.is_symlink() and path.is_file() and path.stat().st_size <= MAX_BYTES
             cache[rel] = ast.parse(path.read_text(errors="replace")) if ok else None
         except (OSError, SyntaxError, ValueError, RecursionError):
             cache[rel] = None
