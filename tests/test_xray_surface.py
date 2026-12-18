@@ -280,3 +280,28 @@ def test_each_script_name_is_its_own_cli_entry() -> None:
     }
     sym = python.ADAPTER.extract(files, manifests).symbols
     assert sorted(e.route for e in sym.entries) == ["", "t", "tool"]  # an unsafe name: ""
+
+
+def test_a_route_registration_hands_its_handler_to_the_route_not_to_main() -> None:
+    """2026-12-18 value-flow round: a value passed to an external call is reached
+    (setImmediate(fn), run_sync(fn)), but a route registration is not such a call.
+    The framework calls the handler as its own entry, which already owns that path,
+    so the scope that registers it gains no edge. Pinned for Go above; Python here."""
+    src = (
+        "import subprocess\n"  # 1
+        "from starlette.applications import Starlette\n"  # 2
+        "def handle(request):\n"  # 3
+        "    subprocess.run(['ls'])\n"  # 4
+        "def main():\n"  # 5
+        "    app = Starlette()\n"  # 6
+        "    app.add_route('/x', handle, methods=['GET'])\n"  # 7
+        "    return app\n"  # 8
+        "if __name__ == '__main__':\n"  # 9
+        "    main()\n"  # 10
+    )
+    data = surface.build(_py({"app.py": src}))
+    rows = {(e.label, e.handler): found for e, found in data["entries"]}
+    route = [found for (label, h), found in rows.items() if h == "handle"]
+    assert route and [r.sink for r in route[0]] == ["subprocess.run"]
+    mains = [found for (label, h), found in rows.items() if h != "handle"]
+    assert all(r.sink != "subprocess.run" for found in mains for r in found)
