@@ -7,6 +7,10 @@ lists it. The value is a parameter, a local, a package variable, or a field of a
 (``d.db.QueryContext`` with ``d`` a receiver and ``db *sql.DB`` a field): the walk's
 ``fields`` and ``chains`` records. A repo type with an ``Exec`` method is never a sink: only
 the catalogue's own types are, and a type behind an interface has no type to name.
+
+A client made by a call is typed too (``tx, _ := db.BeginTx(...)``): by the catalogue's
+``surface_orm.RETURNS`` (a client's method, or a library function such as ``sql.Open``), or
+by a repo function's declared first result (``func begin() (*sql.Tx, error)``).
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ from .. import surface_orm as orm
 from ..symbols_walk import MODULE
 
 _EXT = "external"
+_DEPTH = 4  # how many calls deep a client may be handed on (db -> conn -> tx)
 
 
 class GoOrm:
@@ -35,7 +40,43 @@ class GoOrm:
         dotted = f"{path}.{name}"
         return dotted if dotted in orm.GO_TYPES else None
 
-    def _recv(self, rel: str, caller: str, x: str):
+    def _declared(self, rel: str, k, qualifier: str, name: str):
+        """The type a declared result ``qualifier.name`` (written in ``rel``) names."""
+        if qualifier == "":
+            return ("sym", k, name) if self.L._find(k, name) else None
+        dotted = self._ext_type(rel, qualifier, name)
+        return ("ext", dotted) if dotted else None
+
+    def _result(self, k, qual: str):
+        """The declared first result of the repo function or method ``qual`` of package ``k``."""
+        found = self.L._find(k, qual)
+        res = self.L.res[found[1]].get(qual) if found else None
+        return self._declared(found[1], found[0], *res) if res else None
+
+    @staticmethod
+    def _returns(dotted: str):
+        got = orm.RETURNS.get(dotted)
+        return ("ext", got) if got in orm.GO_TYPES else None
+
+    def _made(self, rel: str, caller: str, rec: list, depth: int):
+        """The type of the first result of the call ``x.y()`` (``rec``: a "c" type record)."""
+        L, x, y = self.L, rec[3], rec[4]
+        if x == "":  # a repo function in the caller's package
+            return self._result(L.key[rel], y)
+        path = L.imports[rel].get(x)
+        if path is not None:  # a package function: the repo's, or a library's
+            pk = L._package(rel, path)
+            if isinstance(pk, tuple):
+                return self._result(pk, y)
+            return self._returns(f"{path}.{y}") if pk == _EXT else None
+        recv = self._recv(rel, caller, x, depth + 1)  # a method of a typed value
+        if recv is None:
+            return None
+        if recv[0] == "sym":
+            return self._result(recv[1], f"{recv[2]}.{y}")
+        return self._returns(f"{recv[1]}.{y}")
+
+    def _recv(self, rel: str, caller: str, x: str, depth: int = 0):
         """The type of variable ``x`` at ``caller``: ``("ext", dotted)`` or
         ``("sym", package key, type name)``; None when unknown."""
         L = self.L
@@ -44,8 +85,12 @@ class GoOrm:
             hits = L.pvars.get(L.key[rel], {}).get(x)
             if not hits or any(h[1][2:] != hits[0][1][2:] for h in hits):
                 return None
-            rel, rec = hits[0]
-        if rec is None or rec[2] != "t":
+            rel, rec, caller = hits[0][0], hits[0][1], MODULE
+        if rec is None:
+            return None
+        if rec[2] == "c":  # holds what a call returned
+            return self._made(rel, caller, rec, depth) if depth <= _DEPTH else None
+        if rec[2] != "t":
             return None
         if rec[3] == "":
             found = L._find(L.key[rel], rec[4])
