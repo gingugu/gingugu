@@ -58,6 +58,16 @@ def _text(row: Mapping[str, Any]) -> str:
     return f"{row['title'] or ''} {row['content'] or ''}"
 
 
+def _holds_all(grams: set[tuple[str, str]], words: set[str], text: str) -> bool:
+    """Whether ``text`` holds every pair. Tokenizing is the cost, so a row missing
+    any pair word even as a substring - a necessary condition - is ruled out first.
+    Measured: tokenizing all 200 rows was ~29 ms a search; the screen leaves few."""
+    low = text.lower()
+    if not all(w in low for w in words):
+        return False
+    return phrase_hits(grams, text) == len(grams)
+
+
 def reorder(rows: Sequence[Any], query: str, depth: int = PHRASE_DEPTH) -> list[Any]:
     """BM25-ordered ``rows`` with every-pair holders in the top ``depth`` moved first.
 
@@ -68,7 +78,8 @@ def reorder(rows: Sequence[Any], query: str, depth: int = PHRASE_DEPTH) -> list[
     if len(grams) < MIN_PAIRS:
         return list(rows)
     head = list(rows[:depth])
-    full = [phrase_hits(grams, _text(r)) == len(grams) for r in head]
+    words = {w for pair in grams for w in pair}
+    full = [_holds_all(grams, words, _text(r)) for r in head]
     if not any(full):
         return list(rows)
     promoted = [r for r, f in zip(head, full, strict=True) if f]

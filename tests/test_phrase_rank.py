@@ -124,3 +124,14 @@ def test_bench_replica_runs_production_phrase_promotion(phrase_rank):
 
     assert DEFAULT.phrase_depth == phrase_rank.PHRASE_DEPTH == 200
     assert DEFAULT.phrase_min == 1.0
+
+
+def test_the_substring_screen_never_decides_a_promotion(phrase_rank):
+    """The words-as-substrings check only rules rows OUT; tokens still decide.
+
+    "ledgers jobboard" holds every pair word as a substring but no pair as
+    tokens, so it must not be promoted; "Ledger, JOB board" holds them all.
+    """
+    rows = _rows("nothing here", "the ledgers jobboard", "the Ledger, JOB board")
+    out = phrase_rank.reorder(rows, "the ledger job board", depth=200)
+    assert [r["id"] for r in out] == ["c", "a", "b"]
