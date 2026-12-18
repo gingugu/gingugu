@@ -93,6 +93,18 @@ def field_types(node, in_class: str | None, scope: str) -> list[list]:
     return out
 
 
+def this_field(node, cls: str | None) -> list[list]:
+    """A type record for ``this.f = new T()`` in a method of ``cls`` (a constructed class only)."""
+    left = node.child_by_field_name("left")
+    if cls is None or left is None or left.type != "member_expression":
+        return []
+    obj, name = left.child_by_field_name("object"), _ident(left.child_by_field_name("property"))
+    ref = value_ref(node.child_by_field_name("right"))
+    if obj is None or obj.type != "this" or name is None or ref is None or ref[0] not in "na":
+        return []
+    return [[cls, name, *ref]]
+
+
 def is_base(r: list) -> bool:
     ok = len(r) == 4 and all(isinstance(v, str) for v in r) and is_qual(r[0])
     return ok and (
