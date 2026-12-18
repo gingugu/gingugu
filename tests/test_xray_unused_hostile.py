@@ -21,25 +21,18 @@ from gingugu.xray import unused_refs, unused_tool
 from tests.test_xray_edit_hook import _repo
 
 
-def test_batches_respect_the_argv_budget():
-    names = [f"name_{i:04d}_" + "x" * 200 for i in range(400)]
-    batches = list(unused_refs._batches(names))
-    assert sum(len(b) for b in batches) == 400
-    for b in batches:
-        assert sum(len(n) + 4 for n in b) <= unused_refs.ARGV_BUDGET
-        assert len(b) <= unused_refs.BATCH
-
-
-def test_capped_output_leaves_names_unchecked_never_dead(tmp_path, monkeypatch):
+def test_a_scan_budget_leaves_names_unchecked_never_dead(tmp_path, monkeypatch):
+    # The pass reads app.py first and stops at the byte budget, before noise.py:
+    # neither name was seen past its own definition, so neither may be called dead.
     monkeypatch.setenv("MEMORY_DB_PATH", str(tmp_path / "x.db"))
-    monkeypatch.setattr(unused_refs, "MAX_OUTPUT_BYTES", 2_000)
+    monkeypatch.setattr(unused_refs, "MAX_SCAN_BYTES", 10)
     files = {
         "app.py": "def flood():\n    pass\n\ndef _lonely():\n    pass\n",
         "noise.py": "flood = 1\n" + "flood\n" * 5000,
     }
     out = unused_tool.answer(str(_repo(tmp_path, files)), None, 200)
     labels = {r["symbol"]: r["label"] for r in out["unused"]}
-    assert "flood" not in labels and "_lonely" not in labels  # same batch: unchecked
+    assert "flood" not in labels and "_lonely" not in labels
     assert out["totals"]["unchecked"] >= 1 and out["complete"] is False
     assert "unchecked" in out["text"]
 
@@ -83,10 +76,12 @@ def test_importers_never_returns_a_negative_or_unbounded_page(limit):
     assert f["importers"] == [] and f["importers_total"] == 1
 
 
-def test_a_timed_out_grep_is_an_error_not_a_partial_count(tmp_path, monkeypatch):
-    from gingugu.xray.scan import XrayError
-
-    monkeypatch.setattr(unused_refs, "TIMEOUT_S", 0.0)
+def test_a_spent_deadline_leaves_names_unchecked_never_dead(tmp_path, monkeypatch):
+    # The deadline ends the pass with names unchecked: a partial count is never
+    # read as "no references", and nothing raises.
+    monkeypatch.setenv("MEMORY_DB_PATH", str(tmp_path / "x.db"))
+    monkeypatch.setattr(unused_refs, "DEADLINE_S", 0.0)
     repo = _repo(tmp_path, {"a.py": "def _gone():\n    pass\n" * 2000})
-    with pytest.raises(XrayError, match="took over"):
-        unused_refs.count(repo, ["_gone"])
+    out = unused_tool.answer(str(repo), None, 200)
+    assert all(r["label"] != "dead" for r in out["unused"])
+    assert out["totals"]["unchecked"] >= 1 and out["complete"] is False
