@@ -104,6 +104,7 @@ class Surface:
         self.sql: list[list] = []
         self._assigns = collect_assigns(tree)
         self._m = Mounts(self._assigns)
+        self._m.own()
         mod = self._assigns.get(MODULE, {})  # module-level names only ever assigned a string
         self._strs = frozenset(
             n for n, vs in mod.items() if vs and all(v is not None and sqlpy.is_str(v) for v in vs)
@@ -200,6 +201,10 @@ class Surface:
     @property
     def mounts(self) -> list[list]:
         return self._m.mounts
+
+    @property
+    def own(self) -> list[list]:
+        return self._m.owns
 
     @property
     def vars(self) -> list[list]:

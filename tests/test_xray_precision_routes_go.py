@@ -45,6 +45,14 @@ def _routes(body: str) -> list[tuple[str, str]]:
     return sorted((r[8], r[9]) for r in raw["sym"]["entries"])
 
 
+def _handled(body: str) -> list[tuple[str, str, str]]:
+    """(method, route, handler) per entry: a Combo's verbs each keep their own handler."""
+    src = f"package x\n\nfunc setup(m *Router) {{\n{body}}}\n"
+    raw = A.parse("a.go", src.encode())
+    assert A.valid(json.loads(json.dumps(raw)))
+    return sorted((r[8], r[9], f"{r[3]}.{r[4]}" if r[4] else r[3]) for r in raw["sym"]["entries"])
+
+
 # --- 1. Combo ------------------------------------------------------------------------
 
 
@@ -59,9 +67,13 @@ def test_combo_registers_its_path_for_every_chained_verb() -> None:
         "\t})\n"
         "})\n"
     )
-    assert _routes(body) == [
-        ("GET|DELETE", "/user/keys/{id}"),
-        ("GET|POST", "/user/keys"),
+    # One entry per verb, each with its own handler: a combined "GET|POST" entry with
+    # the first verb's handler would show POST /user/keys reaching ListMyPublicKeys.
+    assert _handled(body) == [
+        ("DELETE", "/user/keys/{id}", "user.DeletePublicKey"),
+        ("GET", "/user/keys", "user.ListMyPublicKeys"),
+        ("GET", "/user/keys/{id}", "user.GetPublicKey"),
+        ("POST", "/user/keys", "user.CreatePublicKey"),
     ]
 
 
@@ -72,7 +84,10 @@ def test_combo_under_admin_users_edit() -> None:
         '\tm.Combo("/{userid}/edit").Get(admin.EditUser).Post(admin.EditUserPost)\n'
         "})\n"
     )
-    assert ("GET|POST", "/-/admin/users/{userid}/edit") in _routes(body)
+    got = _handled(body)
+    assert ("GET", "/-/admin/users/{userid}/edit", "admin.EditUser") in got
+    assert ("POST", "/-/admin/users/{userid}/edit", "admin.EditUserPost") in got
+    assert not any(m == "GET|POST" for m, _, _ in got), got
 
 
 def test_guard_a_combo_with_no_verb_registers_nothing() -> None:
