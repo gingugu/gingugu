@@ -11,8 +11,8 @@ the symbol graph does not name). Rules:
   name (``h``) or ``x.y`` on a bare name.
 - A query method (``SQL_METHODS["go"]``) handed a built string is flagged
   (``go_surface_sql``).
-- ``m.Combo(path).Get(h).Post(h2)`` is one entry per Combo (methods in order written,
-  handler = the first verb's last argument); a closure variable that is called is walked
+- ``m.Combo(path).Get(h).Post(h2)`` is one entry per chained verb (same path and line),
+  each with that verb's last argument as handler; a closure variable that is called is walked
   at each call site, under that site's group (``go_surface_closures``).
 """
 
@@ -20,7 +20,6 @@ from __future__ import annotations
 
 from .. import surface_catalog as cat
 from .. import surface_records as rec
-from .. import surface_route as sr
 from ..symbols_walk import MODULE
 from . import factory_records
 from . import go_surface_closures as clo
@@ -104,7 +103,7 @@ def _handlers(
 ) -> list[list]:
     """The entry records of one registering call; its wrapping callee, if the last
     argument is a call, goes to ``found`` (``factory_records``)."""
-    args, line = _args(call), _line(call)
+    args = _args(call)
     first = args[0] if args else None
 
     def barred() -> bool:
@@ -115,12 +114,18 @@ def _handlers(
     if not route.is_route(label, args, barred):
         return []
     method, path = route.entry_route(label, args, env)
-    hargs = args  # the arguments the handler is read from
-    if label.rsplit(".", 1)[-1] == "Combo":
-        verbs = _combo_verbs(call)
-        if not verbs:
-            return []  # a Combo with no verb chained registers nothing
-        method, hargs = sr.methods_ordered([v[0] for v in verbs]), [None, *verbs[0][1]]
+    if label.rsplit(".", 1)[-1] != "Combo":
+        return _emit(call, label, scope, env, found, args, args, method, path)
+    out: list[list] = []  # one entry per chained verb, each with its own handler
+    for verb, vargs in _combo_verbs(call):
+        out += _emit(call, label, scope, env, found, args, [None, *vargs], verb.upper(), path)
+    return out
+
+
+def _emit(call, label, scope, env, found, args, hargs, method, path) -> list[list]:
+    """The entry records for handler arguments ``hargs`` (``args`` itself, or a Combo
+    verb's own arguments behind a placeholder); the verb's LAST argument is its handler."""
+    line = _line(call)
     out: list[list] = []
     for a in hargs[1:] if hargs is args else hargs[-1:]:
         if a.type == "func_literal":
