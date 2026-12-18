@@ -171,6 +171,37 @@ Decisions:
   `database/sql.DB.QueryContext`); category `db`; a method -> mode table per family.
   Tool rows carry `mode` only for these sinks (absent on X7c `db:<table>` rows).
 
+Unit 7 additions (found by the self-test after unit 4: V1/V2/V5 failed on the catalogue,
+not on reach):
+
+- **SQL in a module constant.** `conn.execute(_LOAD_SQL.format(placeholders=marks))`
+  (tripwire.py:119) and `_SQL.format(types=",".join("?" * n), chars=C)`
+  (scar_query.py:78): the table map ties a use to the def enclosing its *line*, which for
+  a constant is `<module>`. Now a constant's table uses are sinks of every def that names
+  it (same module, `from m import C`, or `m.C`); named nowhere, they stay at `<module>`.
+  `C.format/%/+` is judged as a built query: placeholder runs, ints, `len()`, constants
+  and locals built only from those are safe; a parameter makes it `sql.built` (today a
+  constant receiver is never judged - `built_parts` reads only `"...".format`).
+- **Minting.** `secrets.token_urlsafe/token_hex/token_bytes` join the `secret` category
+  with `mode` `mint`; keyring rows gain `read`/`write`/`delete`. `uuid4`, `os.urandom`
+  and JS `crypto.randomBytes` stay out (ids and nonces as often as keys). This makes
+  `/token/derive` reach a sink. `/token/release` (`DerivedTokens.release`, an in-memory
+  dict pop, no IO) is a **true zero**: the key moves it from `factory_routes` (V2) to
+  `true_zero` (V5).
+
+Unit 4 follow-ups:
+
+- **One reach walk for every consumer.** `dep_reach.exposed`/`exposed_entries` and
+  `surface_hook` (`on_path`, `_paths`) build their own call-only `surface._adjacency`
+  plus `surface_reach.reach_of`; they must use the context-aware walk unit 4 gave
+  `surface.reach`, so an entry's reach set is the same in surface, deps and the hook.
+  `exposed` hits through a value edge carry `by_value`.
+- **Factory seeding by span.** A registration over several lines puts the factory call
+  on a later line than the entry (`app.add_route(\n '/b',\n make(h),\n)`, or a
+  route-table value on the line after its key). Seeding matches the factory call inside
+  the registration's span, not on the entry line; when no span is known, the old
+  same-line match.
+
 ### `unused` text references (unit 8)
 
 Root cause (measured on outline): git grep with many `-e` patterns tries each pattern
@@ -200,7 +231,10 @@ cost shape is testable.
 | tests/test_xray_orm_sinks_py.py | 7 (6 red, 1 guard) | unit 7, Python |
 | tests/test_xray_orm_sinks_ts_go.py | 5 (3 red, 2 guards) | unit 7, TS/JS and Go |
 | tests/test_xray_unused_refs_cost.py | 6 (4 red, 2 guards) | unit 8: cost shape, budgets, skips |
-| bench/xray checks V1-V5, U5, R3 | 7 red (21 old pass) | the same on gingugu itself |
+| tests/test_xray_sql_constants.py | 5 (2 red, 3 guards) | unit 7: SQL in module constants |
+| tests/test_xray_secret_mint.py | 2 red | unit 7: secret minting, keyring modes |
+| tests/test_xray_reach_consumers.py | 6 red | unit 4 follow-ups: deps + hook reach, span seeding |
+| bench/xray checks V1-V5, U5, R3 | 7 red (21 old pass); V2/V5 key: release is a true zero | the same on gingugu itself |
 
 A guard passes today and must still pass after: it pins what the fix must not do
 (invent reach, link non-defs, follow `import *`, count comparisons outside tests...).
@@ -233,6 +267,11 @@ A guard passes today and must still pass after: it pins what the fix must not do
    go_symbols*.py (struct field types), surface_tool.py (`mode`, `certain`). Tests:
    test_xray_orm_sinks_py.py, test_xray_orm_sinks_ts_go.py. Python half after U3, TS/Go
    half after U5.
+   Plus the additions above: surface_walk_py.py (constant receivers), the table-map
+   attribution in surface.db_sinks / surface_tool, surface_catalog.py (mint, keyring
+   modes). Tests: test_xray_sql_constants.py, test_xray_secret_mint.py, checks V1/V2/V5.
+   **U4b (unit 4's minion):** dep_reach.py and surface_hook.py on the context-aware
+   walk; span-based factory seeding. Tests: test_xray_reach_consumers.py.
 8. **U8 unused text references** - unused_refs.py rewritten as one pass. Tests:
    test_xray_unused_refs_cost.py, test_xray_unused*.py stay green. Independent; start now.
 9. **U9 docs + caveats** - .ai/memory.md (grant_named drift + module rows),
