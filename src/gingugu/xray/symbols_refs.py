@@ -8,7 +8,10 @@ records say what the call graph cannot (see ``symbols_flow`` for the linker):
   ``x.y`` on a bare name ("a") or ``self.y``/``cls.y`` in a method ("s", ``x`` the
   class) used as a value, never as a call's callee. ``ctx`` is "arg" (an argument,
   or inside a dict/list/tuple/set literal that is one), "elem" (in such a literal
-  elsewhere), "ret" (a return value) or "assign" (right side of an assignment).
+  elsewhere), "ret" (a return value), "assign" (right side of an assignment) or "new"
+  (the callee of a call that is itself an argument: ``register(Widget())``, with the
+  outer call's site/pos/kw. Never a call or value edge; the linker reads it only to
+  see an instance of a class reach an external call).
   ``site`` is the index into this file's ``calls`` of the call it is an argument
   of, else -1; ``pos`` its positional index (-1 for a keyword); ``kw`` the keyword.
 - params: ``[qual, [names...]]`` - a def's positional parameters in order (posonly,
@@ -22,7 +25,7 @@ from __future__ import annotations
 import ast
 
 MAX_REFS = 5_000
-CTXS = ("arg", "elem", "ret", "assign")
+CTXS = ("arg", "elem", "ret", "assign", "new")
 _LITERALS = (ast.List, ast.Tuple, ast.Set, ast.Dict)
 NOWHERE = (-1, -1, "")  # (site, pos, kw) of a value that is not a call's argument
 
@@ -121,6 +124,8 @@ class Refs:
             )
             for item in items:
                 self.value(item, "arg" if ctx == "arg" else "elem", scope, cls, at)
+        elif isinstance(expr, ast.Call) and ctx == "arg":
+            self.value(expr.func, "new", scope, cls, at)
         elif isinstance(expr, ast.IfExp):
             self.value(expr.body, ctx, scope, cls, at)
             self.value(expr.orelse, ctx, scope, cls, at)

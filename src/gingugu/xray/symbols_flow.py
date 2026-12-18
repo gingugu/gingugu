@@ -106,7 +106,7 @@ class Flow:
                 val = self.target(rel, rec, types, binds)
                 if val is None:
                     continue
-                if (rel, rec[0]) != (val[1], val[2]):
+                if rec[5] != "new" and (rel, rec[0]) != (val[1], val[2]):
                     key = (rel, rec[0], val[1], val[2])
                     out.refs[key] = out.refs.get(key, 0) + 1
                 if rec[6] < 0:
@@ -115,8 +115,9 @@ class Flow:
                     site_target[rec[6]] = L._call(rel, raw["calls"][rec[6]], types, binds)
                 call = site_target[rec[6]]
                 if isinstance(call, tuple) and call[0] == "sym":
-                    self._bind(rel, raw, rec, call, val, types, binds)
-                elif call == self.ext and rec[5] == "arg":
+                    if rec[5] != "new":
+                        self._bind(rel, raw, rec, call, val, types, binds)
+                elif call == self.ext and rec[5] in ("arg", "new"):
                     self._escape(rel, raw["calls"][rec[6]], val)
         self._methods()
 
