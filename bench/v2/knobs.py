@@ -44,6 +44,9 @@ class Knobs:
     # Phase 1: re-rank the top ``phrase_depth`` FTS rows by how many of the
     # query's adjacent word pairs they hold verbatim (0 = off, production).
     phrase_depth: int = 0
+    # Only a row holding at least this share of the query's pairs is promoted
+    # (and at least 2 pairs); below it the row keeps its BM25 place.
+    phrase_min: float = 0.0
 
 
 DEFAULT = Knobs()
@@ -62,6 +65,7 @@ class Prepared:
     max_piece_sims: dict[str, float] = field(default_factory=dict)  # best piece, every row
     lex_deep_sims: dict[str, float] = field(default_factory=dict)  # lexical piece, deep FTS
     phrase_hits: dict[str, int] = field(default_factory=dict)  # query bigrams held, deep FTS
+    phrase_total: int = 0  # how many pairs the query has
 
 
 @dataclass
@@ -176,10 +180,13 @@ def rank(
     # knob therefore also deepens the BM25 pool, exactly as it would in src.
     order = prep.bm25
     if knobs.phrase_depth:
-        head = sorted(
-            enumerate(order[: knobs.phrase_depth]),
-            key=lambda x: (-prep.phrase_hits.get(x[1], 0), x[0]),
-        )
+        need = max(2, knobs.phrase_min * prep.phrase_total) if knobs.phrase_min else 1
+
+        def hits(mid: str) -> int:
+            h = prep.phrase_hits.get(mid, 0)
+            return h if h >= need else 0
+
+        head = sorted(enumerate(order[: knobs.phrase_depth]), key=lambda x: (-hits(x[1]), x[0]))
         order = [mid for _, mid in head] + order[knobs.phrase_depth :]
     pool = order[: max(knobs.cohort, limit)]
     bm25 = {mid: i + 1 for i, mid in enumerate(pool)}

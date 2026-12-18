@@ -38,6 +38,10 @@ CANDIDATES = {
     "phrase=80": Knobs(phrase_depth=80),
     "phrase=200": Knobs(phrase_depth=200),
     "phrase=200+max_piece": Knobs(phrase_depth=200, entrant_vec="max_piece"),
+    "phrase=40,min=0.5": Knobs(phrase_depth=40, phrase_min=0.5),
+    "phrase=40,min=1.0": Knobs(phrase_depth=40, phrase_min=1.0),
+    "phrase=200,min=0.5": Knobs(phrase_depth=200, phrase_min=0.5),
+    "phrase=200,min=1.0": Knobs(phrase_depth=200, phrase_min=1.0),
 }
 
 
@@ -53,6 +57,7 @@ def main() -> None:
     ap.add_argument("--data-dir", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--judge", default="sonnet")
+    ap.add_argument("--tag", default="")
     a = ap.parse_args()
     from gingugu.embeddings import FastEmbedProvider
 
@@ -97,7 +102,7 @@ def main() -> None:
     for n in CANDIDATES:
         per = _per_question(qs, grades, ranked[n])
         report["configs"][n] = {t: {m: _ci(per[t][m], base[t][m]) for m in METRICS} for t in base}
-    (a.out / "phase1-abc.json").write_text(json.dumps(report, indent=1))
+    (a.out / f"phase1-abc{a.tag}.json").write_text(json.dumps(report, indent=1))
     print(json.dumps({k: v for k, v in report.items() if k != "configs"}))
 
 

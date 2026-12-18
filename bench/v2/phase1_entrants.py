@@ -43,6 +43,11 @@ GRID = "entrants"
 
 def configs() -> dict[str, Knobs]:
     out = {BASE: DEFAULT}
+    if GRID == "gated":
+        for depth in (40, 200):
+            for m in (0.5, 1.0):
+                out[f"phrase={depth},min={m}"] = Knobs(phrase_depth=depth, phrase_min=m)
+        return out
     if GRID == "phrase":
         for depth in (40, 80, 200):
             out[f"phrase={depth}"] = Knobs(phrase_depth=depth)
@@ -114,6 +119,7 @@ def query_bigrams(query: str) -> set[tuple[str, str]]:
 
 def fill_phrases(prep: Prepared, query: str, depth: int = 200) -> None:
     grams = query_bigrams(query)
+    prep.phrase_total = len(grams)
     if not grams:
         return
     for mid in prep.bm25[:depth]:
@@ -233,7 +239,7 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--type")
     ap.add_argument("--limit", type=int)
-    ap.add_argument("--grid", default="entrants", choices=["entrants", "phrase"])
+    ap.add_argument("--grid", default="entrants", choices=["entrants", "phrase", "gated"])
     a = ap.parse_args()
     global GRID
     GRID = a.grid

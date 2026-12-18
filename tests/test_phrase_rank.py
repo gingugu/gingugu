@@ -1,16 +1,21 @@
-"""Phrase re-rank of the keyword pool (rebuild #4, phase 1 - DESIGN, red until built).
+"""Verbatim-phrase promotion in the keyword pool (rebuild #4 phase 1 - DESIGN, red until built).
 
 BM25 over an OR-query is blind to adjacency: a memory holding "nightly ledger
 reconciliation job" verbatim scores no better than one with the same words
 scattered, and the semantic half is noise on that kind of lookup (bench v2
-Track D: BM25's #1 lost at fusion on 105 of 313 probes). The fix is a lexical
-re-rank, never a new score: the top ``PHRASE_DEPTH`` FTS rows are stably
-re-sorted by how many of the query's adjacent word pairs they hold verbatim
-(pairs of two filler words excluded), THEN cut to the pool. Ties keep BM25
-order, so a query with no phrase evidence ranks exactly as before.
+Track D, live: BM25's #1 lost at fusion on 105 of 313 probes).
 
-Measured with the knobs replica (bench/v2/phase1_entrants.py, paired 95% CIs;
-numbers in the design memory and the fork report).
+The design is a lexical re-rank, never a new score. The top ``PHRASE_DEPTH``
+FTS rows are scanned; a row holding EVERY one of the query's adjacent word pairs
+(pairs of two filler words excluded; at least ``MIN_PAIRS`` of them) moves to the
+front, in BM25 order; everything else keeps its BM25 order; THEN the pool is cut.
+A query with no verbatim holder ranks exactly as before.
+
+Why "every pair": promoting on ANY pair, or on half of them, buys Track D
++0.20..0.25 MRR but costs the judged real queries (A/B/C MRR -0.05..-0.08 at any
+pair, track A -0.010 [-0.016,-0.004] at half). All pairs, depth 200: Track D
+MRR +0.101 [+0.083,+0.118], A/B/C unchanged within +/-0.001 (zero new unjudged
+hits). Measured with bench/v2/phase1_entrants.py + phase1_abc.py.
 """
 
 from __future__ import annotations
@@ -30,6 +35,10 @@ def phrase_rank():
 
 
 REL_ONLY = {"relevance": 1.0, "freshness": 0.0, "access": 0.0, "confidence": 0.0}
+
+
+def _rows(*contents: str) -> list[dict]:
+    return [{"id": chr(97 + i), "title": "", "content": c} for i, c in enumerate(contents)]
 
 
 def test_query_bigrams_keep_pairs_with_a_content_word(phrase_rank):
@@ -54,20 +63,23 @@ def test_phrase_hits_counts_distinct_pairs_held_verbatim(phrase_rank):
     assert phrase_rank.phrase_hits(grams, "nightly ledger, nightly ledger, nightly ledger") == 1
 
 
-def test_reorder_is_stable_and_leaves_rows_past_the_depth_alone(phrase_rank):
-    rows = [
-        {"id": "a", "title": "", "content": "ledger then job"},
-        {"id": "b", "title": "", "content": "the ledger job"},
-        {"id": "c", "title": "", "content": "nothing"},
-        {"id": "d", "title": "", "content": "ledger job"},
-        {"id": "e", "title": "", "content": "ledger job"},  # past depth: untouched
-    ]
-    out = phrase_rank.reorder(rows, "ledger job", depth=4)
+def test_only_a_row_holding_every_pair_is_promoted_and_order_is_stable(phrase_rank):
+    rows = _rows(
+        "ledger job board",  # a: two of three pairs - partial, stays put
+        "the ledger job board",  # b: all three pairs -> promoted
+        "nothing",  # c
+        "board then the ledger job board",  # d: all three -> promoted, after b
+        "the ledger job board",  # e: past the depth - untouched
+    )
+    out = phrase_rank.reorder(rows, "the ledger job board", depth=4)
     assert [r["id"] for r in out] == ["b", "d", "a", "c", "e"]
 
 
-def test_reorder_without_phrase_evidence_is_the_identity(phrase_rank):
-    rows = [{"id": str(i), "title": "", "content": f"ledger {i}"} for i in range(5)]
+def test_a_query_with_fewer_than_min_pairs_never_reorders(phrase_rank):
+    """Two words make one pair: too weak to override BM25 (and a no-op on A/B/C)."""
+    assert phrase_rank.MIN_PAIRS == 2
+    rows = _rows("ledger then job", "the ledger job", "ledger job")
+    assert phrase_rank.reorder(rows, "ledger job", depth=200) == rows
     assert phrase_rank.reorder(rows, "ledger", depth=200) == rows
 
 
@@ -94,20 +106,21 @@ def test_a_phrase_holder_past_the_keyword_pool_is_rescued(store, namespaces):
     """BM25 rank > SEMANTIC_COHORT (40) is outside the pool today; the phrase brings it in."""
     ns = namespaces.get_or_create("phrase-deep")
     for i in range(60):
-        # Every word, never the pair: "ledger" and "job" are never adjacent here.
-        _mk(store, ns, f"note {i}", "ledger ledger ledger ledger and job job job job")
+        # Every word, never a pair: no two query words are adjacent here.
+        _mk(store, ns, f"note {i}", "ledger ledger ledger and job job job and moved moved")
     target = _mk(
         store, ns, "a long note",
         "unrelated words here. " * 40 + "the ledger job moved to friday.",
     )  # fmt: skip
     hits = _search_mod.search(
-        store.conn, query="ledger job", namespace_id=ns.id, limit=10, weights=REL_ONLY
+        store.conn, query="ledger job moved", namespace_id=ns.id, limit=10, weights=REL_ONLY
     )
     assert target.id in [h.id for h in hits[:3]]
 
 
-def test_bench_replica_runs_production_phrase_depth(phrase_rank):
+def test_bench_replica_runs_production_phrase_promotion(phrase_rank):
     """The knobs replica's defaults must be production, or every bench number lies."""
     from bench.v2.knobs import DEFAULT
 
-    assert DEFAULT.phrase_depth == phrase_rank.PHRASE_DEPTH
+    assert DEFAULT.phrase_depth == phrase_rank.PHRASE_DEPTH == 200
+    assert DEFAULT.phrase_min == 1.0
