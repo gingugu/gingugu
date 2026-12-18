@@ -199,7 +199,13 @@ GO: dict[str, str] = {
     **_family("github.com/jmoiron/sqlx.DB github.com/jmoiron/sqlx.Tx", _SQLX),
     **_family("xorm.io/xorm.Engine xorm.io/xorm.Session", _XORM),
 }
-GO_TYPES = frozenset(n.rsplit(".", 1)[0] for n in GO)
+# A gRPC client stub ends in ``c.cc.Invoke(...)``: a network call, typed by the receiver
+# (``cc grpc.ClientConnInterface``) and never by the method name. Category ``net``.
+GO_NET: dict[str, str] = _family(
+    "google.golang.org/grpc.ClientConnInterface google.golang.org/grpc.ClientConn",
+    {"Invoke": "query", "NewStream": "query"},
+)
+GO_TYPES = frozenset(n.rsplit(".", 1)[0] for n in (*GO, *GO_NET))
 
 # What a library call RETURNS (the first result), so a client made by a call is typed:
 # ``<import path>.<Class>.<method or property>`` (a package function: ``<import path>.<func>``)

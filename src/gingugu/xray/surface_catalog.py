@@ -87,6 +87,7 @@ _GO: dict[str, str] = {
 _PY.update(dict.fromkeys(orm.PY, "db"))
 _TS.update(dict.fromkeys(orm.TS, "db"))
 _GO.update(dict.fromkeys(orm.GO, "db"))
+_GO.update(dict.fromkeys(orm.GO_NET, "net"))
 SINKS: dict[str, dict[str, str]] = {"python": _PY, "typescript": _TS, "go": _GO}
 _ALL: dict[str, str] = {SQL_BUILT: "sql", **_PY, **_TS, **_GO}
 
