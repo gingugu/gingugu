@@ -9,6 +9,8 @@ are a router's, each pinned by a false edge measured on real repos:
 - Most specific wins: the route with the most names, a complete one over a
   partial one; then, in a monorepo, the server nearest the caller. More than
   one server left is ambiguous, and every one is kept.
+- A catch-all (``**``) route claims only what no fixed route matches, and its edge
+  is ``catch_all``, never exact: ``catch_all_only`` lists those calls.
 - A call inside an absolute URL to another host is not a call into this repo.
 - A generic route (``/health``) or one with no name in it joins nothing.
 """
@@ -54,6 +56,7 @@ class Edge(NamedTuple):
     methods: str  # every method that file serves the route with, "GET|POST"
     exact: bool  # a complete route; False: matched on a partial route's head and tail
     ambiguous: bool
+    catch_all: bool = False  # matched through a rest (``**``) route: never exact
 
 
 def serve(route: str, path: str, line: int, method: str = "") -> Serve | None:
@@ -233,10 +236,18 @@ def join(
         for group in sorted(grouped.values(), key=lambda g: (g[0].path, g[0].line)):
             methods = sorted({m for s in group for m in s.method.split("|") if m})
             first = min(group, key=lambda s: s.line)
-            out.append(Edge(c, first, "|".join(methods), not first.partial, ambiguous))
+            rest = _segs(first.key)[-1] == model.REST
+            exact = not first.partial and not rest
+            out.append(Edge(c, first, "|".join(methods), exact, ambiguous, rest))
             if len(out) >= cap:
                 return out
     return out
+
+
+def catch_all_only(edges) -> list[Call]:
+    """Calls joined only through a catch-all route: the real route may be missing."""
+    rest = {e.call for e in edges if e.catch_all}
+    return sorted(rest - {e.call for e in edges if not e.catch_all}, key=lambda c: (c.path, c.line))
 
 
 def _prefixes(serves) -> set[tuple[str, ...]]:
