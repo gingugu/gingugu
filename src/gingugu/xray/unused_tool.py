@@ -5,7 +5,8 @@ candidate: a function passed as a value, put in a dispatch dict or called by a
 library has no call edge. For every definition outside test files that has no
 non-test caller, count the name's word-bounded text occurrences in tracked code
 (``unused_refs``) and label what is left: ``dead``, ``tests only`` or
-``maybe external`` (a public method a protocol or library may call).
+``maybe external`` (a public method a protocol or library may call, or a public
+method of a class whose value escapes into an external call).
 
 Built where the checkout is, from the hook symbol cache. Shared by the stdio
 handler, the proxy and the X-ray CLI, like ``callers_tool``.
@@ -15,12 +16,14 @@ from __future__ import annotations
 
 import ast
 import io
+import re
 from pathlib import Path
 
 from . import dep_usage, hook_common, local, unused_refs
 from .hook_common import _show
 from .lang import is_test
 
+_TS_EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts")
 ACTIONS = ("unused",)
 MAX_LIMIT = 200
 MAX_CHARS = 8800
@@ -29,7 +32,10 @@ CAVEAT = (
     "A lower bound of callers plus a text check: the static call graph misses calls "
     "through untyped values, interfaces and callbacks, and the text check counts a "
     "name anywhere, so a listed definition is a candidate to inspect, not a verdict. "
-    "'maybe external' is a public method a protocol, framework or library may call; "
+    "'maybe external' is a public method a protocol, framework or library may call, "
+    "or a public method of a class whose value or instance is passed to a package "
+    "outside the repo or the standard library (escapes_at is the first such call; "
+    "the linker's escape record, so it is a lower bound); "
     "decorated definitions and entry-point handlers are not listed."
 )
 
@@ -116,15 +122,17 @@ def _candidates(repo: Path, sym, rel: set[str] | None) -> tuple[list[dict], int]
                 continue
             live, tested = callers.get((path, qual), (0, 0))
             if not live:
-                rows.append(
-                    {
-                        "path": path,
-                        "symbol": qual,
-                        "kind": kind,
-                        "line": line,
-                        "test_callers": tested,
-                    }
-                )
+                row = {
+                    "path": path,
+                    "symbol": qual,
+                    "kind": kind,
+                    "line": line,
+                    "test_callers": tested,
+                }
+                escaped = _escape_of(row, sym.escapes, _lines(repo, path, cache))
+                if escaped:
+                    row["escapes_at"] = escaped
+                rows.append(row)
     return rows, decorated
 
 
@@ -137,9 +145,30 @@ def _own(sym) -> dict[str, list[int]]:
     return own
 
 
+def _public(row: dict, text: list[str]) -> bool:
+    """A method a library may call: not ``_x`` / ``#x`` / ``private x``, and (Go) exported."""
+    name = _short(row["symbol"])
+    if name.startswith(("_", "#")):
+        return False
+    if row["path"].endswith(".go"):
+        return name[:1].isupper()
+    line = row["line"]
+    src = text[line - 1] if 0 < line <= len(text) else ""
+    return not (row["path"].endswith(_TS_EXT) and re.match(r"\s*(\w+\s+)*private\s", src))
+
+
+def _escape_of(row: dict, escapes: dict, text: list[str]) -> str | None:
+    if row["kind"] != "method" or "." not in row["symbol"]:
+        return None
+    at = escapes.get((row["path"], row["symbol"].rpartition(".")[0]))
+    return f"{at[0]}:{at[1]}" if at and _public(row, text) else None
+
+
 def _label(row: dict, code: int, tests: int, foreign: set[tuple[str, str]]) -> str | None:
     if code > 0:
         return None
+    if row.get("escapes_at"):
+        return "maybe external"
     if tests > 0 or row["test_callers"] > 0:
         return "tests only"
     public_method = row["kind"] == "method" and not _short(row["symbol"]).startswith("_")
@@ -165,6 +194,7 @@ def render(data: dict, repo: str) -> str:
             f"- {r['label']} {r['kind']} {r['symbol']} {_show(r['path'])}:{r['line']}"
             f" (test callers {r['test_callers']}, text refs {r['text_refs']['code']}"
             f" code / {r['text_refs']['tests']} tests)"
+            + (f" escapes into external code at {r['escapes_at']}" if "escapes_at" in r else "")
         )
     text = "\n".join(lines)
     if len(text) > MAX_CHARS:
