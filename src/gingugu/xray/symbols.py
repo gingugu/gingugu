@@ -33,6 +33,7 @@ from .validate import is_valid_path
 MODULE = "<module>"
 _BUILTINS = frozenset(dir(builtins))
 _EXT = "external"
+MAX_REEXPORT = 4
 
 
 class _Linker:
@@ -42,7 +43,7 @@ class _Linker:
             defs={rel: {d[0]: (d[1], d[2], d[3]) for d in raw["defs"]} for rel, raw in raws.items()}
         )
         self.raws = raws
-        self.h = Hierarchy(raws, self._defs, self._class)
+        self.h = Hierarchy(raws, self._defs, self._class, self._export)
         self.consts = Consts(raws, self.h.binds, idx)
 
     def _defs(self, path: str) -> dict[str, Def]:
@@ -61,7 +62,19 @@ class _Linker:
                 out.append(outer)
         return out + [""]
 
-    def _bound(self, rel: str, bind: list) -> tuple | str | None:
+    def _export(self, path: str, name: str, depth: int = 0) -> tuple | None:
+        """What module ``path`` exposes as ``name``: its own definition (which always
+        wins), else a from-import it re-exports, followed at most MAX_REEXPORT modules
+        deep (which also ends a cycle). ``import *`` is not followed."""
+        if name in self._defs(path):
+            return ("sym", path, name)
+        bind = self.h.binds.get(path, {}).get(name)
+        if bind is None or depth >= MAX_REEXPORT:
+            return None
+        got = self._bound(path, bind, depth + 1)
+        return got if isinstance(got, tuple) else None
+
+    def _bound(self, rel: str, bind: list, depth: int = 0) -> tuple | str | None:
         """("mod", path) or ("sym", path, qual) for an import binding; _EXT or None."""
         idx = self.idx.view(rel)  # the file's own source root wins
         if bind[0] == "i":
@@ -80,9 +93,7 @@ class _Linker:
         if sub in idx.names:
             return ("mod", idx.names[sub])
         home = idx.names.get(base)
-        if home is not None and name in self._defs(home):
-            return ("sym", home, name)
-        return None
+        return self._export(home, name, depth) if home is not None else None
 
     def _name(self, rel: str, caller: str, name: str, binds: dict) -> tuple | str | None:
         defs = self._defs(rel)
