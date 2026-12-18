@@ -98,7 +98,17 @@ class _Linker:
         if bind[0] == "i":
             return ("mod", path)
         hit = self.mods.export_of(path, bind[3])
+        if hit is None and bind[3] == "default" and self._members(path):
+            return ("obj", path)  # the default export is an object literal
         return ("sym", *hit) if hit else None
+
+    def _members(self, path: str) -> dict[str, str]:
+        """``{key: name}`` of the object literal ``path`` exports by default."""
+        return {
+            e[0][8:]: e[2]
+            for e in self.raws.get(path, {}).get("exports", ())
+            if e[0].startswith("default.") and not e[1]
+        }
 
     def _name(self, rel: str, caller: str, name: str) -> Target:
         defs = self._defs(rel)
@@ -117,6 +127,10 @@ class _Linker:
         if target[0] == "mod":
             hit = self.mods.export_of(target[1], attr)
             return ("sym", *hit) if hit else None
+        if target[0] == "obj":
+            name = self._members(target[1]).get(attr)
+            found = self._name(target[1], MODULE, name) if name else None
+            return found if isinstance(found, tuple) and found[0] == "sym" else None
         path, qual = target[1], target[2]
         if self._defs(path)[qual][0] != "class":
             return None

@@ -84,7 +84,27 @@ class Binds:
                 self.exports.append(["*", spec, ""])
         elif any(c.type == "default" for c in node.children):
             d = node.child_by_field_name("declaration") or node.child_by_field_name("value")
-            if d is not None:
+            if d is not None and d.type == "object":
+                self._object_members(d)
+            elif d is not None:
                 name = text(d) if d.type == "identifier" else text(d.child_by_field_name("name"))
                 if symbols_walk.is_qual(name):
                     self.exports.append(["default", "", name])
+
+    def _object_members(self, obj) -> None:
+        """``export default {f, g: h}``: each property naming a name in scope is an export
+        record ``["default.<key>", "", <name>]``; an inline value or a call is not guessed."""
+        for p in obj.named_children:
+            if p.type == "shorthand_property_identifier":
+                key = value = text(p)
+            elif p.type == "pair":
+                k, v = p.child_by_field_name("key"), p.child_by_field_name("value")
+                if k is None or v is None or k.type != "property_identifier":
+                    continue
+                if v.type != "identifier":
+                    continue
+                key, value = text(k), text(v)
+            else:
+                continue
+            if symbols_walk.is_qual(key) and symbols_walk.is_qual(value) and "." not in value:
+                self.exports.append([f"default.{key}", "", value])

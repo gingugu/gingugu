@@ -20,7 +20,8 @@ Records (lists, so a JSON round trip is the identity):
 - ret:    ``[qual, form, x, y]``, a function's declared return type (n, a or p).
 - export: ``[name, spec, orig]``; a spec means a re-export of ``orig`` from it, and
   name "*" is ``export *``; with no spec it is a local ``export {orig as name}`` or
-  the default export (name "default").
+  the default export (name "default"). ``export default {f, g: h}`` adds one
+  ``["default.f", "", "f"]`` / ``["default.g", "", "h"]`` per property naming a name.
 
 Anonymous functions and callbacks open no scope: their calls belong to the
 enclosing definition. The walk is a loop over an explicit stack, and a file

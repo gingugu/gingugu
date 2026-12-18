@@ -69,7 +69,7 @@ class Modules:
                         return file, orig
                 elif exported == want:
                     named.append((spec, orig))
-                elif exported == "*" and want != "default":
+                elif exported == "*" and not want.startswith("default"):
                     stars.append((spec, want))
             # the stack pops last-in first: named re-exports are tried before stars
             for spec, orig in [*reversed(stars), *reversed(named)]:
