@@ -26,9 +26,10 @@ from __future__ import annotations
 
 from collections import deque
 
-from .symbols_model import Node, Symbols
+from .symbols_model import Entry, Node, Symbols
 
 Ctx = tuple | None
+MAX_SPAN = 40  # lines a registration may span when no later entry bounds it
 
 
 class Graph(dict):
@@ -40,6 +41,40 @@ class Graph(dict):
     binds: dict[Node, list[tuple]]
     flow_at: dict[Node, set[tuple[str, int]]]
     relevant: set[Node]
+    span: dict[tuple[str, int], int]  # (path, entry line) -> line the registration ends before
+
+
+def _registered(sym: Symbols) -> dict:
+    """``sym.refs`` less the handler each route registration hands to its framework:
+    the framework calls it as its own entry, so the scope that registers it gains no
+    edge to it (a plain callback to a library still does)."""
+    from .symbols import MODULE, enclosing
+
+    refs = dict(sym.refs)
+    for e in sym.entries:
+        if e.inline or not e.nodes:
+            continue
+        quals = enclosing(sym, e.path, e.line, e.line)
+        scope = quals[-1] if quals else MODULE
+        for n in e.nodes:
+            key = (e.path, scope, n[0], n[1])
+            if key in refs and refs[key] <= 1:
+                del refs[key]
+            elif key in refs:
+                refs[key] -= 1
+    return refs
+
+
+def _spans(sym: Symbols) -> dict[tuple[str, int], int]:
+    lines: dict[str, list[int]] = {}
+    for e in sym.entries:
+        lines.setdefault(e.path, []).append(e.line)
+    out = {}
+    for path, ls in lines.items():
+        ls = sorted(set(ls))
+        for i, ln in enumerate(ls):
+            out[(path, ln)] = ls[i + 1] if i + 1 < len(ls) else ln + MAX_SPAN
+    return out
 
 
 def build(sym: Symbols) -> Graph:
@@ -47,7 +82,8 @@ def build(sym: Symbols) -> Graph:
     for sp, sq, dp, dq in sorted(sym.edges):
         g.setdefault((sp, sq), []).append((dp, dq))
     g.refs = {}
-    for sp, sq, dp, dq in sorted(sym.refs):
+    g.span = _spans(sym)
+    for sp, sq, dp, dq in sorted(_registered(sym)):
         g.refs.setdefault((sp, sq), []).append((dp, dq))
     _entry_methods(g)
     g.flows = {k: v for k, v in sym.flows.items() if v}
@@ -107,18 +143,38 @@ def _bound(rows: list[tuple], ctx: Ctx) -> list[Node]:
     return [(r[3], r[4]) for r in keep]
 
 
+def from_node(node: Node) -> Entry:
+    """A stand-in entry that starts at ``node``, for the reach below a definition."""
+    return Entry(node[0], "", "", 0, node[1], (node,))
+
+
+def reached(entry, g: Graph, max_via: int = 6) -> dict:
+    """The nodes ``entry`` reaches, as ``walk`` (the one walk every consumer uses)."""
+    return walk(entry, g, max_via)
+
+
+def _seeds(entry, n: Node, g: Graph) -> list[Ctx]:
+    """The call sites inside the entry's registration that call ``n`` as a factory."""
+    if n not in g.relevant:
+        return [None]
+    end = g.span.get((entry.path, entry.line), entry.line + 1)
+    sites = sorted(
+        ln for path, ln in g.flow_at.get(n, ()) if path == entry.path and entry.line <= ln < end
+    )
+    return [("s", entry.path, ln) for ln in sites] or [None]
+
+
 def walk(entry, g: Graph, max_via: int) -> dict[Node, tuple[int, tuple[str, ...], bool]]:
     """node -> (hops, via, by_value) of the nearest way ``entry`` reaches it."""
-    seed: Ctx = ("s", entry.path, entry.line)
     start = int(entry.inline)
     first: dict[Node, tuple[int, tuple[str, ...], bool]] = {}
     seen: set[tuple] = set()
     queue: deque = deque()
     for n in entry.nodes:
-        ctx = seed if (entry.path, entry.line) in g.flow_at.get(n, ()) and n in g.relevant else None
-        if (n, ctx) not in seen:
-            seen.add((n, ctx))
-            queue.append((n, ctx, start, (n[1],), False))
+        for ctx in _seeds(entry, n, g):
+            if (n, ctx) not in seen:
+                seen.add((n, ctx))
+                queue.append((n, ctx, start, (n[1],), False))
 
     def push(node: Node, ctx: Ctx, hops: int, via: tuple, byv: bool) -> None:
         if (node, ctx) not in seen:

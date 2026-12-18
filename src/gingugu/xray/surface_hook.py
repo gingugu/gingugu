@@ -24,13 +24,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
-from . import hook_common, surface, table_map
+from . import hook_common, surface, surface_flow, table_map
 from . import surface_reach as sreach
 from . import surface_route as sr
 from .hook_common import _claim, _show
 from .lang import is_test
 from .scan import XrayError
-from .surface_reach import reach_of as _reach_of
 from .symbols import Symbols, label
 
 SHOWN = 3  # entries or sinks named per line
@@ -142,7 +141,7 @@ def on_path(adj: dict, reached: list, rows: list, node: tuple) -> tuple[list, li
     entries = [e for e, nodes in reached if node in nodes]
     if not entries:
         return None
-    below = _reach_of(adj, [node])
+    below = set(surface_flow.reached(surface_flow.from_node(node), adj))
     sinks = sorted(
         {
             (p, q, n, ln)
@@ -251,7 +250,7 @@ def _paths(after, rows, rel, quals, state_dir, session_id, root) -> list[str]:
     if not quals:
         return []
     adj = surface._adjacency(after)
-    reached = [(e, _reach_of(adj, e.nodes)) for e, _ in rows]  # once, not per definition
+    reached = [(e, set(surface_flow.reached(e, adj))) for e, _ in rows]  # once, not per definition
     out = []
     for q in quals:
         found = on_path(adj, reached, rows, (rel, q))
