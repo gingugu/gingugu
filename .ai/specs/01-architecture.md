@@ -388,7 +388,7 @@ read-only suggest half against the write half - to keep both under the
   (embeddings), combined with recency, confidence, and access frequency. The
   keyword pool drops filler and question words from its FTS query, weights bm25
   columns title 2 / content 1 / about 2, and promotes rows holding every adjacent
-  word pair of the query (`phrase_rank.py`, top 200 FTS rows, then cut to 40).
+  word pair of the query (`phrase_rank.py`, top 200 FTS rows, then cut to the `max(40, limit)` pool).
 - `memory_context` is the session-priming entrypoint: top-N by relevance to a
   task hint, plus spreading activation into related memories. Accepts a
   comma-separated namespace list (one call per session, de-duped across
@@ -1804,7 +1804,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   BM25 pool, each measured on bench v2 with paired bootstrap CIs and every new
   hit judged (0 unjudged). (1) `phrase_rank.reorder`: of the top 200 FTS rows,
   rows holding every adjacent query word pair move first, then the pool is cut
-  to 40. BM25 ORs words and cannot see adjacency, and the semantic half is noise
+  to `max(40, limit)`. BM25 ORs words and cannot see adjacency, and the semantic half is noise
   on a "where did we say X Y Z" lookup. All pairs, not any pair or half: those
   lifted Track D too but cost judged A/B/C MRR. Track D live MRR 0.463 -> 0.564
   (+0.101 [+0.083, +0.118]); A/B/C and LongMemEval unchanged; +3.2 ms.

@@ -205,7 +205,7 @@ memory_recall(query, namespace | "ns1,ns2,…", filters)
     rows, and a row holding EVERY adjacent word pair of the query (at least 2
     pairs; pairs of two filler words ignored) moves ahead of the rest, BM25
     order kept within each group - a re-order, never a new score. The pool is
-    cut to its 40 rows AFTER this, so a verbatim-phrase holder past BM25 rank
+    cut to its `max(40, limit)` rows AFTER this, so a verbatim-phrase holder past BM25 rank
     40 can enter it. Involuntary recall's sweep keeps unweighted bm25 and no
     promotion
   → the semantic cohort is a FIXED 40, never scaled by limit: a rank only
