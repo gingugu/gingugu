@@ -10,7 +10,7 @@ Now ``git ls-files -z`` (the only git call) lists the tracked code files, each i
 read once, split into ``[A-Za-z0-9_]+`` words (git's ``-w`` word characters, so
 counts are unchanged) and the words are counted against a set.
 
-Contract of ``count(repo, names, own=None, *, stats=None)`` (returns ``(totals,
+Contract of ``count(repo, names, own=None, *, stats=None, production=())`` (returns ``(totals,
 unchecked)``): ``stats`` (a dict, filled when given) gets ``files`` read, ``bytes``
 read and ``git_calls``. A file is skipped when it is a symlink, missing from the work
 tree, over ``MAX_FILE_BYTES`` or binary (a NUL in its first 8,000 bytes, git's rule).
@@ -36,12 +36,21 @@ MAX_SCAN_BYTES = 1 << 30
 DEADLINE_S = 30.0
 GIT_TIMEOUT_S = 60.0
 _WORD = re.compile(rb"[A-Za-z0-9_]+")
+# Mention-only files: templates and packaging manifests name code the parsers never read.
+# Not ``lang.extensions()`` (that drives the parsers), not .md / generic .json (prose,
+# and langflow's component index embeds each class's own source).
+_TEMPLATE_EXT = (".html", ".vue", ".svelte", ".mdx", ".astro")
+_MANIFESTS = ("pyproject.toml", "setup.cfg")
+# An entry point's target, ``package.module:Name`` or ``:Obj.attr``: only the part after
+# the colon is a code reference (a manifest's other words are metadata).
+_ENTRY = re.compile(rb"[A-Za-z0-9_.]+:([A-Za-z_][A-Za-z0-9_.]*)")
 
 
 def _tracked(repo: Path, stats: dict) -> list[str]:
     """Tracked code files, relative to the repo (one git call)."""
     args = ["git", "-c", "core.fsmonitor=false", "ls-files", "-z", "--"]
-    args += [f"*{ext}" for ext in extensions()]
+    args += [f"*{ext}" for ext in (*extensions(), *_TEMPLATE_EXT)]
+    args += [f"*{name}" for name in _MANIFESTS]
     env = {**os.environ, "GIT_OPTIONAL_LOCKS": "0"}
     stats["git_calls"] += 1
     try:
@@ -78,6 +87,7 @@ def count(
     own: dict[str, int] | None = None,
     *,
     stats: dict | None = None,
+    production: frozenset[str] = frozenset(),
 ) -> tuple[dict[str, list[int]], set[str]]:
     """(``name -> [code, tests]``, unchecked names): word-bounded occurrences in
     tracked code files. A name is unchecked when a budget ended the pass before more
@@ -98,8 +108,12 @@ def count(
             continue
         stats["files"] += 1
         stats["bytes"] += len(data)
-        slot = int(is_test(rel))
-        for word, n in Counter(_WORD.findall(data)).items():
+        slot = int(is_test(rel) and rel not in production)
+        if rel.endswith(_MANIFESTS):
+            words = [w for t in _ENTRY.findall(data) for w in _WORD.findall(t)]
+        else:
+            words = _WORD.findall(data)
+        for word, n in Counter(words).items():
             name = wanted.get(word)
             if name is not None:
                 totals[name][slot] += n

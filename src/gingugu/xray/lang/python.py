@@ -103,7 +103,10 @@ _ROOT_ENTRIES = frozenset({"setup.py", "noxfile.py"})  # a tool runs them, nothi
 def is_test(path: str) -> bool:
     p = PurePosixPath(path)
     return (
-        any(part in ("tests", "test") for part in p.parts)
+        any(
+            part in ("tests", "test") or part.startswith("tests_") or part.endswith("_tests")
+            for part in p.parts[:-1]
+        )
         or (p.name.startswith("test_") and p.name.endswith(".py"))
         or p.name.endswith("_test.py")
         or p.name == "conftest.py"

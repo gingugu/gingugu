@@ -14,12 +14,11 @@ handler, the proxy and the X-ray CLI, like ``callers_tool``.
 
 from __future__ import annotations
 
-import ast
 import io
 import re
 from pathlib import Path
 
-from . import dep_usage, hook_common, local, unused_refs
+from . import dep_usage, hook_common, local, unused_conventions, unused_refs
 from .hook_common import _show
 from .lang import is_test
 from .symbols_model import link_failed
@@ -59,40 +58,9 @@ def _decorated(repo: Path, rel: str, line: int, cache: dict[str, list[str]]) -> 
     return 0 < line <= len(text) and text[line - 1].lstrip().startswith("@")
 
 
-def _foreign_bases(repo: Path, sym, cache: dict[str, list[str]]) -> set[tuple[str, str]]:
-    """Python classes with a base no class in this repo is named: a framework or
-    library class (hatch's BuildHookInterface, http.server's handler), which the
-    library may instantiate. Lower bound: by short name."""
-    ours = {_short(q) for defs in sym.defs.values() for q, d in defs.items() if d[0] == "class"}
-    out: set[tuple[str, str]] = set()
-    for path, defs in sym.defs.items():
-        if not path.endswith(".py") or not any(d[0] == "class" for d in defs.values()):
-            continue
-        try:
-            tree = ast.parse("".join(_lines(repo, path, cache)))
-        except (SyntaxError, ValueError, RecursionError):
-            # Unreadable here (or cut at the read cap): its classes cannot be shown
-            # ours, so none of them is called dead.
-            out |= {(path, q) for q, d in defs.items() if d[0] == "class"}
-            continue
-        stack: list[tuple[ast.AST, str]] = [(tree, "")]
-        while stack:
-            node, prefix = stack.pop()
-            for child in ast.iter_child_nodes(node):
-                if isinstance(child, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
-                    qual = f"{prefix}.{child.name}" if prefix else child.name
-                    if isinstance(child, ast.ClassDef):
-                        names = [
-                            b.id if isinstance(b, ast.Name) else getattr(b, "attr", "")
-                            for b in child.bases
-                        ]
-                        if any(n and n != "object" and n not in ours for n in names):
-                            out.add((path, qual))
-                    stack.append((child, qual))
-    return out
-
-
-def _live_callers(sym) -> dict[tuple[str, str], tuple[int, int]]:
+def _live_callers(
+    sym, prod: frozenset[str] = frozenset()
+) -> dict[tuple[str, str], tuple[int, int]]:
     """Definition -> (non-test, test) distinct callers; a self call does not count."""
     seen: dict[tuple[str, str], set[tuple[str, str]]] = {}
     for sp, sq, dp, dq in [*sym.edges, *sym.virtual]:  # a dispatch caller is a caller
@@ -100,23 +68,34 @@ def _live_callers(sym) -> dict[tuple[str, str], tuple[int, int]]:
             seen.setdefault((dp, dq), set()).add((sp, sq))
     out = {}
     for dst, srcs in seen.items():
-        tested = sum(is_test(p) for p, _ in srcs)
+        tested = sum(is_test(p) and p not in prod for p, _ in srcs)
         out[dst] = (len(srcs) - tested, tested)
     return out
 
 
-def _candidates(repo: Path, sym, rel: set[str] | None) -> tuple[list[dict], int]:
+def _candidates(
+    repo: Path, sym, rel: set[str] | None, prod: frozenset[str] = frozenset()
+) -> tuple[list[dict], int]:
     handlers = {(e.path, e.handler) for e in sym.entries}
     handlers |= {n for e in sym.entries for n in e.nodes}
-    callers = _live_callers(sym)
+    callers = _live_callers(sym, prod)
     cache: dict[str, list[str]] = {}
+    dirs = unused_conventions.loader_dirs(sym, lambda p: _lines(repo, p, cache))
     rows, decorated = [], 0
     for path, defs in sorted(sym.defs.items()):
-        if is_test(path) or (rel is not None and path not in rel):
+        if (is_test(path) and path not in prod) or (rel is not None and path not in rel):
+            continue
+        text = _lines(repo, path, cache)
+        if unused_conventions.is_generated(path, text):
             continue
         for qual, (kind, line, _) in sorted(defs.items()):
             name = _short(qual)
             if (name.startswith("__") and name.endswith("__")) or (path, qual) in handlers:
+                continue
+            # A TS constructor is judged by its class, as a dunder is skipped.
+            if name == "constructor" and path.endswith(_TS_EXT):
+                continue
+            if unused_conventions.by_convention(path, qual, kind, line, text, dirs):
                 continue
             if _decorated(repo, path, line, cache):
                 decorated += 1
@@ -137,12 +116,12 @@ def _candidates(repo: Path, sym, rel: set[str] | None) -> tuple[list[dict], int]
     return rows, decorated
 
 
-def _own(sym) -> dict[str, list[int]]:
+def _own(sym, prod: frozenset[str] = frozenset()) -> dict[str, list[int]]:
     """Definitions per name, [code, tests]: each accounts for one text occurrence."""
     own: dict[str, list[int]] = {}
     for path, defs in sym.defs.items():
         for qual in defs:
-            own.setdefault(_short(qual), [0, 0])[int(is_test(path))] += 1
+            own.setdefault(_short(qual), [0, 0])[int(is_test(path) and path not in prod)] += 1
     return own
 
 
@@ -165,21 +144,31 @@ def _escape_of(row: dict, escapes: dict, text: list[str]) -> str | None:
     return f"{at[0]}:{at[1]}" if at and _public(row, text) else None
 
 
-def _label(row: dict, code: int, tests: int, foreign: set[tuple[str, str]]) -> str | None:
+def _label(
+    row: dict, code: int, tests: int, foreign: set[tuple[str, str]], public: bool = True
+) -> str | None:
     if code > 0:
         return None
     if row.get("escapes_at"):
         return "maybe external"
     if tests > 0 or row["test_callers"] > 0:
         return "tests only"
-    name = _short(row["symbol"])
-    # Go visibility is the first letter: an unexported method no library can reach is dead.
-    exported = name[:1].isupper() if row["path"].endswith(".go") else not name.startswith("_")
-    public_method = row["kind"] == "method" and exported
+    # Visibility as ``_public`` reads it: ``_x``, ``#x``, TS ``private``, Go unexported.
+    public_method = row["kind"] == "method" and public
     # A library instantiates its subclass; it calls public hooks (already "maybe
     # external" above), never your private helpers on it.
     library = row["kind"] == "class" and (row["path"], row["symbol"]) in foreign
     return "maybe external" if public_method or library else "dead"
+
+
+def _shared_methods(sym) -> set[str]:
+    """Method names defined on more than one receiver."""
+    seen: dict[str, int] = {}
+    for defs in sym.defs.values():
+        for qual, d in defs.items():
+            if d[0] == "method":
+                seen[_short(qual)] = seen.get(_short(qual), 0) + 1
+    return {n for n, c in seen.items() if c > 1}
 
 
 def render(data: dict, repo: str) -> str:
@@ -222,11 +211,16 @@ def answer(
     rel = {p for p in local.seeds(named, repo) if p} if named else None
     state = load_config().db_path.parent / "hook-sessions"
     sym = hook_common.symbols(repo, state, session_id)
-    rows, decorated = _candidates(repo, sym, rel)
-    own = _own(sym)
+    cache: dict[str, list[str]] = {}
+    prod = unused_conventions.production_tests(sym, lambda p: _lines(repo, p, cache))
+    rows, decorated = _candidates(repo, sym, rel, prod)
+    own = _own(sym, prod)
+    shared = _shared_methods(sym)
     asked = sorted({_short(r["symbol"]) for r in rows})
-    refs, unchecked = unused_refs.count(repo, asked, {n: own[n][0] for n in asked})
-    foreign = _foreign_bases(repo, sym, {}) if rows else set()
+    refs, unchecked = unused_refs.count(repo, asked, {n: own[n][0] for n in asked}, production=prod)
+    foreign = (
+        unused_conventions.foreign_bases(sym, lambda p: _lines(repo, p, cache)) if rows else set()
+    )
     totals = {label: 0 for label in LABELS}
     totals |= {"referenced_by_name": 0, "decorated": decorated, "unchecked": 0}
     found = []
@@ -237,7 +231,10 @@ def answer(
             continue
         code = max(0, refs[name][0] - own[name][0])
         tests = max(0, refs[name][1] - own[name][1])
-        label = _label(r, code, tests, foreign)
+        if name in shared and not r["test_callers"]:
+            tests = 0  # a text hit may name another receiver's method; only an edge counts
+        public = _public(r, _lines(repo, r["path"], cache))
+        label = _label(r, code, tests, foreign, public)
         if label is None:
             totals["referenced_by_name"] += 1
             continue
