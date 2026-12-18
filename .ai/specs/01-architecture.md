@@ -385,7 +385,10 @@ read-only suggest half against the write half - to keep both under the
 ## Retrieval
 
 - `memory_recall` blends **BM25** (FTS5 lexical) with **semantic** similarity
-  (embeddings), combined with recency, confidence, and access frequency.
+  (embeddings), combined with recency, confidence, and access frequency. The
+  keyword pool drops filler and question words from its FTS query, weights bm25
+  columns title 2 / content 1 / about 2, and promotes rows holding every adjacent
+  word pair of the query (`phrase_rank.py`, top 200 FTS rows, then cut to 40).
 - `memory_context` is the session-priming entrypoint: top-N by relevance to a
   task hint, plus spreading activation into related memories. Accepts a
   comma-separated namespace list (one call per session, de-duped across
@@ -1796,6 +1799,26 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   start. Measured on a real brain copy, 383 position-stratified questions:
   hybrid mrr 0.2675 → 0.284, tail mrr 0.197 → 0.256, head 0.337 → 0.323,
   +7ms/search.
+- **The keyword pool is reordered by verbatim phrase, filtered of question
+  words, and weighted by column (rebuild #4, 2026-12-18).** Three changes to the
+  BM25 pool, each measured on bench v2 with paired bootstrap CIs and every new
+  hit judged (0 unjudged). (1) `phrase_rank.reorder`: of the top 200 FTS rows,
+  rows holding every adjacent query word pair move first, then the pool is cut
+  to 40. BM25 ORs words and cannot see adjacency, and the semantic half is noise
+  on a "where did we say X Y Z" lookup. All pairs, not any pair or half: those
+  lifted Track D too but cost judged A/B/C MRR. Track D live MRR 0.463 -> 0.564
+  (+0.101 [+0.083, +0.118]); A/B/C and LongMemEval unchanged; +3.2 ms.
+  (2) `chunking.QUESTION_WORDS` join `FILLER_WORDS` in `QUERY_STOPWORDS`: A/B/C
+  MRR +0.015 [+0.008, +0.021], real prompts +0.033 [+0.017, +0.051], Track D
+  -0.008, LongMemEval flat within CIs. (3) `BM25_WEIGHTS` (2, 1, 2) in the
+  keyword pool only: A/B/C nDCG@10 +0.008 [+0.005, +0.011], R@10 +0.011, Track D
+  -0.018; involuntary recall's sweep keeps unweighted bm25. Whole stack vs
+  0.65.0: A/B/C MRR +0.0164, nDCG@10 +0.0205, R@10 +0.0194; Track D MRR 0.463 ->
+  0.538; LongMemEval all@10 0.811 -> 0.811; p50 +2.2 ms, p90 +4.4 ms.
+  Rejected, recorded as dead fixes: #11 scoring beyond-cohort entrants on pieces;
+  #12 IDF pruning (keep the 6 of 8 rarest words); #5 (the entrant cap) re-confirmed
+  at 10. A per-piece FTS index with a migration was rejected on the real brain:
+  its granularity misses 4.7% of targets.
 - **`sort_by` chooses the retrieval strategy; it is never applied on top of
   one.** A sort layered over a pool that was truncated by a *different* ordering
   reorders a biased sample, not the corpus - so whatever lost the earlier cut

@@ -704,9 +704,14 @@ destroys trust or retrievability. A memory left untouched goes *dormant*
 Two candidate pools are pulled **independently** for a query:
 
 - **Lexical:** FTS5 BM25, top `max(40, limit)` candidates. The query's words are
-  OR-ed as quoted literals, minus filler words (`chunking.QUERY_STOPWORDS`, kept
-  only when nothing else is left), so "what did we say about X" searches for X
-  rather than matching every memory on its filler.
+  OR-ed as quoted literals, minus filler and question words
+  (`chunking.QUERY_STOPWORDS`, kept only when nothing else is left), so "what did
+  we say about X" or "how many X" searches for X rather than matching every
+  memory on its prose. BM25 weights the columns title 2, content 1, about 2 (this
+  pool only; involuntary recall's sweep stays unweighted). The top 200 FTS rows
+  are read before the pool is cut, and a row holding every adjacent word pair of
+  the query verbatim moves ahead of the rest (BM25 order kept inside each group;
+  `phrase_rank.py`), so "where did we say X Y Z" finds the memory that says it.
 - **Semantic:** cosine similarity over stored embeddings for the same
   filtered corpus. The top 40 BM25 candidates (a fixed cohort, so a rank means
   the same thing whatever `limit` is) keep a semantic rank (never displaced);
@@ -715,6 +720,13 @@ Two candidate pools are pulled **independently** for a query:
   memory matching the query's *meaning* surfaces even when it shares no
   keywords with it, while weak lookalikes can't crowd out keyword matches.
   Both knobs are tuned against the retrieval benchmark (`bench/`).
+
+Measured on bench v2 (log-mined, judged, 1,386 paired queries; 95% CIs) against
+0.65.0: phrase promotion lifts the verbatim-phrase track's MRR 0.463 -> 0.564
+(+0.101 [+0.083, +0.118]) with the judged tracks and LongMemEval unchanged;
+question words as filler add +0.015 MRR on the judged tracks and +0.033 on real
+prompts; the column weights add +0.008 nDCG@10. The stack together: MRR +0.016,
+nDCG@10 +0.021, R@10 +0.019, with +2.2 ms median and +4.4 ms p90 per search.
 
 A BM25-pool member longer than the encoder's fixed token window is scored on
 one piece from `memory_chunks` (see *`memory_chunks`* above) rather than its
@@ -2937,6 +2949,7 @@ src/gingugu/
 │
 │   # ── Retrieval ─────────────────────────────────────────────────
 ├── search.py               # Hybrid engine: BM25 pool, RRF fusion, composite re-rank
+├── phrase_rank.py          # Verbatim-phrase promotion over the top 200 FTS rows
 ├── semantic_pool.py        # The cosine cohort; fixed constants, not sized by limit
 ├── search_common.py        # Shared SQL columns + WHERE-fragment builders
 ├── supersession.py         # Superseded hit -> live head; superseded_clause for SQL buckets
