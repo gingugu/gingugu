@@ -29,6 +29,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Together, against 0.65.0 on 1,386 paired queries: MRR +0.016, nDCG@10 +0.021,
 recall@10 +0.019; median search +2.2 ms, p90 +4.4 ms.
 
+### X-ray: a surface map and unused labels you can act on
+
+Judged on eleven public repos X-ray was never tuned on (dify, langflow, Flowise,
+gitea, memos, outline, umami, mealie, paperless-ngx, linkding, the FastAPI template),
+by blind reviewers reading each claim against the source, 20 claims per class: six
+of eleven claim classes now reach precision >= 0.90 with a Wilson lower bound >=
+0.70 - "tests only" 0.95, a route call -> route edge 0.95, catch-all edges 1.00, an
+entry's first path 0.95, interface paths 0.95, typed ORM first calls 1.00.
+
+- **Paths say "may reach".** A static call graph never evaluates a branch, so every
+  surface path is a route the code can take; the map says so ("N may reach a sink;
+  branch conditions are not evaluated"). An entry with no path now reads "no path to a
+  sink found (reach may be incomplete)" instead of claiming it reaches nothing.
+- **Reach follows the code that runs.** Closures returned by factories, callbacks and
+  bound parameters (credited to the callee that calls them, not the code that hands
+  them over), values stored on `self` and called later, default-argument lambdas,
+  re-exports, deeper typed chains (`service().repo.store.save()`), sessions held on
+  `self`, `C().m()`, Django/DRF class views (their methods and class body), Protocol,
+  ABC, TS and Go interface dispatch (implementers matched by parameter names and
+  types; test doubles never), TS class-field arrows, typed ORM sinks (SQLAlchemy,
+  SQLModel, Django, Prisma, Sequelize, TypeORM, xorm), file reads. A function only
+  compared against (`method in [a, b]`) is no longer walked into.
+- **Routes join what serves them.** Paths built from constants and f-strings,
+  class-decorated resources, mounts made through a helper, TS `const`/`static` paths
+  and `use(path, handler)`, router prefixes through package re-exports; a call is no
+  longer joined to another app's declaration, a catch-all no longer swallows calls to
+  real routes, and JSON/YAML config is not counted as a code caller.
+- **Unused labels.** Go templates (`.tmpl`), Django management commands, framework
+  hooks (decorated TS methods, typing/enum/exception bases) and docs snapshots are
+  understood; a test's docstring is not a use; a duplicate copy of a module no longer
+  hides the dead one; a public TS method in a private app with only in-repo bases is
+  dead. `unused` on langflow runs within 9% of its earlier time; dify's is 38% faster.
+
+Symbol caches re-extract once (`EXTRACTOR_VERSION` 22).
+
 ---
 
 ## [0.65.0] - 2026-12-17
