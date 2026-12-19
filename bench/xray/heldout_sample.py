@@ -27,7 +27,9 @@ call graph never evaluates a branch condition. It is ``correct`` when every hop
 in the chain is a real call (or the marked value or interface flow) in the
 source, and the last hop really is that sink, even if a branch condition could
 stop it at runtime. It is ``wrong`` when any hop is not a real call, or the
-sink is not what is named.
+sink is not what is named. A path the surface cut short ends ``> ... (N hops)``:
+the listed hops must be real calls and the sink reachable from the last listed one
+through real calls; the unlisted hops are not missing, only not shown.
 
 ``sample`` pools the rows of one or more runs per class, drops duplicates (a row
 both runs make is verified once), draws ``--per-class`` per class with a fixed
@@ -78,6 +80,14 @@ MAX_DROP = 0.05
 _LABELS = {"dead": "dead", "tests only": "tests_only", "maybe external": "maybe_external"}
 
 
+def _may_reach(f: dict) -> str:
+    """A path claim; one the surface cut at ``MAX_VIA`` names says so, with its hop count."""
+    path = " > ".join(f.get("via") or ()) or "(in the handler)"
+    if f.get("via_cut"):
+        path += f" > ... ({f.get('hops', '?')} hops)"
+    return f"may reach {f['sink']} at {f['path']}:{f['line']} via {path}"
+
+
 def claims(run: dict) -> dict[str, list[dict]]:
     """Every row of a run, by claim class, each with a stable identity ``id``."""
     out: dict[str, list[dict]] = {c: [] for c in CLASSES}
@@ -88,27 +98,15 @@ def claims(run: dict) -> dict[str, list[dict]]:
             base["handler"] = e["handler"]
             if not e["reach_total"]:
                 out["zero_reach"].append({**base, "claim": "reaches no catalogued sink"})
-            for f in e.get("by_value", []):
-                via = " > ".join(f.get("via") or ())
-                out["by_value"].append(
-                    {**base, "claim": f"may reach {f['sink']} at {f['path']}:{f['line']} via {via}"}
-                )
-            for f in e.get("by_interface", []):
-                via = " > ".join(f.get("via") or ())
-                out["by_interface"].append(
-                    {**base, "claim": f"may reach {f['sink']} at {f['path']}:{f['line']} via {via}"}
-                )
+            for cls in ("by_value", "by_interface"):
+                out[cls] += [{**base, "claim": _may_reach(f)} for f in e.get(cls, [])]
             first = e.get("first") or {}
             if first.get("category") == "db" and not str(first.get("sink", "")).startswith("db:"):
                 out["orm_first"].append(
                     {**base, "claim": f"calls {first['sink']} at {first['path']}:{first['line']}"}
                 )
             if e["reach_total"] and e.get("first"):
-                f = e["first"]
-                path = " > ".join(f.get("via") or ()) or "(in the handler)"
-                out["reach_first"].append(
-                    {**base, "claim": f"may reach {f['sink']} at {f['path']}:{f['line']} via {path}"}
-                )
+                out["reach_first"].append({**base, "claim": _may_reach(e["first"])})
         for u in r.get("unused", {}).get("rows", []):
             cls = _LABELS.get(u["label"])
             if cls:

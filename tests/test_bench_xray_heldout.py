@@ -78,6 +78,21 @@ def test_path_claims_say_may_reach_and_the_rubric_is_written_down():
     assert "branch condition" in doc and "every hop" in doc
 
 
+def test_a_truncated_path_says_so_and_carries_its_hop_count():
+    """A path keeps its first MAX_VIA names: written as complete, its last listed name
+    reads as the hop holding the sink and a correct claim is graded wrong."""
+    run = _run([], [])
+    hop = {"sink": "db:t", "path": "s.py", "line": 3, "via": ["h", "q"], "category": "db"}
+    hop |= {"via_cut": True, "hops": 9}
+    entry = {"kind": "http", "name": "GET /x", "path": "a.py", "line": 1, "handler": "h"}
+    entry |= {"resolved": True, "reach_total": 1, "first": hop, "by_interface": [hop]}
+    run["repos"][0]["surface"]["entries"] = [entry]
+    rows = hs.claims(run)
+    for cls in ("reach_first", "by_interface"):
+        assert rows[cls][0]["claim"] == "may reach db:t at s.py:3 via h > q > ... (9 hops)"
+    assert "> ..." in (hs.__doc__ or "")
+
+
 def test_wilson_bounds():
     assert hs.wilson_lower(0, 0) == 0.0
     assert round(hs.wilson_lower(20, 20), 3) == 0.839
