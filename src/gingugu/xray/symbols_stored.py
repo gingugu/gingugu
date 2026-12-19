@@ -24,6 +24,11 @@ def is_default(row: tuple, owner: str) -> bool:
     return row[2] == 0 and row[1] == owner
 
 
+def is_default_def(qual: str) -> bool:
+    """Whether ``qual`` is the synthetic def of a lambda default (``<fn>.__default_<param>``)."""
+    return qual.rpartition(".")[2].startswith(PREFIX)
+
+
 def link(rel: str, raw: dict, params: dict, out: Symbols) -> None:
     for qual, _kind, _line, _end in raw["defs"]:
         owner, _, last = qual.rpartition(".")

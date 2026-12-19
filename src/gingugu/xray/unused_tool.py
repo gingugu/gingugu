@@ -18,7 +18,7 @@ import io
 import re
 from pathlib import Path
 
-from . import dep_usage, hook_common, local, unused_conventions, unused_refs
+from . import dep_usage, hook_common, local, symbols_stored, unused_conventions, unused_refs
 from .hook_common import _show
 from .lang import is_test
 from .symbols_model import link_failed
@@ -91,6 +91,8 @@ def _candidates(
         for qual, (kind, line, _) in sorted(defs.items()):
             name = _short(qual)
             if (name.startswith("__") and name.endswith("__")) or (path, qual) in handlers:
+                continue
+            if symbols_stored.is_default_def(qual):  # a lambda default, not a symbol anyone wrote
                 continue
             # A TS constructor is judged by its class, as a dunder is skipped.
             if name == "constructor" and path.endswith(_TS_EXT):
