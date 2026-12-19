@@ -83,6 +83,25 @@ def _code_words(data: bytes) -> bytes:
     return "\n".join(keep).encode("utf-8", "replace")
 
 
+def prose_hits(
+    repo: Path, hits: dict[str, int], cache: dict[str, Counter], name: bytes | str
+) -> int:
+    """Of ``hits`` (test file -> raw word count of ``name``), how many sit only in
+    comments and docstrings of a ``.py`` file. Each file is tokenized at most once."""
+    key = name.encode("utf-8") if isinstance(name, str) else name
+    dropped = 0
+    for rel, n in hits.items():
+        if not rel.endswith(".py"):
+            continue
+        if rel not in cache:
+            data = _read(repo, rel)
+            cache[rel] = Counter(_WORD.findall(_code_words(data))) if data is not None else None
+        kept = cache[rel]
+        if kept is not None:
+            dropped += max(0, n - kept.get(key, 0))
+    return dropped
+
+
 def _tracked(repo: Path, stats: dict) -> list[str]:
     """Tracked code files, relative to the repo (one git call)."""
     args = ["git", "-c", "core.fsmonitor=false", "ls-files", "-z", "--"]
@@ -129,10 +148,13 @@ def count(
     *,
     stats: dict | None = None,
     production: frozenset[str] = frozenset(),
+    test_hits: dict[str, dict[str, int]] | None = None,
 ) -> tuple[dict[str, list[int]], set[str]]:
     """(``name -> [code, tests]``, unchecked names): word-bounded occurrences in
     tracked code files. A name is unchecked when a budget ended the pass before more
-    code occurrences of it were seen than ``own`` (its definitions)."""
+    code occurrences of it were seen than ``own`` (its definitions). ``test_hits``
+    (filled when given) maps a name to ``{test file: raw hits}``; ``prose_hits`` then
+    says how many of those a comment or docstring wrote."""
     own = own or {}
     stats = stats if stats is not None else {}
     stats.update(files=0, bytes=0, git_calls=0)
@@ -154,14 +176,12 @@ def count(
             words = [w for t in _ENTRY.findall(data) for w in _WORD.findall(t)]
         else:
             words = _WORD.findall(data)
-            # Tokenize only a test file that names a candidate at all: the stripped
-            # text is a subset of the raw words, so no raw hit means no hit.
-            if slot and rel.endswith(".py") and not wanted.keys().isdisjoint(words):
-                words = _WORD.findall(_code_words(data))
         for word, n in Counter(words).items():
             name = wanted.get(word)
             if name is not None:
                 totals[name][slot] += n
+                if slot and test_hits is not None:
+                    test_hits.setdefault(name, {})[rel] = n
     unchecked: set[str] = set()
     if not complete:
         unchecked = {n for n in names if totals[n][0] <= own.get(n, 0)}

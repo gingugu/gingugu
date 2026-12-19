@@ -235,7 +235,11 @@ def answer(
     own = _own(sym, prod)
     shared = _shared_names(sym, prod)
     asked = sorted({_short(r["symbol"]) for r in rows})
-    refs, unchecked = unused_refs.count(repo, asked, {n: own[n][0] for n in asked}, production=prod)
+    hits: dict[str, dict[str, int]] = {}
+    refs, unchecked = unused_refs.count(
+        repo, asked, {n: own[n][0] for n in asked}, production=prod, test_hits=hits
+    )
+    tokens: dict = {}  # per test file, tokenized at most once, only when a row needs it
     foreign = (
         unused_conventions.foreign_bases(sym, lambda p: _lines(repo, p, cache), trees)
         if rows
@@ -250,7 +254,11 @@ def answer(
             totals["unchecked"] += 1
             continue
         code = max(0, refs[name][0] - own[name][0])
-        tests = max(0, refs[name][1] - own[name][1])
+        tests = refs[name][1]
+        if code == 0 and tests > 0 and not (name in shared and not r["test_callers"]):
+            # A would-be "tests only": a hit in a test's comment or docstring is not use.
+            tests -= unused_refs.prose_hits(repo, hits.get(name, {}), tokens, name)
+        tests = max(0, tests - own[name][1])
         if name in shared and not r["test_callers"]:
             tests = 0  # a text hit may name another receiver's method; only an edge counts
         public = _public(r, _lines(repo, r["path"], cache))
