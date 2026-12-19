@@ -54,3 +54,10 @@ def test_a_decorated_ts_method_is_never_dead_or_tests_only(env, tmp_path):
     for sym in ("User.setValidated", "User.onResize"):
         assert rows.get(sym) in (None, "maybe external"), (sym, rows)
     assert rows.get("User.neverCalled") == "dead", rows
+
+
+def test_a_decorated_method_reports_its_real_test_callers(env, tmp_path):
+    """The hook rule changes the label, never the counts the row reports."""
+    out = unused_tool.answer(str(_repo(tmp_path, FILES)), None, 200)
+    (row,) = [r for r in out["unused"] if r["symbol"] == "User.onResize"]
+    assert row["label"] == "maybe external" and row["text_refs"]["tests"] >= 1, row

@@ -114,7 +114,8 @@ def _decorated_lines(repo: Path, path: str, cache: dict) -> frozenset[int]:
 
 
 def as_hook(repo: Path, row: dict, cache: dict, keep: tuple):
-    """The label inputs for ``row``, rewritten when it is a decorated TS method: no test
+    """Label inputs for ``row`` (a copy to label from; the reported row is unchanged),
+    rewritten when it is a decorated TS method: no test
     edge counts, and it is public and not closed, so with no caller it reads "maybe
     external" (the label step's answer for a method a library may call)."""
     if row["kind"] == "method" and row["path"].endswith(_EXT):

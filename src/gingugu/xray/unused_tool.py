@@ -284,8 +284,8 @@ def answer(
             and "escapes_at" not in r
             and unused_ts_bases.closed_app_method(repo, r, ours, pkgs, heritage)
         )
-        r, *k = unused_ts_bases.as_hook(repo, r, dec, (code, tests, public, closed))
-        label = _label(r, k[0], k[1], foreign, k[2], k[3])
+        h, *k = unused_ts_bases.as_hook(repo, r, dec, (code, tests, public, closed))
+        label = _label(h, k[0], k[1], foreign, k[2], k[3])
         if label is None:
             totals["referenced_by_name"] += 1
             continue
