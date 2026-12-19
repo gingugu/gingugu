@@ -26,10 +26,14 @@ from ..symbols_walk import is_qual
 from . import ts_surface_factory as fac
 from . import ts_surface_next as tn
 from . import ts_surface_route as tr
+from .ts_surface_built import has_question, is_plus
+from .ts_surface_built import parts as built_parts
+from .ts_surface_consts import Consts
 from .ts_surface_mounts import MountScan
 from .ts_symbols_types import text
 
 _FUNCS = ("arrow_function", "function_expression", "function")
+_PATHS = ("string", "template_string", "identifier", "member_expression")
 _UPPER = re.compile(r"[A-Z][A-Z0-9_]*\Z")
 
 
@@ -52,49 +56,6 @@ def _ident(name: str) -> bool:
     return is_qual(name) and "." not in name
 
 
-def _has_question(node) -> bool:
-    """Whether any string literal at or under ``node`` holds a "?"."""
-    stack = [node]
-    while stack:
-        n = stack.pop()
-        if n.type == "string_fragment" and b"?" in (n.text or b""):
-            return True
-        stack.extend(n.children)
-    return False
-
-
-def _is_plus(node) -> bool:
-    op = node.child_by_field_name("operator")
-    return op is not None and text(op) == "+"
-
-
-def _operands(node) -> list:
-    """The leaves of a ``+`` chain (parentheses looked through), in order."""
-    out, stack = [], [node]
-    while stack:
-        n = stack.pop()
-        if n is None:
-            continue
-        if n.type == "parenthesized_expression" and n.named_children:
-            stack.append(n.named_children[0])
-        elif n.type == "binary_expression" and _is_plus(n):
-            stack.extend([n.child_by_field_name("right"), n.child_by_field_name("left")])
-        else:
-            out.append(n)
-    return out
-
-
-def _parts(node) -> list | None:
-    """The non-literal parts of a built string, None when ``node`` is not built."""
-    if node.type == "template_string":
-        subs = [c for c in node.children if c.type == "template_substitution"]
-        return [s.named_children[0] for s in subs if s.named_children] if subs else None
-    if node.type == "binary_expression" and _is_plus(node):
-        rest = [o for o in _operands(node) if o.type != "string"]
-        return rest or None
-    return None
-
-
 class Surface:
     """Collects entry and SQL candidates during the walk; ``result`` settles them."""
 
@@ -106,15 +67,20 @@ class Surface:
         self._decls: dict[tuple[str, str], list] = {}
         self._memo: dict[tuple[str, str], bool] = {}  # filled only in ``result``, post-walk
         self.mounts = MountScan()
+        self._consts = Consts()
+        self._late: list[tuple] = []  # entries whose path is a constant, settled in ``result``
 
     def result(self) -> tuple[list[list], list[list], list[list]]:
         """The ``entries``, ``sql`` and ``mounts`` records, once the whole file is walked."""
+        for late in self._late:
+            self._settle(*late)
         flagged = [(pos, s, line) for pos, s, line, arg in self._sql if self._unsafe(arg, s)]
         mounts = self.mounts.finish(self.entries)
         return self.entries, [[s, line] for _, s, line in sorted(flagged)], mounts
 
     def declarator(self, node, scope: str) -> None:
         self.mounts.declarator(node, scope)
+        self._consts.declarator(node, scope)
         name, value = node.child_by_field_name("name"), node.child_by_field_name("value")
         if name is not None and name.type == "identifier":
             self._decls.setdefault((scope, text(name)), []).append(value)
@@ -127,6 +93,7 @@ class Surface:
 
     def class_body(self, node, cls: str) -> None:
         """NestJS-style decorators precede the method they decorate."""
+        self._consts.class_body(node, cls)
         pending: list = []
         prefix = tr.controller_prefix(node)
         for c in node.children:
@@ -166,12 +133,13 @@ class Surface:
                 self._sql.append((node.start_byte, scope, line, args.named_children[0]))
         label = _chain(fn)
         self.mounts.site(label, args.named_children, scope, line)
+        label = self._use_as_all(label, args.named_children)
         if label and cat.entry_kind("typescript", label):
             self._entry(label, args.named_children, scope, cls, line)
         elif label and self.mounts.maybe(label):  # a router only if the file declares it so
             start, fstart = len(self.entries), len(self.factories)
-            self._entry(label, args.named_children, scope, cls, line)
             root = label.split(".")[0]
+            self._entry(label, args.named_children, scope, cls, line, root)
             self.mounts.pending(self.entries[start:], root)
             self._fpending.extend((f, root) for f in self.factories[fstart:])
         elif fn.type == "member_expression":
@@ -192,7 +160,15 @@ class Surface:
                         self.mounts.recv([chain[0]], scope),
                     )
 
-    def _entry(self, label: str, args: list, scope: str, cls: str | None, line: int) -> None:
+    @staticmethod
+    def _use_as_all(label: str | None, args: list) -> str | None:
+        """``X.use('/p', inline handler)`` answers ``/p`` for any method: read as ``X.all``."""
+        args = [a for a in args if a.type != "comment"]
+        if not label or not label.endswith(".use") or len(args) < 2 or args[-1].type not in _FUNCS:
+            return label
+        return label[:-3] + "all" if args[0].type in _PATHS else label
+
+    def _entry(self, label, args, scope, cls, line, root: str | None = None) -> None:
         args = [a for a in args if a.type != "comment"]
         if len(args) < 2:
             return
@@ -202,11 +178,29 @@ class Surface:
         elif args[0].type in ("string", "template_string"):
             route = tr.literal(args[0]) or ""
             routes = [tr.rooted(route) if verb == "http" else route]  # declared routers too
+        elif args[0].type in ("identifier", "member_expression"):
+            self._late.append((label, args, scope, cls, line, root))  # a constant? see result
+            return
         else:
             return
+        self._emit(label, args, scope, cls, line, routes)
+
+    def _emit(self, label, args, scope, cls, line, routes) -> None:
         recv = self.mounts.entry(label, scope)
         for route in routes:
             self._handlers(label, args[1:], scope, cls, line, sr.method_of(label), route, recv)
+
+    def _settle(self, label, args, scope, cls, line, root) -> None:
+        """A constant path (see ``ts_surface_consts``), now the whole file is walked."""
+        lit = self._consts.resolve(args[0], scope, self.mounts.params_of())
+        if not lit:
+            return
+        verb = "." in label and cat.entry_kind("typescript", "router." + label.rsplit(".", 1)[1])
+        start, fstart = len(self.entries), len(self.factories)
+        self._emit(label, args, scope, cls, line, [tr.rooted(lit) if verb == "http" else lit])
+        if root is not None:
+            self.mounts.pending(self.entries[start:], root)
+            self._fpending.extend((f, root) for f in self.factories[fstart:])
 
     def _handlers(self, label, args, scope, cls, line, method, route, recv="") -> None:
         """One entry per inline handler, plus the last name-shaped one."""
@@ -251,10 +245,10 @@ class Surface:
         if arg.type == "identifier":
             name = text(arg)
             return any(
-                v is not None and _parts(v) is not None and not self._safe(v, scope, {name})
+                v is not None and built_parts(v) is not None and not self._safe(v, scope, {name})
                 for v in self._decls.get((scope, name), [])
             )
-        parts = _parts(arg)
+        parts = built_parts(arg)
         return parts is not None and not all(self._safe(p, scope, set()) for p in parts)
 
     def _safe(self, node, scope: str, seen: set[str]) -> bool:
@@ -264,10 +258,10 @@ class Surface:
             n = stack.pop()
             if n.type == "parenthesized_expression" and n.named_children:
                 stack.append(n.named_children[0])
-            elif n.type == "string" or _has_question(n):
+            elif n.type == "string" or has_question(n):
                 continue
-            elif n.type == "template_string" or (n.type == "binary_expression" and _is_plus(n)):
-                stack.extend(_parts(n) or [])
+            elif n.type == "template_string" or (n.type == "binary_expression" and is_plus(n)):
+                stack.extend(built_parts(n) or [])
             elif n.type == "identifier":
                 if not (_UPPER.match(text(n)) or self._local_safe(text(n), scope, seen)):
                     return False
