@@ -26,6 +26,7 @@ from __future__ import annotations
 import ast
 
 from . import surface_catalog as cat
+from . import surface_const_py as const
 from . import surface_route as sr
 from . import surface_route_py as route
 
@@ -94,17 +95,24 @@ class Views:
         label: str,
         lookup: route.Lookup,
         recv: str,
+        names: const.Names | None = None,
     ) -> list[list]:
         """The entries a route decorator on class ``qual`` makes."""
         if not isinstance(deco, ast.Call) or self._made >= MAX_ENTRIES:
             return []
-        routes = route.paths(deco, label, lookup)
+        routes = route.paths(deco, label, lookup, 0, names)
         made = _entries([scope, label, deco.lineno, recv], qual, self._of(node), routes)
         self._made += len(made)
         return made
 
     def resource(
-        self, node: ast.Call, label: str, scope: str, lookup: route.Lookup, recv: str
+        self,
+        node: ast.Call,
+        label: str,
+        scope: str,
+        lookup: route.Lookup,
+        recv: str,
+        names: const.Names | None = None,
     ) -> list:
         """The (possibly pending) entries of ``api.add_resource(Cls, paths...)``."""
         if not node.args:
@@ -112,7 +120,7 @@ class Views:
         target = handler(node.args[0], None)
         if target is None or target[0] == "s":
             return []
-        routes = route.paths(node, label, lookup, 1)
+        routes = route.paths(node, label, lookup, 1, names)
         if not routes:
             return []
         form, x, y = target
