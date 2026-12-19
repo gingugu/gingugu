@@ -143,7 +143,7 @@ ISSUER = {
         "        self._random_jti = random_jti\n"
         "    def issue(self):\n"
         "        return self._random_jti()\n"
-        "def make():\n"
+        "def make() -> Issuer:\n"
         "    return Issuer(key=1)\n"
         "@app.post('/a')\n"
         "def a():\n"
