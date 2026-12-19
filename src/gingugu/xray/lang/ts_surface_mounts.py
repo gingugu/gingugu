@@ -121,6 +121,9 @@ class MountScan:
             names.append(text(p) if ok else None)
         self._params[scope] = names
 
+    def params_of(self) -> dict[str, list[str | None]]:
+        return self._params
+
     def declarator(self, node, scope: str) -> None:
         name, value = node.child_by_field_name("name"), node.child_by_field_name("value")
         if name is None or name.type != "identifier" or is_require(value) is not None:
