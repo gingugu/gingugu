@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Search finds a phrase you remember.** "Where did we say nightly ledger
+  reconciliation job" ranked a memory holding those words scattered the same as
+  one holding the phrase. The keyword pool now reads its top 200 matches and moves
+  the ones that contain every adjacent word pair of the query to the front, keeping
+  BM25 order otherwise. Phrase lookups: MRR 0.463 -> 0.564 (+0.101, 95% CI
+  [+0.083, +0.118]); the other benchmark tracks and LongMemEval are unchanged; +3 ms
+  per search.
+- **Question words no longer match everything.** "how", "many", "when", "you",
+  "they" and their kin are dropped from the keyword query like "the" and "of"
+  already were. Benchmark questions: MRR +0.015 [+0.008, +0.021]; real prompts
+  +0.033 [+0.017, +0.051].
+- **Titles and `about` lines count double in keyword matching.** BM25 weights title
+  2, content 1, about 2 in the search pool: nDCG@10 +0.008 [+0.005, +0.011], recall@10
+  +0.011. The prompt hook's recall sweep is unchanged.
+
+Together, against 0.65.0 on 1,386 paired queries: MRR +0.016, nDCG@10 +0.021,
+recall@10 +0.019; median search +2.2 ms, p90 +4.4 ms.
+
 ---
 
 ## [0.65.0] - 2026-12-17

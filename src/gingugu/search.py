@@ -28,6 +28,7 @@ from . import decay
 from .chunking import QUERY_STOPWORDS
 from .embeddings import EmbeddingProvider
 from .models import Confidence, Memory
+from .phrase_rank import PHRASE_DEPTH, reorder
 from .search_common import COLUMNS, build_filters
 from .semantic_pool import ENTRANT_CAP, SEMANTIC_COHORT, semantic_pool
 from .supersession import collapse_superseded
@@ -43,6 +44,21 @@ logger = logging.getLogger(__name__)
 # the semantic list entirely cost LongMemEval recall.
 _RRF_K = 10
 _SEMANTIC_WEIGHT = 0.75
+
+# bm25 column weights for the keyword pool: (title, content, about), the order of
+# memories_fts's columns. The title is the author's name for a memory and `about`
+# says what it is for; equal weights let a long body that mentions a word in
+# passing outrank them. Measured on bench v2 (2026-12-18, judged A/B/C, 0 unjudged
+# hits): nDCG@10 +0.008 [+0.005,+0.011], R@10 +0.011 [+0.003,+0.018]; Track D
+# MRR -0.018 (tests/test_bm25_weights.py). Involuntary recall's sweep keeps its
+# own unweighted order.
+BM25_WEIGHTS = (2.0, 1.0, 2.0)
+
+
+def bm25_expr() -> str:
+    """The keyword pool's bm25 call, with ``BM25_WEIGHTS``."""
+    return "bm25(memories_fts, " + ", ".join(str(w) for w in BM25_WEIGHTS) + ")"
+
 
 _TOKEN_RE = re.compile(r"[^\w]+", re.UNICODE)
 
@@ -168,14 +184,17 @@ def search(
     pool_size = max(SEMANTIC_COHORT, limit)
 
     sql = (
-        f"SELECT {COLUMNS}, bm25(memories_fts) AS bm25_score "
+        f"SELECT {COLUMNS}, {bm25_expr()} AS bm25_score "
         "FROM memories_fts "
         "JOIN memories m ON m.rowid = memories_fts.rowid "
         f"WHERE {' AND '.join(['memories_fts MATCH ?', *filters])} "
         "ORDER BY bm25_score "
         "LIMIT ?"
     )
-    rows = conn.execute(sql, [match, *filter_params, pool_size]).fetchall()
+    # Read deeper than the pool so a verbatim-phrase holder past BM25 rank 40 can
+    # be promoted into it (see `phrase_rank`); the pool is cut after the re-order.
+    fetched = conn.execute(sql, [match, *filter_params, max(pool_size, PHRASE_DEPTH)]).fetchall()
+    rows = reorder(fetched, query)[:pool_size]
 
     # BM25 ranking: rows are already ordered ascending by bm25_score
     # (more negative = better match), so position is the rank (1-indexed).

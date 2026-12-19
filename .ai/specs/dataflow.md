@@ -195,11 +195,19 @@ different repos' `PR #12`.
 
 ```
 memory_recall(query, namespace | "ns1,ns2,…", filters)
-  → search.py: independent BM25 (FTS5; filler words dropped from the OR-ed
-    query unless nothing else is left) + semantic (cosine) candidate pools,
+  → search.py: independent BM25 (FTS5; filler and question words dropped from
+    the OR-ed query unless nothing else is left; bm25 column weights title 2,
+    content 1, about 2 in this pool only) + semantic (cosine) candidate pools,
     RRF-fused over their union (k=10, semantic list weighted 0.75 vs keyword
     1.0); semantic-only matches join above a 0.55
     similarity floor (≤ 5 entrants), cohort members never displaced
+  → phrase promotion (`phrase_rank.py`): the keyword pool reads the top 200 FTS
+    rows, and a row holding EVERY adjacent word pair of the query (at least 2
+    pairs; pairs of two filler words ignored) moves ahead of the rest, BM25
+    order kept within each group - a re-order, never a new score. The pool is
+    cut to its `max(40, limit)` rows AFTER this, so a verbatim-phrase holder past BM25 rank
+    40 can enter it. Involuntary recall's sweep keeps unweighted bm25 and no
+    promotion
   → the semantic cohort is a FIXED 40, never scaled by limit: a rank only
     means something against a fixed cohort, so sizing it by the caller's row
     count made relevance move with `limit`. `search(q, k)` is now exactly the
