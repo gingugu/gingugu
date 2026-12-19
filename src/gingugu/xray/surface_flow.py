@@ -28,6 +28,7 @@ from __future__ import annotations
 
 from collections import deque
 
+from . import symbols_stored
 from .symbols_model import Entry, Node, Symbols
 
 Ctx = tuple | None
@@ -45,6 +46,7 @@ class Graph(dict):
     flow_at: dict[Node, set[tuple[str, int]]]
     relevant: set[Node]
     span: dict[tuple[str, int], int]  # (path, entry line) -> line the registration ends before
+    union: frozenset = frozenset()  # (caller, param key): called through self, no call context
 
 
 def _registered(sym: Symbols) -> dict:
@@ -100,15 +102,18 @@ def build(sym: Symbols) -> Graph:
     g.flow_at = {}
     for (fp, fq, _), rows in g.flows.items():
         g.flow_at.setdefault((fp, fq), set()).update((r[0], r[2]) for r in rows)
-    g.binds, g.relevant = {}, set()
+    g.binds, g.relevant, union = {}, set(), set()
     for key, callers in sym.pcalls.items():
         if key not in g.flows:
             continue
         for caller in callers:
             g.binds.setdefault(caller, []).append(key)
+            if symbols_stored.union_call(caller[1], key[1]) and caller[0] == key[0]:
+                union.add((caller, key))
             path, qual = caller
             parts = qual.split(".")
             g.relevant.update((path, ".".join(parts[: i + 1])) for i in range(len(parts)))
+    g.union = frozenset(union)
     return g
 
 
@@ -142,14 +147,17 @@ def _nested(inner: Node, outer: Node) -> bool:
     return inner[0] == outer[0] and inner[1].startswith(outer[1] + ".")
 
 
-def _bound(rows: list[tuple], ctx: Ctx) -> list[Node]:
-    """The values ``rows`` bind that ``ctx`` allows: all of them with none."""
+def _bound(rows: list[tuple], ctx: Ctx, owner: str = "") -> list[Node]:
+    """The values ``rows`` bind that ``ctx`` allows: all of them with none. A caller that
+    supplies nothing gets the parameter's default (a lambda, see ``symbols_stored``)."""
     if ctx is None:
         keep = rows
     elif ctx[0] == "s":
         keep = [r for r in rows if (r[0], r[2]) == (ctx[1], ctx[2])]
     else:
         keep = [r for r in rows if (r[0], r[1]) == (ctx[1], ctx[2])]
+    if ctx is not None and not keep:
+        keep = [r for r in rows if symbols_stored.is_default(r, owner)]
     return [(r[3], r[4]) for r in keep]
 
 
@@ -250,7 +258,7 @@ def walk(
             ext = via if len(via) >= max_via else via + (nxt[1],)
             queue.append((nxt, c, hops, ext, byv or kind == 2, byi or kind == 1))
         for key in g.binds.get(node, ()):
-            for val in _bound(g.flows[key], ctx):
+            for val in _bound(g.flows[key], None if (node, key) in g.union else ctx, key[1]):
                 if (useful is None or val in useful) and (val, None) not in seen:
                     seen.add((val, None))
                     ext = via if len(via) >= max_via else via + (val[1],)
