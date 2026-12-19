@@ -64,6 +64,20 @@ def test_score_and_bar():
     assert any("zero_reach" in f for f in hs.bar(hs.score(sheet, key), 0, 1))
 
 
+def test_path_claims_say_may_reach_and_the_rubric_is_written_down():
+    """A static call graph never evaluates a branch: every path claim is a may-reach."""
+    run = _run([], [])
+    hop = {"sink": "db:t", "path": "s.py", "line": 3, "via": ["h", "q"], "category": "db"}
+    entry = {"kind": "http", "name": "GET /x", "path": "a.py", "line": 1, "handler": "h"}
+    entry |= {"resolved": True, "reach_total": 1, "first": hop, "by_value": [hop]}
+    run["repos"][0]["surface"]["entries"] = [entry]
+    rows = hs.claims(run)
+    for cls in ("reach_first", "by_value"):
+        assert rows[cls][0]["claim"] == "may reach db:t at s.py:3 via h > q"
+    doc = hs.__doc__ or ""
+    assert "branch condition" in doc and "every hop" in doc
+
+
 def test_wilson_bounds():
     assert hs.wilson_lower(0, 0) == 0.0
     assert round(hs.wilson_lower(20, 20), 3) == 0.839

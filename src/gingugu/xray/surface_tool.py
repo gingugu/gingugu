@@ -1,7 +1,7 @@
 """``code_xray`` action ``surface`` (X7d), answered locally: the attack-surface map.
 
 Every entry point (an HTTP route, an MCP tool, a CLI command, a queued task, a
-Go ``main``) with the sinks it reaches through the call graph - command
+Go ``main``) with the sinks it may reach through the call graph - command
 execution, code evaluation, deserialisation, built SQL, file writes, secrets,
 network, database tables - most dangerous and nearest first, each with the
 shortest path. Then the sinks no entry reaches. With files: only the entries in
@@ -111,8 +111,9 @@ def render(data: dict, name: str) -> str:
     t = data["totals"]
     lines = [
         f"GINGUGU X-RAY SURFACE: {_show(name)} - {t['entries']} entry points "
-        f"({t['reaching']} reach a sink, {t['unresolved']} with a handler not resolved), "
-        f"{t['sinks']} sinks ({t['unreached']} no entry reaches). Most dangerous first:"
+        f"({t['reaching']} may reach a sink, {t['unresolved']} with a handler not resolved), "
+        f"{t['sinks']} sinks ({t['unreached']} no entry reaches). Paths are possible routes: "
+        "branch conditions are not evaluated. Most dangerous first:"
     ]
     for e in data["entries"]:
         how = "inline in " if e["inline"] else ("" if e["resolved"] else "unresolved ")

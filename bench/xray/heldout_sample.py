@@ -21,6 +21,14 @@ Claim classes (what a reader would act on):
 - ``catch_all_edge`` a call joined only through a catch-all route really is meant
                    for it (a dispatcher), not a route X-ray failed to find.
 
+**Rubric for path claims** (``reach_first``, ``by_value``, ``by_interface``):
+a claim reads "may reach <sink> at <file:line> via A > B > C" because a static
+call graph never evaluates a branch condition. It is ``correct`` when every hop
+in the chain is a real call (or the marked value or interface flow) in the
+source, and the last hop really is that sink, even if a branch condition could
+stop it at runtime. It is ``wrong`` when any hop is not a real call, or the
+sink is not what is named.
+
 ``sample`` pools the rows of one or more runs per class, drops duplicates (a row
 both runs make is verified once), draws ``--per-class`` per class with a fixed
 seed, and writes a sheet (no run named on any row) plus a key (row -> the runs
@@ -83,12 +91,12 @@ def claims(run: dict) -> dict[str, list[dict]]:
             for f in e.get("by_value", []):
                 via = " > ".join(f.get("via") or ())
                 out["by_value"].append(
-                    {**base, "claim": f"reaches {f['sink']} at {f['path']}:{f['line']} via {via}"}
+                    {**base, "claim": f"may reach {f['sink']} at {f['path']}:{f['line']} via {via}"}
                 )
             for f in e.get("by_interface", []):
                 via = " > ".join(f.get("via") or ())
                 out["by_interface"].append(
-                    {**base, "claim": f"reaches {f['sink']} at {f['path']}:{f['line']} via {via}"}
+                    {**base, "claim": f"may reach {f['sink']} at {f['path']}:{f['line']} via {via}"}
                 )
             first = e.get("first") or {}
             if first.get("category") == "db" and not str(first.get("sink", "")).startswith("db:"):
@@ -99,7 +107,7 @@ def claims(run: dict) -> dict[str, list[dict]]:
                 f = e["first"]
                 path = " > ".join(f.get("via") or ()) or "(in the handler)"
                 out["reach_first"].append(
-                    {**base, "claim": f"reaches {f['sink']} at {f['path']}:{f['line']} via {path}"}
+                    {**base, "claim": f"may reach {f['sink']} at {f['path']}:{f['line']} via {path}"}
                 )
         for u in r.get("unused", {}).get("rows", []):
             cls = _LABELS.get(u["label"])

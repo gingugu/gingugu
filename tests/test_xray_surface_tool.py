@@ -89,7 +89,8 @@ def test_every_entry_with_its_reach_most_dangerous_first(repo, env):
         "unreached": 1,
     }
     text = out["text"]
-    assert text.startswith("GINGUGU X-RAY SURFACE: repo - 2 entry points (2 reach a sink")
+    assert text.startswith("GINGUGU X-RAY SURFACE: repo - 2 entry points (2 may reach a sink")
+    assert "branch conditions are not evaluated" in text
     assert "exec subprocess.run at app/server.py:9 (1 hop: run > _go)" in text
     assert "- http GET /run app/server.py:4 -> run" in text
     assert "deserialize pickle.loads at app/server.py:18 in internal" in text
