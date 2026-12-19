@@ -18,7 +18,15 @@ import io
 import re
 from pathlib import Path
 
-from . import dep_usage, hook_common, local, symbols_stored, unused_conventions, unused_refs
+from . import (
+    dep_usage,
+    hook_common,
+    local,
+    symbols_stored,
+    unused_conventions,
+    unused_refs,
+    unused_ts_bases,
+)
 from .hook_common import _show
 from .lang import is_test
 from .symbols_model import link_failed
@@ -155,7 +163,12 @@ def _escape_of(row: dict, escapes: dict, text: list[str]) -> str | None:
 
 
 def _label(
-    row: dict, code: int, tests: int, foreign: set[tuple[str, str]], public: bool = True
+    row: dict,
+    code: int,
+    tests: int,
+    foreign: set[tuple[str, str]],
+    public: bool = True,
+    closed: bool = False,
 ) -> str | None:
     if code > 0:
         return None
@@ -168,7 +181,8 @@ def _label(
     # A library instantiates its subclass; it calls public hooks (already "maybe
     # external" above), never your private helpers on it.
     library = row["kind"] == "class" and (row["path"], row["symbol"]) in foreign
-    return "maybe external" if public_method or library else "dead"
+    # A private TS app whose class has only repo bases: no library can call the method.
+    return "maybe external" if (public_method and not closed) or library else "dead"
 
 
 def _shared_names(sym, prod: frozenset[str] = frozenset()) -> set[str]:
@@ -244,6 +258,7 @@ def answer(
     totals = {label: 0 for label in LABELS}
     totals |= {"referenced_by_name": 0, "decorated": decorated, "unchecked": 0}
     found = []
+    ours, pkgs, heritage = unused_ts_bases.repo_types(sym), {}, {}
     for r in rows:
         name = _short(r["symbol"])
         if name in unchecked:
@@ -254,7 +269,14 @@ def answer(
         if name in shared and not r["test_callers"]:
             tests = 0  # a text hit may name another receiver's method; only an edge counts
         public = _public(r, _lines(repo, r["path"], cache))
-        label = _label(r, code, tests, foreign, public)
+        closed = (
+            public
+            and r["kind"] == "method"
+            and r["path"].endswith(_TS_EXT)
+            and "escapes_at" not in r
+            and unused_ts_bases.closed_app_method(repo, r, ours, pkgs, heritage)
+        )
+        label = _label(r, code, tests, foreign, public, closed)
         if label is None:
             totals["referenced_by_name"] += 1
             continue
