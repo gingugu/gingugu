@@ -241,7 +241,9 @@ toolset — **MRR 0.828, recall@1 0.611, recall@5 0.983**.
 
 Measured over 30 labeled questions against a real working brain (~1,100
 memories), not a public benchmark suite, so read it as a regression baseline
-for this workload rather than a cross-product comparison. The runner is
+for this workload rather than a cross-product comparison. That 30-question set
+is the earlier benchmark: bench v2 (log-mined and judged, about 1,400 questions)
+is the current one, and `docs/architecture.md` carries its numbers. The runner is
 deterministic and committed, so you can point it at your own store and get
 your own numbers: `python -m bench --help`.
 

@@ -43,9 +43,21 @@ logger = logging.getLogger(__name__)
 # Words that identify nothing. A piece is chosen by how many of the query's
 # CONTENT words it holds, and a wrapper like "what did we say about" would
 # otherwise hand every piece the same free matches.
-QUERY_STOPWORDS = frozenset("""the a an and or but is was are were be been to of in on at for
+FILLER_WORDS = frozenset("""the a an and or but is was are were be been to of in on at for
     with that this it as by from not no so if then than we i my our its has had have do does
     did will would can could one two all any what which about say said""".split())
+
+# The words a question is made of. OR-ed into the FTS query they matched nearly
+# every memory's prose. Measured on bench v2 (2026-12-18, every new hit judged):
+# A/B/C MRR +0.015 [+0.008,+0.021], real user prompts +0.033 [+0.017,+0.051];
+# Track D -0.008, LongMemEval flat (tests/test_question_stopwords.py). The
+# fragments are what \w+ leaves of contractions ("i'm" -> "i", "m").
+QUESTION_WORDS = frozenset("""how many much when where who whom why me am get got you your
+    yours they them their there these those some just very also ever m ve s t ll d re""".split())
+
+# Dropped from the FTS query and from piece choice. Phrase promotion filters its
+# word pairs on FILLER_WORDS alone: "how many" is a real phrase.
+QUERY_STOPWORDS = FILLER_WORDS | QUESTION_WORDS
 
 _WORD = re.compile(r"\w+", re.UNICODE)
 
