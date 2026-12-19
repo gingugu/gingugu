@@ -48,15 +48,16 @@ def is_private_app(repo: Path, rel: str, cache: dict[str, bool]) -> bool:
     return found
 
 
-def _heritage(repo: Path, path: str, cache: dict[str, dict[str, set[str]]]) -> dict:
-    """Class qual -> the short names it extends or implements, parsed once per file."""
+def _heritage(repo: Path, path: str, cache: dict) -> dict | None:
+    """Class qual -> the short names it extends or implements, parsed once per file;
+    None when the file does not parse."""
     if path not in cache:
         text = dep_usage._read(repo, path)
         try:
             raw = ts_symbols_walk.walk(parse_tree(path, text.encode("utf-8")))
-        except Exception:  # an unparseable file proves nothing: no base is called ours
-            cache[path] = {}
-            return cache[path]
+        except Exception:  # an unparseable file proves nothing: never call it closed
+            cache[path] = None
+            return None
         out: dict[str, set[str]] = {}
         for qual, _form, x, y in [*raw["bases"], *raw["impls"]]:
             out.setdefault(qual, set()).add(y or x)
@@ -79,5 +80,7 @@ def closed_app_method(repo: Path, row: dict, ours: set[str], pkgs: dict, heritag
     cls = row["symbol"].rpartition(".")[0]
     if not cls or not is_private_app(repo, row["path"], pkgs):
         return False
-    names = _heritage(repo, row["path"], heritage).get(cls, set())
-    return all(n in ours for n in names)
+    found = _heritage(repo, row["path"], heritage)
+    if found is None:
+        return False
+    return all(n in ours for n in found.get(cls, set()))
