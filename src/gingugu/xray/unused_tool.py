@@ -262,7 +262,7 @@ def answer(
     totals = {label: 0 for label in LABELS}
     totals |= {"referenced_by_name": 0, "decorated": decorated, "unchecked": 0}
     found = []
-    ours, pkgs, heritage = unused_ts_bases.repo_types(sym), {}, {}
+    ours, pkgs, heritage, dec = unused_ts_bases.repo_types(sym), {}, {}, {}
     for r in rows:
         name = _short(r["symbol"])
         if name in unchecked:
@@ -284,7 +284,8 @@ def answer(
             and "escapes_at" not in r
             and unused_ts_bases.closed_app_method(repo, r, ours, pkgs, heritage)
         )
-        label = _label(r, code, tests, foreign, public, closed)
+        r, *k = unused_ts_bases.as_hook(repo, r, dec, (code, tests, public, closed))
+        label = _label(r, k[0], k[1], foreign, k[2], k[3])
         if label is None:
             totals["referenced_by_name"] += 1
             continue

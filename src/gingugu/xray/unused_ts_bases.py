@@ -17,6 +17,7 @@ from . import dep_usage
 from .lang import ts_symbols_walk
 from .lang.ts_parse import parse_tree
 
+_EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts")
 Lines = dict[str, list[str]]
 
 
@@ -84,3 +85,39 @@ def closed_app_method(repo: Path, row: dict, ours: set[str], pkgs: dict, heritag
     if found is None:
         return False
     return all(n in ours for n in found.get(cls, set()))
+
+
+def _decorated_lines(repo: Path, path: str, cache: dict) -> frozenset[int]:
+    """Start lines (as the symbol walk records them) of the methods in ``path`` that carry
+    a decorator, re-parsed once per file; empty when the file does not parse. The grammar
+    puts a class member's decorator either inside the method node or as its sibling."""
+    if path not in cache:
+        out: set[int] = set()
+        try:
+            tree = parse_tree(path, dep_usage._read(repo, path).encode("utf-8"))
+            stack = [tree.root_node]
+            while stack:
+                node = stack.pop()
+                pending = False
+                for kid in node.children:
+                    if kid.type == "decorator":
+                        pending = True
+                    elif kid.type == "method_definition":
+                        if pending or any(k.type == "decorator" for k in kid.children):
+                            out.add(kid.start_point[0] + 1)
+                        pending = False
+                    stack.append(kid)
+        except Exception:  # an unparseable file proves nothing: no method counts as decorated
+            out = set()
+        cache[path] = frozenset(out)
+    return cache[path]
+
+
+def as_hook(repo: Path, row: dict, cache: dict, keep: tuple):
+    """The label inputs for ``row``, rewritten when it is a decorated TS method: no test
+    edge counts, and it is public and not closed, so with no caller it reads "maybe
+    external" (the label step's answer for a method a library may call)."""
+    if row["kind"] == "method" and row["path"].endswith(_EXT):
+        if row["line"] in _decorated_lines(repo, row["path"], cache):
+            return {**row, "test_callers": 0}, keep[0], 0, True, False
+    return (row, *keep)
