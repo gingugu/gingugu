@@ -100,12 +100,15 @@ class Collector:
         resolve: Resolve,
         value: Value | None = None,
         consts: Callable[[str], str | None] | None = None,
+        methods: Callable[[Node, tuple[str, ...]], list[Node]] | None = None,
     ) -> None:
         """The file's entries, now its calls are in. ``resolve`` answers a handler
         passed by name as the linker answers a call record of that shape; ``value``
         names the router a receiver or a mounted expression is (``surface_mounts``);
         ``consts`` the string constant a route placeholder names (``surface_const_py``):
-        a placeholder it cannot give is no route."""
+        a placeholder it cannot give is no route. ``methods(class_node, names)`` gives the
+        methods of those names a class defines or inherits from a repo base: a class an entry
+        resolves to has no call edges to them, so the entry starts at them instead."""
         spans = {scope: list(found) for scope, found in self._spans.items()}
         for scope, label, form, x, y, line, start, end, method, route, recv in self._recs:
             kind = cat.entry_kind(self.lang, label)
@@ -126,6 +129,9 @@ class Collector:
                     node = resolve([scope, form, x, y, line])
                 handler = node[1] if node else (x if form in ("d", "n") else f"{x}.{y}")
                 nodes = (node,) if node else ()
+                if node and methods is not None and self.lang == "python":
+                    names = cat.view_actions(label, route)
+                    nodes = tuple(methods(node, names)) if names else nodes
                 e = Entry(rel, label, kind, line, handler, nodes, (), False, method, route)
             self.entries.append(e)
             self._refs.append(self._recv_ref(rel, scope, recv, value))

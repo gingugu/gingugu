@@ -179,6 +179,18 @@ class _Linker:
             return None
         return base if form == "n" else f"{base}.{y}"
 
+    def _methods(self, node: Node, names: tuple[str, ...]) -> list[Node]:
+        """The methods ``names`` a class defines or inherits from a repo base; a node that
+        is no class (a function handler) stays as it is."""
+        if self.out.defs.get(node[0], {}).get(node[1], ("",))[0] != "class":
+            return [node]
+        found = []
+        for name in names:
+            got = self.h.member(("sym", *node), name)
+            if got is not None:
+                found.append(got[1:])
+        return found
+
     def link(self) -> Symbols:
         out = self.out
         col = surface_link.Collector("python", out.defs)
@@ -217,7 +229,7 @@ class _Linker:
             value = symbols_value.make(
                 rel, raw, binds, self._bound, self.idx.view(rel), lambda p, n: origin(self, p, n)
             )
-            col.close(rel, resolve, value, self.consts.of(rel))
+            col.close(rel, resolve, value, self.consts.of(rel), self._methods)
         col.finish()
         symbols_flow.link(self, out, _EXT)
         out.sinks, out.entries = col.sinks, col.entries
