@@ -141,11 +141,16 @@ ISSUER = {
         "    def __init__(self, *, key, random_jti=lambda: secrets.token_urlsafe(24)):\n"
         "        self._key = key\n"
         "        self._random_jti = random_jti\n"
+        "    def issue(self):\n"
+        "        return self._random_jti()\n"
         "def make():\n"
         "    return Issuer(key=1)\n"
         "@app.post('/a')\n"
         "def a():\n"
         "    return make()\n"
+        "@app.post('/b')\n"
+        "def b():\n"
+        "    return make().issue()\n"
         "@app.post('/t')\n"
         "def t():\n"
         "    return threading.Thread(target=lambda: secrets.token_urlsafe(8)).start()\n"
@@ -163,3 +168,13 @@ def test_constructing_a_class_does_not_run_a_lambda_default():
 def test_guard_a_lambda_in_a_body_still_belongs_to_its_enclosing_def():
     r = _reach(ISSUER)
     assert _vias(r["/t"], TOKEN), r["/t"]
+
+
+def test_a_lambda_default_called_through_self_is_reached_from_that_method():
+    """Main-thread spec (review of Fork E): dropping a default lambda's calls would lose
+    the real path. A default is a value bound to its parameter, so rule 2 applies:
+    ``issue`` calls ``self._random_jti()`` and reaches the lambda's sink through
+    ``Issuer.issue``, never through the class node."""
+    r = _reach(ISSUER)
+    vias = _vias(r["/b"], TOKEN)
+    assert vias and all("Issuer.issue" in v for v in vias), r["/b"]
