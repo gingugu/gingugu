@@ -7,7 +7,10 @@ run a row came from.
 
 Claim classes (what a reader would act on):
 
-- ``zero_reach``   an entry point reaches no catalogued sink.
+- ``zero_reach``   no path from an entry point to a catalogued sink was found. Reach
+                   under-approximates (unresolved types, decorators), so this is
+                   scored as a recall signal - a wrong row is reach X-ray missed -
+                   and never gated: see ``NOT_GATED``.
 - ``reach_first``  the first path an entry is shown to take really exists.
 - ``by_value``     a path marked "by value" (through a callback, closure or bound
                    parameter) really exists; empty before the value-flow round.
@@ -77,6 +80,8 @@ MIN_N = 15  # decided rows (correct + wrong) per class
 MIN_PRECISION = 0.90
 MIN_LOWER = 0.70
 MAX_DROP = 0.05
+NOT_GATED = frozenset({"zero_reach"})  # negative claims of an under-approximate walk
+NO_PATH = "no path to a catalogued sink found (reach may be incomplete)"
 _LABELS = {"dead": "dead", "tests only": "tests_only", "maybe external": "maybe_external"}
 
 
@@ -97,7 +102,7 @@ def claims(run: dict) -> dict[str, list[dict]]:
             base = {"repo": cite, "entry": e["name"], "at": f"{e['path']}:{e['line']}"}
             base["handler"] = e["handler"]
             if not e["reach_total"]:
-                out["zero_reach"].append({**base, "claim": "reaches no catalogued sink"})
+                out["zero_reach"].append({**base, "claim": NO_PATH})
             for cls in ("by_value", "by_interface"):
                 out[cls] += [{**base, "claim": _may_reach(f)} for f in e.get(cls, [])]
             first = e.get("first") or {}
@@ -211,6 +216,8 @@ def bar(scores: dict, before: int, after: int) -> list[str]:
     """The pass bar's failures; empty when it passes."""
     fails = []
     for cls, cell in sorted(scores.get(after, {}).items()):
+        if cls in NOT_GATED:
+            continue
         if cell["n"] < MIN_N:
             fails.append(f"{cls}: only {cell['n']} decided rows (need {MIN_N})")
             continue

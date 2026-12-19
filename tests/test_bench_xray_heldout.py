@@ -48,20 +48,33 @@ def test_the_same_seed_draws_the_same_sheet():
 
 
 def test_score_and_bar():
-    before, after = _run([f"GET /{i}" for i in range(20)], []), _run(
-        [f"GET /{i}" for i in range(20)], []
-    )
+    names = [f"f{i}" for i in range(20)]
+    before, after = _run([], names), _run([], names)
     sheet, key = hs.sample([before, after], per_class=20, seed=1)
     for i, row in enumerate(sheet):
         row["verdict"] = "wrong" if i < 1 else "correct"
     scores = hs.score(sheet, key)
-    cell = scores[1]["zero_reach"]
+    cell = scores[1]["dead"]
     assert (cell["n"], cell["correct"], cell["precision"]) == (20, 19, 0.95)
     assert 0.7 < cell["lower"] < 0.95
     assert hs.bar(scores, 0, 1) == []
     for row in sheet[:5]:
         row["verdict"] = "wrong"
-    assert any("zero_reach" in f for f in hs.bar(hs.score(sheet, key), 0, 1))
+    assert any("dead" in f for f in hs.bar(hs.score(sheet, key), 0, 1))
+
+
+def test_zero_reach_is_reported_and_worded_as_incomplete_but_not_gated():
+    """An under-approximate analysis cannot make a precise negative claim: zero_reach
+    says reach may be incomplete, is still scored (as a recall signal), never gated."""
+    run = _run([f"GET /{i}" for i in range(20)], [])
+    rows = hs.claims(run)["zero_reach"]
+    assert rows[0]["claim"] == "no path to a catalogued sink found (reach may be incomplete)"
+    sheet, key = hs.sample([run, run], per_class=20, seed=1)
+    for row in sheet:
+        row["verdict"] = "wrong"
+    scores = hs.score(sheet, key)
+    assert scores[1]["zero_reach"]["precision"] == 0.0
+    assert not [f for f in hs.bar(scores, 0, 1) if "zero_reach" in f]
 
 
 def test_path_claims_say_may_reach_and_the_rubric_is_written_down():

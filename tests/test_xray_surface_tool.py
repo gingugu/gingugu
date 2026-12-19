@@ -201,3 +201,17 @@ def test_cli_surface_outside_a_repo_exits_1(tmp_path, env):
 
     (tmp_path / "plain").mkdir()
     assert xray_cli.main(["surface", "--path", str(tmp_path / "plain")]) == 1
+
+
+def test_an_entry_with_no_path_says_reach_may_be_incomplete():
+    """The graph under-reaches (unresolved types, decorators): no path is not no sink."""
+    data = {
+        "totals": {"entries": 1, "reaching": 0, "unresolved": 0, "sinks": 0, "unreached": 0},
+        "entries": [
+            {"kind": "http", "name": "GET /x", "path": "a.py", "line": 1, "inline": False}
+            | {"resolved": True, "handler": "x", "reach": [], "reach_total": 0}
+        ],
+        "unreached": [],
+    }
+    text = surface_tool.render(data, "repo")
+    assert "GET /x a.py:1 -> x: no path to a sink found (reach may be incomplete)" in text

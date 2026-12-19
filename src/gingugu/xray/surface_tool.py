@@ -119,7 +119,7 @@ def render(data: dict, name: str) -> str:
         how = "inline in " if e["inline"] else ("" if e["resolved"] else "unresolved ")
         head = f"- {e['kind']} {e['name']} {_show(e['path'])}:{e['line']} -> {how}{e['handler']}"
         if not e["reach"]:
-            lines.append(head + ": no sink reached")
+            lines.append(head + ": no path to a sink found (reach may be incomplete)")
             continue
         more = e["reach_total"] - SHOWN
         lines.append(head + (f" ({more} more sink{'s' if more > 1 else ''})" if more > 0 else ""))
