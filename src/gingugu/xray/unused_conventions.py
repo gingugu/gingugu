@@ -118,7 +118,9 @@ def foreign_bases(sym, lines: Lines, trees: dict | None = None) -> set[tuple[str
     ]
     out: set[tuple[str, str]] = set()
     for path in paths:
-        tree = _parse(path, lines, trees)
+        # Reuse a tree production_tests parsed, but never keep a new one: holding every
+        # file's AST alive makes each gen-2 GC walk millions of nodes.
+        tree = trees[path] if trees is not None and path in trees else _parse(path, lines)
         if tree is None:  # unreadable: none of its classes can be shown ours
             out |= {(path, q) for q, d in sym.defs[path].items() if d[0] == "class"}
             continue

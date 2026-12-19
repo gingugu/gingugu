@@ -74,12 +74,16 @@ def _live_callers(
 
 
 def _candidates(
-    repo: Path, sym, rel: set[str] | None, prod: frozenset[str] = frozenset()
+    repo: Path,
+    sym,
+    rel: set[str] | None,
+    prod: frozenset[str] = frozenset(),
+    cache: dict[str, list[str]] | None = None,
 ) -> tuple[list[dict], int]:
     handlers = {(e.path, e.handler) for e in sym.entries}
     handlers |= {n for e in sym.entries for n in e.nodes}
     callers = _live_callers(sym, prod)
-    cache: dict[str, list[str]] = {}
+    cache = {} if cache is None else cache
     dirs = unused_conventions.loader_dirs(sym, lambda p: _lines(repo, p, cache))
     rows, decorated = [], 0
     for path, defs in sorted(sym.defs.items()):
@@ -214,7 +218,7 @@ def answer(
     cache: dict[str, list[str]] = {}
     trees: dict = {}  # parsed once, shared by the conventions
     prod = unused_conventions.production_tests(sym, lambda p: _lines(repo, p, cache), trees)
-    rows, decorated = _candidates(repo, sym, rel, prod)
+    rows, decorated = _candidates(repo, sym, rel, prod, cache)
     own = _own(sym, prod)
     shared = _shared_methods(sym)
     asked = sorted({_short(r["symbol"]) for r in rows})
