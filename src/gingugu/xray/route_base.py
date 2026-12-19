@@ -50,9 +50,11 @@ class BaseIndex:
         self.fixed: dict[str, list[list[str]]] = defaultdict(list)  # complete, no catch-all
         self.lead: dict[str, list[list[str]]] = defaultdict(list)  # leading names of any route
         self.at: dict[tuple[str, int], list[list[str]]] = defaultdict(list)
+        self.in_file: dict[str, list[list[str]]] = defaultdict(list)
         for s in list(x for x in serves if x is not None)[:MAX_SERVES]:
             segs = _full(s)
             self.at[(s.path, s.line)].append(segs)
+            self.in_file[s.path].append(segs)
             lead = _segs(s.head) if s.partial else _segs(s.key)
             if lead and lead[-1] == model.REST:
                 lead = lead[:-1]
@@ -94,11 +96,16 @@ class BaseIndex:
         n = len(segs)
         return bool(n) and any(r[-n:] == segs for r in self.at.get((path, line), []))
 
+    def declared_in(self, path: str, segs: list[str]) -> bool:
+        """A serve in this file whose route ends with the call's names: its own mention."""
+        n = len(segs)
+        return bool(n) and any(r[-n:] == segs for r in self.in_file.get(path, []))
+
     def no_catch_all(self, host: str, path: str, cands, segs: list[str]) -> bool:
         """Whether a catch-all is no reading of this call: its base is only known at
         runtime, it matches a fixed route in its own file (its own mention), or it is
         just the start of a fixed route (a base URL). ``cands`` are the matching routes."""
-        if host == model.RUNTIME_BASE:
+        if host in (model.RUNTIME_BASE, model.EXAMPLE_BASE):
             return True
         if any(k.serve.path == path and not is_rest(k.serve) for k in cands):
             return True

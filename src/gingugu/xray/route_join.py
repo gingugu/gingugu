@@ -90,13 +90,15 @@ def local_host(host: str, own_hosts=frozenset()) -> bool:
 
 
 def caller_class(path: str) -> str:
-    """``code``, ``test`` or ``doc`` (an OpenAPI or Swagger spec is a doc)."""
-    from . import lang  # a test by its language's rule (_test.go, .spec.ts) or by its folder
+    """``code``, ``test``, ``doc`` (a spec) or ``data`` (other json/yaml/toml)."""
+    from . import lang  # a test by its language's rule or by its folder
 
     if lang.is_test(path) or model.is_test(path):
         return "test"
     if model.is_doc(path) or any(w in path.lower() for w in _SPEC_WORDS):
         return "doc"
+    if path.lower().endswith((".json", ".yaml", ".yml", ".toml")):
+        return "data"
     return "code"
 
 
@@ -229,6 +231,8 @@ def join(
         segs = _as_call(_segs(c.key))
         cands = [k for k in ix.candidates(segs) if _matches(segs, k)]
         hits = [k.serve for k in cands if k.serve.path != c.path]
+        if hits and base.declared_in(c.path, _segs(c.key)):
+            continue  # its own file's route mention
         if any(route_base.is_rest(s) for s in hits) and base.no_catch_all(
             c.host, c.path, cands, segs
         ):

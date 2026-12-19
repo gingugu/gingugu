@@ -49,6 +49,8 @@ def norm_route(raw: str) -> str | None:
         if _PARAM.match(seg):
             last = i == len(parts) - 1
             segs.append(REST if last and _REST.match(seg) else WILD)
+        elif seg == "..." and i == len(parts) - 1:
+            segs.append(REST)  # a prose ellipsis at the end reads as a glob
         elif _SEGMENT.match(seg):
             segs.append(seg)
         else:

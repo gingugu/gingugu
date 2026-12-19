@@ -31,6 +31,7 @@ IMAGE = "image"  # key: image path without registry, tag or digest
 HOST = "host"  # key: lowercased hostname; "*.x.com" for a wildcard
 ROUTE = "route"  # key: normalized path, see ``norm_route``; detail UNMOUNTED when partial
 RUNTIME_BASE = "?"  # a route fact's detail when its host is only known at runtime
+EXAMPLE_BASE = "?example"  # a route fact's detail when its host is a reserved example domain
 UNMOUNTED = "unmounted"  # a route on a router mounted elsewhere: the key is only its tail
 RESOURCE = "resource"  # key: an IaC-owned name (table, bucket, queue...); "*" globs
 PROVIDED = (PACKAGE, IMAGE, HOST, ROUTE, RESOURCE)
@@ -199,6 +200,20 @@ def norm_host(raw: str) -> str | None:
     if bare.endswith(_RESERVED_TLDS):
         return None
     return host
+
+
+def is_example_host(raw: str) -> bool:
+    """A reserved example domain (``example.com/.org/.net``, ``*.example``), not localhost."""
+    if not isinstance(raw, str):
+        return False
+    host = raw.strip().lower().rstrip(".")
+    if host.count(":") == 1:
+        host = host.split(":", 1)[0]
+    if not _HOST.match(host):
+        return False
+    bare = host.removeprefix("*.")
+    ex = ("example.com", "example.org", "example.net")
+    return bare in ex or bare.endswith(tuple("." + r for r in ex)) or bare.endswith(".example")
 
 
 _TEMPLATE = ("${", "{{", "$(", "%{", "<%")

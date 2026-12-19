@@ -10,13 +10,13 @@ from collections import defaultdict
 
 from .route_join import Serve, caller_class
 
-_CLASS = {"code": 0, "doc": 1, "test": 2}
+_CLASS = {"code": 0, "doc": 1, "data": 2, "test": 3}
 
 Group = tuple[str, str, str]  # (path, head, key): one served route of one file
 
 
 def caller_key(path: str, line: int) -> tuple:
-    """Code callers first, then docs, then tests; then path, then line."""
+    """Code callers first, then docs, data files, then tests; then path, then line."""
     return (_CLASS.get(caller_class(path), 0), path, line)
 
 
