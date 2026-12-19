@@ -44,7 +44,11 @@ class Graph(dict):
     binds: dict[Node, list[tuple]]
     flow_at: dict[Node, set[tuple[str, int]]]
     relevant: set[Node]
+    classes: set[Node]  # TS/JS classes: named as a value, one runs none of its own code
     span: dict[tuple[str, int], int]  # (path, entry line) -> line the registration ends before
+
+
+_TS_EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts")
 
 
 def _registered(sym: Symbols) -> dict:
@@ -93,6 +97,13 @@ def build(sym: Symbols) -> Graph:
     for sp, sq, dp, dq in sorted(sym.virtual):
         g.virt.setdefault((sp, sq), []).append((dp, dq))
     g.span = _spans(sym)
+    g.classes = {
+        (p, q)
+        for p, d in sym.defs.items()
+        if p.endswith(_TS_EXT)
+        for q, row in d.items()
+        if row[0] == "class"
+    }
     for sp, sq, dp, dq in sorted(_registered(sym)):
         g.refs.setdefault((sp, sq), []).append((dp, dq))
     _entry_methods(g)
@@ -233,13 +244,13 @@ def walk(
         for ctx in _seeds(entry, n, g):
             if (n, ctx) not in seen:
                 seen.add((n, ctx))
-                queue.append((n, ctx, start, (n[1],), False, False))
+                queue.append((n, ctx, start, (n[1],), False, False, False))
 
     while queue:
-        node, ctx, hops, via, byv, byi = queue.popleft()
+        node, ctx, hops, via, byv, byi, leaf = queue.popleft()
         first.setdefault(node, (hops, via, byv, byi))
         hops += 1
-        for nxt, kind, c in _succ(g, node):
+        for nxt, kind, c in () if leaf else _succ(g, node):
             if useful is not None and nxt not in useful:
                 continue
             if kind == 2:
@@ -248,11 +259,21 @@ def walk(
                 continue
             seen.add((nxt, c))
             ext = via if len(via) >= max_via else via + (nxt[1],)
-            queue.append((nxt, c, hops, ext, byv or kind == 2, byi or kind == 1))
+            queue.append(
+                (
+                    nxt,
+                    c,
+                    hops,
+                    ext,
+                    byv or kind == 2,
+                    byi or kind == 1,
+                    kind == 2 and nxt in g.classes,
+                )
+            )
         for key in g.binds.get(node, ()):
             for val in _bound(g.flows[key], ctx):
                 if (useful is None or val in useful) and (val, None) not in seen:
                     seen.add((val, None))
                     ext = via if len(via) >= max_via else via + (val[1],)
-                    queue.append((val, None, hops, ext, True, byi))
+                    queue.append((val, None, hops, ext, True, byi, False))
     return first

@@ -156,7 +156,7 @@ def _def_of(node, in_class: str | None, alias: str | None) -> tuple[str | None, 
     if t in _DECLS:
         return _ident(node.child_by_field_name("name")), "function"
     if t in _EXPRS:
-        return alias, "function"
+        return alias, ("method" if in_class is not None and alias else "function")
     if t in _CLASSES:
         return _ident(node.child_by_field_name("name")), "class"
     if t == "method_definition" and in_class is not None:
@@ -180,7 +180,9 @@ def walk(tree) -> dict:
         name, kind = _def_of(node, in_class, alias)
         if is_fn and not (name is None and t == "method_definition"):
             body_cls = (
-                in_class if t == "method_definition" else (cls if t == "arrow_function" else None)
+                in_class
+                if t == "method_definition" or (t in _EXPRS and in_class is not None)
+                else (cls if t == "arrow_function" else None)
             )
             inner = f"{qual}.{name}" if name and qual else (name or qual)
             if name:
@@ -243,6 +245,14 @@ def walk(tree) -> dict:
                 rec.exports.append(["default", "", exported])
         elif t == "public_field_definition":
             rec.types.extend(orm_walk.field_types(node, in_class, scope))
+            value = node.child_by_field_name("value")
+            field = _ident(node.child_by_field_name("name"))
+            if in_class is not None and value is not None and value.type in _EXPRS and field:
+                # a field arrow is its own member definition, ``Class.field``
+                for c in reversed(kids):
+                    own = c == value
+                    stack.append((c, qual, in_class if own else None, cls, field if own else None))
+                continue
         elif t == "class_body" and in_class is not None:
             rec.surface.class_body(node, in_class)
         member_of = in_class if t == "class_body" else None  # members of a named class
