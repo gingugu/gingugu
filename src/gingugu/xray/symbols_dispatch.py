@@ -26,6 +26,11 @@ class Dispatch:
         self.kind: dict[tuple[str, str], str] = {}  # interface class -> "abc" | "protocol"
         self.children: dict[tuple[str, str], list[tuple[str, str]]] = {}
         self.by_name: dict[str, list[tuple[str, str]]] = {}  # method -> classes defining it
+        self._sig: dict[tuple[str, str], list[str]] = {}  # def -> parameter names, self/cls dropped
+        for rel, raw in linker.raws.items():
+            for qual, names in raw["params"]:
+                drop = bool(names) and names[0] in ("self", "cls")
+                self._sig[(rel, qual)] = names[1:] if drop else names
         h = linker.h
         for path, defs in linker.out.defs.items():
             for qual, (kind, *_) in defs.items():
@@ -55,7 +60,8 @@ class Dispatch:
         return sorted(seen)
 
     def _protocol(self, cls: tuple[str, str]) -> list[tuple[str, str]]:
-        """Repo classes defining every method ``cls`` declares itself."""
+        """Repo classes defining every method ``cls`` declares itself: subclasses whatever the
+        signature, others with the same parameter names, never a class in a test file."""
         defs = self.L._defs(cls[0])
         want = [
             q.rpartition(".")[2]
@@ -65,11 +71,28 @@ class Dispatch:
         if not want:
             return []
         rare = min(want, key=lambda m: len(self.by_name.get(m, ())))
+        from .lang import is_test  # lazy: lang imports this module's package
+
+        subs = set(self._below(cls))
         found = []
         for cand in self.by_name.get(rare, ()):
-            if cand != cls and all(self.L.h.member(("sym", *cand), m) for m in want):
+            if cand == cls or is_test(cand[0]):
+                continue
+            if all(self.L.h.member(("sym", *cand), m) for m in want) and (
+                cand in subs or self._same_params(cls, cand, want)
+            ):
                 found.append(cand)
         return found
+
+    def _same_params(self, cls: tuple[str, str], cand: tuple[str, str], want: list[str]) -> bool:
+        """``cand`` takes the same parameter names, in order, as ``cls`` for every method."""
+        for m in want:
+            got = self.L.h.member(("sym", *cand), m)
+            if got is None or self._sig.get((got[1], got[2]), []) != self._sig.get(
+                (cls[0], f"{cls[1]}.{m}"), []
+            ):
+                return False
+        return True
 
     def implementers(self, cls: tuple[str, str]) -> list[tuple[str, str]]:
         found = self._below(cls)
