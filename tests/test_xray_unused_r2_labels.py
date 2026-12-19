@@ -137,3 +137,12 @@ def test_a_library_base_keeps_maybe_external_in_a_private_app(env, tmp_path):
     """Guard: a class extending a library class may have its methods called by it."""
     rows = _rows(tmp_path, _ts(private=True, base="Model"))
     assert rows["frontend/lib/base.ts::ReadOnly.baseRouteValue"]["label"] == "maybe external"
+
+
+def test_a_private_app_method_named_in_a_vue_template_is_not_dead(env, tmp_path):
+    """Guard: the private-app rule must not override a template mention (mealie is Vue)."""
+    files = _ts(private=True, base="BaseAPI")
+    files["frontend/pages/users.vue"] = "<template><div>{{ api.baseRouteValue }}</div></template>\n"
+    rows = _rows(tmp_path, files)
+    row = rows.get("frontend/lib/base.ts::ReadOnly.baseRouteValue")
+    assert row is None or row["label"] != "dead", row
