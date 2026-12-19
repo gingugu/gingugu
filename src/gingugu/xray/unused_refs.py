@@ -153,9 +153,11 @@ def count(
         if rel.endswith(_MANIFESTS):
             words = [w for t in _ENTRY.findall(data) for w in _WORD.findall(t)]
         else:
-            if slot and rel.endswith(".py"):
-                data = _code_words(data)
             words = _WORD.findall(data)
+            # Tokenize only a test file that names a candidate at all: the stripped
+            # text is a subset of the raw words, so no raw hit means no hit.
+            if slot and rel.endswith(".py") and not wanted.keys().isdisjoint(words):
+                words = _WORD.findall(_code_words(data))
         for word, n in Counter(words).items():
             name = wanted.get(word)
             if name is not None:
