@@ -213,6 +213,8 @@ def walk(tree: ast.Module) -> dict:
             refs.returned(node.value, scope, cls)
         elif isinstance(node, ast.ExceptHandler):
             refs.skip(node.type)
+        elif isinstance(node, ast.Compare):
+            refs.compared(node)
         elif isinstance(node, (ast.List, ast.Tuple, ast.Set, ast.Dict)):
             refs.stray(node, scope, cls)
         elif isinstance(node, ast.Assign):

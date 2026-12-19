@@ -146,6 +146,13 @@ class Refs:
         if node is not None:
             self._done.add(id(node))
 
+    def compared(self, node: ast.Compare) -> None:
+        """A comparison reads its operands, it does not use them: a list display
+        compared against (``m in [a, b]``) is not a value either."""
+        for operand in (node.left, *node.comparators):
+            if isinstance(operand, (ast.List, ast.Tuple, ast.Set)):
+                self._done.add(id(operand))
+
     def stray(self, node: ast.AST, scope: str, cls: str | None) -> None:
         """A literal no call, return or assignment took: its elements are ``elem``."""
         stored = isinstance(getattr(node, "ctx", None), ast.Store)
