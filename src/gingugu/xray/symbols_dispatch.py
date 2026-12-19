@@ -10,7 +10,7 @@ records the links, apart from call edges.
 
 from __future__ import annotations
 
-from collections import deque
+from collections import defaultdict, deque
 
 from .symbols_model import Node
 
@@ -27,10 +27,14 @@ class Dispatch:
         self.children: dict[tuple[str, str], list[tuple[str, str]]] = {}
         self.by_name: dict[str, list[tuple[str, str]]] = {}  # method -> classes defining it
         self._sig: dict[tuple[str, str], list[str]] = {}  # def -> parameter names, self/cls dropped
+        self._ann: defaultdict[tuple[str, str], dict[str, str]] = defaultdict(dict)
         for rel, raw in linker.raws.items():
             for qual, names in raw["params"]:
                 drop = bool(names) and names[0] in ("self", "cls")
                 self._sig[(rel, qual)] = names[1:] if drop else names
+            for scope, var, form, x, y in raw["types"]:  # a parameter's annotation, last name
+                if var in self._sig.get((rel, scope), ()):
+                    self._ann[(rel, scope)][var] = y if form == "a" else x
         h = linker.h
         for path, defs in linker.out.defs.items():
             for qual, (kind, *_) in defs.items():
@@ -85,12 +89,15 @@ class Dispatch:
         return found
 
     def _same_params(self, cls: tuple[str, str], cand: tuple[str, str], want: list[str]) -> bool:
-        """``cand`` takes the same parameter names, in order, as ``cls`` for every method."""
+        """``cand`` takes the same parameter names, in order, as ``cls`` for every method, and
+        where ``cls`` annotates one, the same annotation (last dotted name) or none."""
         for m in want:
             got = self.L.h.member(("sym", *cand), m)
-            if got is None or self._sig.get((got[1], got[2]), []) != self._sig.get(
-                (cls[0], f"{cls[1]}.{m}"), []
-            ):
+            mine = (cls[0], f"{cls[1]}.{m}")
+            if got is None or self._sig.get((got[1], got[2]), []) != self._sig.get(mine, []):
+                return False
+            theirs = self._ann.get((got[1], got[2]), {})
+            if any(theirs.get(p, a) != a for p, a in self._ann.get(mine, {}).items()):
                 return False
         return True
 
