@@ -180,11 +180,12 @@ class _Linker:
         return base if form == "n" else f"{base}.{y}"
 
     def _methods(self, node: Node, names: tuple[str, ...]) -> list[Node]:
-        """The methods ``names`` a class defines or inherits from a repo base; a node that
-        is no class (a function handler) stays as it is."""
+        """The class's own body scope plus the methods ``names`` it defines or inherits from
+        a repo base (never a base's body, never a helper); a node that is
+        no class (a function handler) stays as it is."""
         if self.out.defs.get(node[0], {}).get(node[1], ("",))[0] != "class":
             return [node]
-        found = []
+        found = [node]  # the class body: calls made directly in it (``queryset = M.objects.all()``)
         for name in names:
             got = self.h.member(("sym", *node), name)
             if got is not None:
