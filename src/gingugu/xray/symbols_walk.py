@@ -54,7 +54,9 @@ MODULE = "<module>"
 _DEFS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
-OPTIONAL = frozenset({"ext", "sqlk", "sqlu", "own"})  # left out of a file's records when empty
+OPTIONAL = frozenset(
+    {"ext", "sqlk", "sqlu", "own", "stores"}
+)  # left out of a file's records when empty
 _CHECKS = {
     "defs": _is_def,
     "binds": _is_bind,
@@ -69,6 +71,7 @@ _CHECKS = {
     "sqlk": sqlc.is_k,
     "sqlu": sqlc.is_u,
     "own": is_own,
+    "stores": symbols_refs.is_store,
 }
 
 
@@ -93,6 +96,22 @@ def _arg_nodes(args: ast.arguments) -> list[ast.arg]:
     return found + [a for a in (args.vararg, args.kwarg) if a is not None]
 
 
+def _stored(
+    targets: list, value: ast.expr | None, scope: str, cls: str | None, pnames: dict
+) -> list[list]:
+    """``self.attr = param`` in ``cls.__init__``, as ``stores`` records."""
+    if cls is None or scope != f"{cls}.__init__" or not isinstance(value, ast.Name):
+        return []
+    return [
+        [cls, t.attr, value.id]
+        for t in targets
+        if isinstance(t, ast.Attribute)
+        and isinstance(t.value, ast.Name)
+        and t.value.id == "self"
+        and value.id in pnames.get(scope, ())
+    ]
+
+
 def walk(tree: ast.Module) -> dict:
     """Definitions, bindings, call sites and instance types, in source order."""
     defs: list[list] = []
@@ -100,6 +119,7 @@ def walk(tree: ast.Module) -> dict:
     calls: list[list] = []
     types: list[list] = []
     bases: list[list] = []
+    stores: list[list] = []
     other = 0
     surface = Surface(tree)
     refs = symbols_refs.Refs()
@@ -114,6 +134,8 @@ def walk(tree: ast.Module) -> dict:
 
     # Frame: node, qual of the innermost def/class ("" at module level), whether
     # that qual is a class body, and the class whose method we are in (or None).
+    pnames: dict[str, set[str]] = {}
+    skipped: set[int] = set()  # default lambdas, walked as defs of their own
     stack: list[tuple[ast.AST, str, bool, str | None]] = [(tree, "", False, None)]
     while stack:
         node, qual, in_class, cls = stack.pop()
@@ -136,6 +158,14 @@ def walk(tree: ast.Module) -> dict:
                 body_cls = qual if in_class else cls
                 inner = [(c, name, False, body_cls) for c in node.body]
                 refs.define(name, node.args)
+                pnames[name] = {a.arg for a in _arg_nodes(node.args)}
+                for pname, lam in symbols_refs.defaults(node.args):
+                    # a default lambda is a value bound to its parameter, not code of the
+                    # scope that declares the def (see symbols_stored)
+                    lq = f"{name}.__default_{pname}"
+                    defs.append([lq, "function", lam.lineno, lam.end_lineno or lam.lineno])
+                    inner.append((lam, lq, False, body_cls))
+                    skipped.add(id(lam))
                 if in_class:
                     types.extend(member.property_type(node, qual))
                 ext.function(name, node)
@@ -144,6 +174,9 @@ def walk(tree: ast.Module) -> dict:
                     refs.annotation(a.annotation)
                     add_type(name, a.arg, member.type_ref(a.annotation))
                     ext.annotated(name, a.arg, a.annotation)
+            if not is_class:
+                outer = [c for c in outer if c is not node.args]
+                outer += [c for c in ast.iter_child_nodes(node.args) if id(c) not in skipped]
             stack.extend((c, qual, in_class, cls) for c in reversed(outer) if c is not None)
             stack.extend(reversed(inner))
             continue
@@ -184,6 +217,7 @@ def walk(tree: ast.Module) -> dict:
             refs.stray(node, scope, cls)
         elif isinstance(node, ast.Assign):
             refs.assigned(node.value, scope, cls)
+            stores.extend(_stored(node.targets, node.value, scope, cls, pnames))
             types.extend(member.field_types(node, cls))
             types.extend(ext.assign(node, scope, cls))
             for t in node.targets:
@@ -193,6 +227,7 @@ def walk(tree: ast.Module) -> dict:
         elif isinstance(node, ast.AnnAssign):
             refs.annotation(node.annotation)
             refs.assigned(node.value, scope, cls)
+            stores.extend(_stored([node.target], node.value, scope, cls, pnames))
             types.extend(member.field_types(node, cls))
             if isinstance(node.target, ast.Name):
                 add_type(scope, node.target.id, member.type_ref(node.annotation))
@@ -228,5 +263,6 @@ def walk(tree: ast.Module) -> dict:
         "sqlk": consts.records,
         "sqlu": consts.used,
         "own": surface.own,
+        "stores": stores,
     }
     return {k: v for k, v in found.items() if v or k not in OPTIONAL}

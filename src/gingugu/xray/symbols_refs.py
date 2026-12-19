@@ -14,6 +14,7 @@ records say what the call graph cannot (see ``symbols_flow`` for the linker):
   see an instance of a class reach an external call).
   ``site`` is the index into this file's ``calls`` of the call it is an argument
   of, else -1; ``pos`` its positional index (-1 for a keyword); ``kw`` the keyword.
+- stores: ``[class, attr, param]`` - ``self.attr = param`` in ``class.__init__``
 - params: ``[qual, [names...]]`` - a def's positional parameters in order (posonly,
   args, then kwonly; ``self``/``cls`` included), so the linker can map ``pos``/``kw``.
 
@@ -66,6 +67,28 @@ def is_params(rec: object) -> bool:
         and 0 < len(rec[1]) <= 255
         and all(_ident(n) for n in rec[1])
     )
+
+
+def is_store(rec: object) -> bool:
+    """``[class, attr, param]``: ``self.attr = param`` in ``class.__init__``."""
+    from .symbols_walk import is_qual
+
+    return (
+        isinstance(rec, list)
+        and len(rec) == 3
+        and isinstance(rec[0], str)
+        and is_qual(rec[0])
+        and _ident(rec[1])
+        and _ident(rec[2])
+    )
+
+
+def defaults(args: ast.arguments) -> list[tuple[str, ast.Lambda]]:
+    """The lambdas that are a parameter's default, with the parameter's name."""
+    pos = [*args.posonlyargs, *args.args]
+    pairs = list(zip(pos[len(pos) - len(args.defaults) :], args.defaults, strict=False))
+    pairs += list(zip(args.kwonlyargs, args.kw_defaults, strict=False))
+    return [(a.arg, d) for a, d in pairs if isinstance(d, ast.Lambda)]
 
 
 def sites_in_range(raw: dict) -> bool:

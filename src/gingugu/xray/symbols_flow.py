@@ -84,16 +84,17 @@ class FlowBase:
 
     # --- shared -----------------------------------------------------------------------
 
-    def _bind(self, rel: str, raw: dict, rec: list, call: tuple, val: tuple) -> None:
-        """Record ``val`` as the value a call site passes as the parameter ``rec`` lands on."""
+    def _bind(self, rel: str, raw: dict, rec: list, call: tuple, val: tuple) -> bool:
+        """Record ``val`` as the value a call site passes as the parameter ``rec`` lands on;
+        whether it landed on one."""
         fn = call
         if self.out.defs[call[1]][call[2]][0] == "class":
             fn = self.ctor(call)
             if fn is None:
-                return
+                return False
         names = self.params.get((fn[1], fn[2]))
         if not names:
-            return
+            return False
         site = raw["calls"][rec[6]]
         skip = self.skip(rel, site, fn, call)
         pos = rec[7]
@@ -106,6 +107,10 @@ class FlowBase:
             rows = self.out.flows.setdefault((fn[1], fn[2], param), [])
             if row not in rows:
                 rows.append(row)
+        return param is not None
+
+    def extra(self, rel: str, raw: dict) -> None:
+        """Called once per file after its refs are linked (the language's own records)."""
 
     def run(self) -> None:
         L, out = self.L, self.out
@@ -122,20 +127,23 @@ class FlowBase:
                 val = self.target(rel, rec)
                 if val is None:
                     continue
+                call, bound = None, False
+                if rec[6] >= 0:
+                    if rec[6] not in site_target:
+                        site_target[rec[6]] = self.call_of(rel, raw["calls"][rec[6]])
+                    call = site_target[rec[6]]
+                if isinstance(call, tuple) and call[0] == "sym" and rec[5] != "new":
+                    # the binder is not the caller: reach follows the parameter (pcalls)
+                    bound = self._bind(rel, raw, rec, call, val)
                 if rec[5] != "new" and (rel, rec[0]) != (val[1], val[2]):
                     key = (rel, rec[0], val[1], val[2])
                     out.refs[key] = out.refs.get(key, 0) + 1
-                if rec[6] < 0:
-                    continue
-                if rec[6] not in site_target:
-                    site_target[rec[6]] = self.call_of(rel, raw["calls"][rec[6]])
-                call = site_target[rec[6]]
-                if isinstance(call, tuple) and call[0] == "sym":
-                    if rec[5] != "new":
-                        self._bind(rel, raw, rec, call, val)
-                elif call == self.ext and rec[5] in ("arg", "new"):
+                    if bound:  # still a use for ``unused``, but no path for reach
+                        out.mapped[key] = out.mapped.get(key, 0) + 1
+                if call == self.ext and rec[5] in ("arg", "new"):
                     if self.escape_ok(rel, raw["calls"][rec[6]]):
                         self._escape(rel, raw["calls"][rec[6]], val, rec)
+            self.extra(rel, raw)
 
     def _escape(self, rel: str, call: list, val: tuple, rec: list) -> None:
         from .lang import is_test  # lang imports the model, which imports us
@@ -163,6 +171,11 @@ class Flow(FlowBase):
 
     def begin(self, rel: str) -> None:
         self.binds, self.types = self.L.h.binds[rel], self.L.h.types[rel]
+
+    def extra(self, rel: str, raw: dict) -> None:
+        from . import symbols_stored  # imports the model, as we do
+
+        symbols_stored.link(rel, raw, self.params, self.out)
 
     def call_of(self, rel: str, call: list):
         return self.L._call(rel, call, self.types, self.binds)
