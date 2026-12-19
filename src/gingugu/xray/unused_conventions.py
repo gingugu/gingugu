@@ -20,6 +20,11 @@ Lines = Callable[[str], list[str]]
 _NEXT_FILES = frozenset({"page", "layout", "loading", "error", "not-found", "template", "default"})
 _JS = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts")
 _NOT_A_LOAD = frozenset({"isinstance", "issubclass", "cast", "TypeVar", "NewType", "super"})
+# Bases a library never calls back into: a subclass of these is ours, not a hook.
+_INERT_BASES = frozenset(
+    "TypedDict NamedTuple Protocol Generic ABC ABCMeta Enum IntEnum StrEnum Flag IntFlag "
+    "Exception BaseException".split()
+)
 _REV = re.compile(r"^(down_)?revision\s*[:=]", re.M)
 _TEST_DIR = ("tests", "test")
 
@@ -56,7 +61,7 @@ def by_convention(
     path: str, qual: str, kind: str, line: int, text: list[str], dirs: set[str]
 ) -> bool:
     """A definition a framework calls by convention (Next router, ambient .d.ts global,
-    Alembic revision, go-swagger directive, directory loader)."""
+    Alembic revision, Django management command, go-swagger directive, directory loader)."""
     src = _src(text, line)
     default = src.startswith("export default")
     p = PurePosixPath(path)
@@ -68,6 +73,8 @@ def by_convention(
         return True
     if path.endswith(".py") and _short(qual) in ("upgrade", "downgrade") and "." not in qual:
         return len(_REV.findall("".join(text))) >= 2
+    if path.endswith(".py") and kind == "class" and qual == "Command":
+        return posixpath.dirname(path).endswith("management/commands")  # Django runs it
     if path.endswith(".go") and kind == "class":
         i = line - 2
         while i >= 0 and text[i].lstrip().startswith("//"):
@@ -118,7 +125,9 @@ def foreign_bases(sym, lines: Lines, trees: dict | None = None) -> set[tuple[str
     ]
     out: set[tuple[str, str]] = set()
     for path in paths:
-        tree = _parse(path, lines, trees)
+        # Reuse a tree production_tests parsed, but never keep a new one: holding every
+        # file's AST alive makes each gen-2 GC walk millions of nodes.
+        tree = trees[path] if trees is not None and path in trees else _parse(path, lines)
         if tree is None:  # unreadable: none of its classes can be shown ours
             out |= {(path, q) for q, d in sym.defs[path].items() if d[0] == "class"}
             continue
@@ -132,7 +141,10 @@ def foreign_bases(sym, lines: Lines, trees: dict | None = None) -> set[tuple[str
                 here = False
                 if isinstance(child, ast.ClassDef):
                     names = _bases(child)
-                    here = any(n and n != "object" and n not in ours for n in names)
+                    here = any(
+                        n and n != "object" and n not in ours and n not in _INERT_BASES
+                        for n in names
+                    )
                     if here or lib or any(n in loaded for n in names):
                         out.add((path, qual))
                 stack.append((child, qual, here or (lib and isinstance(child, ast.ClassDef))))

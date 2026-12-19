@@ -21,10 +21,12 @@ never called dead.
 
 from __future__ import annotations
 
+import io
 import os
 import re
 import subprocess
 import time
+import tokenize
 from collections import Counter
 from pathlib import Path
 
@@ -39,11 +41,46 @@ _WORD = re.compile(rb"[A-Za-z0-9_]+")
 # Mention-only files: templates and packaging manifests name code the parsers never read.
 # Not ``lang.extensions()`` (that drives the parsers), not .md / generic .json (prose,
 # and langflow's component index embeds each class's own source).
-_TEMPLATE_EXT = (".html", ".vue", ".svelte", ".mdx", ".astro")
+_TEMPLATE_EXT = (".html", ".vue", ".svelte", ".mdx", ".astro", ".tmpl", ".gohtml")
 _MANIFESTS = ("pyproject.toml", "setup.cfg")
 # An entry point's target, ``package.module:Name`` or ``:Obj.attr``: only the part after
 # the colon is a code reference (a manifest's other words are metadata).
 _ENTRY = re.compile(rb"[A-Za-z0-9_.]+:([A-Za-z_][A-Za-z0-9_.]*)")
+
+
+def is_snapshot(path: str) -> bool:
+    """A Docusaurus frozen docs copy (``versioned_docs/version-*``): not code anyone wires."""
+    parts = path.split("/")
+    return any(
+        parts[i] == "versioned_docs" and parts[i + 1].startswith("version-")
+        for i in range(len(parts) - 1)
+    )
+
+
+def _code_words(data: bytes) -> bytes:
+    """A test module's source without comments and statement-level strings (docstrings):
+    prose there names a method without using it. A string inside an expression stays
+    (``mock.patch("pkg.Cls.meth")``). Unchanged on a tokenize error."""
+    keep: list[str] = []
+    at_start, dropping = True, False
+    try:
+        for tok in tokenize.tokenize(io.BytesIO(data).readline):
+            kind = tok.type
+            if kind in (tokenize.ENCODING, tokenize.NL, tokenize.INDENT, tokenize.DEDENT):
+                continue
+            if kind == tokenize.COMMENT:
+                continue
+            if kind == tokenize.NEWLINE:
+                at_start, dropping = True, False
+                continue
+            if kind == tokenize.STRING and (at_start or dropping):
+                dropping = True  # a docstring, or an implicit concatenation of one
+                continue
+            at_start = dropping = False
+            keep.append(tok.string)
+    except (tokenize.TokenError, SyntaxError, UnicodeDecodeError, ValueError):
+        return data
+    return "\n".join(keep).encode("utf-8", "replace")
 
 
 def _tracked(repo: Path, stats: dict) -> list[str]:
@@ -62,7 +99,11 @@ def _tracked(repo: Path, stats: dict) -> list[str]:
     if out.returncode != 0:
         raise XrayError(f"git ls-files failed (exit {out.returncode})")
     paths = out.stdout.decode("utf-8", "replace").split("\0")
-    return [p for p in paths if p and not os.path.isabs(p) and ".." not in Path(p).parts]
+    return [
+        p
+        for p in paths
+        if p and not os.path.isabs(p) and ".." not in Path(p).parts and not is_snapshot(p)
+    ]
 
 
 def _read(repo: Path, rel: str) -> bytes | None:
@@ -113,6 +154,10 @@ def count(
             words = [w for t in _ENTRY.findall(data) for w in _WORD.findall(t)]
         else:
             words = _WORD.findall(data)
+            # Tokenize only a test file that names a candidate at all: the stripped
+            # text is a subset of the raw words, so no raw hit means no hit.
+            if slot and rel.endswith(".py") and not wanted.keys().isdisjoint(words):
+                words = _WORD.findall(_code_words(data))
         for word, n in Counter(words).items():
             name = wanted.get(word)
             if name is not None:

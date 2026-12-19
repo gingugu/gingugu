@@ -74,16 +74,22 @@ def _live_callers(
 
 
 def _candidates(
-    repo: Path, sym, rel: set[str] | None, prod: frozenset[str] = frozenset()
+    repo: Path,
+    sym,
+    rel: set[str] | None,
+    prod: frozenset[str] = frozenset(),
+    cache: dict[str, list[str]] | None = None,
 ) -> tuple[list[dict], int]:
     handlers = {(e.path, e.handler) for e in sym.entries}
     handlers |= {n for e in sym.entries for n in e.nodes}
     callers = _live_callers(sym, prod)
-    cache: dict[str, list[str]] = {}
+    cache = {} if cache is None else cache
     dirs = unused_conventions.loader_dirs(sym, lambda p: _lines(repo, p, cache))
     rows, decorated = [], 0
     for path, defs in sorted(sym.defs.items()):
         if (is_test(path) and path not in prod) or (rel is not None and path not in rel):
+            continue
+        if unused_refs.is_snapshot(path):
             continue
         text = _lines(repo, path, cache)
         if unused_conventions.is_generated(path, text):
@@ -122,6 +128,8 @@ def _own(sym, prod: frozenset[str] = frozenset()) -> dict[str, list[int]]:
     """Definitions per name, [code, tests]: each accounts for one text occurrence."""
     own: dict[str, list[int]] = {}
     for path, defs in sym.defs.items():
+        if unused_refs.is_snapshot(path):
+            continue
         for qual in defs:
             own.setdefault(_short(qual), [0, 0])[int(is_test(path) and path not in prod)] += 1
     return own
@@ -163,14 +171,21 @@ def _label(
     return "maybe external" if public_method or library else "dead"
 
 
-def _shared_methods(sym) -> set[str]:
-    """Method names defined on more than one receiver."""
+def _shared_names(sym, prod: frozenset[str] = frozenset()) -> set[str]:
+    """Names a text hit cannot attribute: a method defined on more than one receiver, or
+    any definition in more than one non-test file (a copy the tests may not import)."""
     seen: dict[str, int] = {}
-    for defs in sym.defs.values():
+    files: dict[str, set[str]] = {}
+    for path, defs in sym.defs.items():
+        snap = unused_refs.is_snapshot(path)
+        code = not (is_test(path) and path not in prod) and not snap
         for qual, d in defs.items():
+            name = _short(qual)
             if d[0] == "method":
-                seen[_short(qual)] = seen.get(_short(qual), 0) + 1
-    return {n for n, c in seen.items() if c > 1}
+                seen[name] = seen.get(name, 0) + 1
+            if code:
+                files.setdefault(name, set()).add(path)
+    return {n for n, c in seen.items() if c > 1} | {n for n, f in files.items() if len(f) > 1}
 
 
 def render(data: dict, repo: str) -> str:
@@ -216,9 +231,9 @@ def answer(
     cache: dict[str, list[str]] = {}
     trees: dict = {}  # parsed once, shared by the conventions
     prod = unused_conventions.production_tests(sym, lambda p: _lines(repo, p, cache), trees)
-    rows, decorated = _candidates(repo, sym, rel, prod)
+    rows, decorated = _candidates(repo, sym, rel, prod, cache)
     own = _own(sym, prod)
-    shared = _shared_methods(sym)
+    shared = _shared_names(sym, prod)
     asked = sorted({_short(r["symbol"]) for r in rows})
     refs, unchecked = unused_refs.count(repo, asked, {n: own[n][0] for n in asked}, production=prod)
     foreign = (
