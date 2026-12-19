@@ -7,7 +7,19 @@ import re
 
 from .mentions_expect import is_expectation
 from .mentions_sink import Sink
-from .model import CITE, HOST, NAME, ROUTE, RUNTIME_BASE, is_test, norm_host, norm_repo, norm_route
+from .model import (
+    CITE,
+    EXAMPLE_BASE,
+    HOST,
+    NAME,
+    ROUTE,
+    RUNTIME_BASE,
+    is_example_host,
+    is_test,
+    norm_host,
+    norm_repo,
+    norm_route,
+)
 
 MAX_NAMES = 20_000
 _URL = re.compile(r"\b(?:https?|wss?|grpcs?)://([A-Za-z0-9.-]+(?::\d{1,5})?)([^\s\"'`<>)\],;]*)")
@@ -149,8 +161,9 @@ def scan_net(path: str, lines: list[str], sink: Sink, code: bool) -> None:
                 if rest and not re.split(r"[?#]", rest, maxsplit=1)[0].endswith(".git"):
                     route = norm_route(rest)
                     if route and route != "/":
+                        detail = host or (EXAMPLE_BASE if is_example_host(m.group(1)) else "")
                         # the host goes with it (X7b): a path on another host is not ours
-                        sink.add(ROUTE, route, path, n, detail=host or "", local_first=True)
+                        sink.add(ROUTE, route, path, n, detail=detail, local_first=True)
         kv = _KV_HOST.match(ln) if "host" in ln.lower() else None
         if kv and "host" in kv.group(1).lower() and (kv.group(2) or not code):
             sink.add(HOST, norm_host(kv.group(3)), path, n)
