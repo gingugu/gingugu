@@ -17,6 +17,7 @@ Like the rest of the walk this reads one file's bytes alone.
 from __future__ import annotations
 
 import ast
+from collections.abc import Callable
 
 from . import surface_route as sr
 
@@ -132,6 +133,30 @@ def member_call(fn: ast.Attribute, scope: str, cls: str | None, line: int) -> li
     return [scope, "f", base, tail, line]
 
 
+def fstring(node: ast.expr, lookup: Callable[[str], str | None]) -> str | None:
+    """The text of an f-string whose every ``{}`` is a plain name ``lookup`` knows
+    (no conversion, no format spec); None for anything else."""
+    if not isinstance(node, ast.JoinedStr):
+        return None
+    out: list[str] = []
+    for part in node.values:
+        if isinstance(part, ast.Constant) and isinstance(part.value, str):
+            out.append(part.value)
+        elif (
+            isinstance(part, ast.FormattedValue)
+            and isinstance(part.value, ast.Name)
+            and part.conversion == -1
+            and part.format_spec is None
+        ):
+            text = lookup(part.value.id)
+            if text is None:
+                return None
+            out.append(text)
+        else:
+            return None
+    return "".join(out)
+
+
 def module_consts(tree: ast.Module) -> list[list]:
     """Module-level ``NAME = "literal"`` the route rules would accept, last one wins."""
     found: dict[str, str] = {}
@@ -143,10 +168,13 @@ def module_consts(tree: ast.Module) -> list[list]:
             names, value = [node.target.id], node.value
         else:
             continue
-        if isinstance(value, ast.Constant) and isinstance(value.value, str):
+        text = value.value if isinstance(value, ast.Constant) else None
+        if isinstance(value, ast.JoinedStr):
+            text = fstring(value, found.get)
+        if isinstance(text, str):
             for n in names:
-                if sr.clean(value.value):
-                    found[n] = value.value
+                if sr.clean(text):
+                    found[n] = text
                 else:
                     found.pop(n, None)  # rebound to something unusable
         else:

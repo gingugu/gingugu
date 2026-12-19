@@ -137,7 +137,9 @@ class Surface:
                 if kind == "http":
                     look = self._lookup(scope)
                     self._entries.extend(
-                        self._views.decorated(node, scope, name, deco, label, look, recv)
+                        self._views.decorated(
+                            node, scope, name, deco, label, look, recv, self._names
+                        )
                     )
             elif isinstance(node, _DEFS):
                 m, r = route.resolve(
@@ -164,7 +166,9 @@ class Surface:
             if last == "register":
                 self._entries.extend(klass.register(node, label, scope, look, recv))
             else:
-                self._entries.extend(self._views.resource(node, label, scope, look, recv))
+                self._entries.extend(
+                    self._views.resource(node, label, scope, look, recv, self._names)
+                )
             return
         args = list(node.args)
         if cat.entry_kind("python", label) == "http":  # the path comes first, never the handler
@@ -200,7 +204,7 @@ class Surface:
 
     @property
     def mounts(self) -> list[list]:
-        return self._m.mounts
+        return self._m.mounted
 
     @property
     def own(self) -> list[list]:

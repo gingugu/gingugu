@@ -21,7 +21,7 @@ import re
 from collections.abc import Callable
 
 from . import surface_route as sr
-from .symbols_member import module_consts
+from .symbols_member import fstring, module_consts
 
 _OPEN = "${py:"
 _HOLE = re.compile(r"\$\{py:([^\W\d]\w*)\}")
@@ -50,6 +50,9 @@ class Names:
             if expr.id in self.consts:
                 return self.consts[expr.id]
             return f"{_OPEN}{expr.id}}}" if expr.id in self.imported else None
+        if isinstance(expr, ast.JoinedStr):
+            text = fstring(expr, lambda n: self.text(ast.Name(id=n), depth + 1))
+            return None if text is None or _OPEN in text and not _HOLE.search(text) else text
         if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Add):
             left, right = self.text(expr.left, depth + 1), self.text(expr.right, depth + 1)
             if left is not None and right is not None:
@@ -77,6 +80,8 @@ def substitute(route: str, lookup: Callable[[str], str | None]) -> str:
         nonlocal missing
         found = lookup(m.group(1))
         missing = missing or found is None
+        if found and m.start() and m.string[m.start() - 1] == "/":
+            found = found.lstrip("/")  # `join` put the slash; the constant brings its own
         return found or ""
 
     out = _HOLE.sub(swap, route)

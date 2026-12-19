@@ -76,10 +76,65 @@ class Mounts:
         self._params: dict[str, list[str]] = {}
         self._classes: set[str] = set()
         self._vars: dict[tuple[str, str], str] = {}
+        self._calls: list[tuple[str, ast.Call, route.Lookup]] = []
+        self._joined = False
+        self._bound: set[int] = set()
 
     @property
     def vars(self) -> list[list]:
+        self._through_params()
         return [[s, n, h] for (s, n), h in self._vars.items()]
+
+    @property
+    def mounted(self) -> list[list]:
+        """The mounts, a helper's parameter mounts included (see ``_through_params``)."""
+        self._through_params()
+        return self.mounts
+
+    def _through_params(self) -> None:
+        """``f(R)`` where same-file ``f`` runs ``P.include_router(child)`` on its
+        parameter ``P``: the mount ``R <- child``. Only a positional or keyword
+        argument bound to ``P``, only a plain name that is the same router in the
+        helper and at the call (never a parameter of the caller)."""
+        if self._joined:
+            return
+        self._joined = True
+        on_param: dict[str, list[list]] = {}
+        for m in self.mounts:
+            if m[2].startswith("#") and m[2][1:].isdigit() and m[0] in self._params:
+                on_param.setdefault(m[0], []).append(m)
+        for scope, node, lookup in self._calls:
+            fn = node.func.id if isinstance(node.func, ast.Name) else ""
+            for m in on_param.get(fn, []):
+                self._bind(scope, node, lookup, m)
+        # A parameter mount that a call bound is that call's mount, not an unprefixed one too.
+        self.mounts[:] = [m for m in self.mounts if id(m) not in self._bound]
+
+    def _bind(self, scope: str, node: ast.Call, lookup: route.Lookup, m: list) -> None:
+        params, i = self._params[m[0]], int(m[2][1:])
+        if i >= len(params):
+            return
+        arg = None
+        if i < len(node.args) and not any(isinstance(a, ast.Starred) for a in node.args[: i + 1]):
+            arg = node.args[i]
+        arg = arg or next((k.value for k in node.keywords if k.arg == params[i]), None)
+        if not isinstance(arg, ast.Name) or arg.id in self._params.get(scope, []):
+            return
+        child = m[5] if m[4] == "n" else ""
+        home = self._home(scope, arg.id)
+        # Module-level names only: the new mount is read at module scope.
+        if home != MODULE or self._home(m[0], arg.id) != MODULE or arg.id in params:
+            return
+        if scope != MODULE and self._home(scope, arg.id) != MODULE:
+            return
+        if child and self._home(m[0], child) not in (None, MODULE):
+            return
+        base = route._prefix(f"{arg.id}.x", lookup)
+        self._root(MODULE, arg.id)
+        if child:
+            self._root(MODULE, child)
+        self.mounts.append([MODULE, node.lineno, arg.id, sr.join(base, m[3]), *m[4:]])
+        self._bound.add(id(m))
 
     def own(self) -> None:
         """Record the literal own prefix of every module-level router assigned once."""
@@ -130,6 +185,8 @@ class Mounts:
         """Record the mount ``node`` makes, if it is one."""
         fn = node.func
         attr = _name_of(fn)
+        if isinstance(fn, ast.Name):
+            self._calls.append((scope, node, lookup))
         if attr in _MOUNTS and isinstance(fn, ast.Attribute):
             self._router_mount(node, fn, scope, lookup, _MOUNTS[attr])
         elif attr in ("path", "re_path"):
