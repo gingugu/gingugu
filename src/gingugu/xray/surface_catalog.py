@@ -130,6 +130,19 @@ PY_CALL_ONLY = frozenset({"add_resource", "register"})
 # The methods a class-based view answers by defining them (flask-restx `Resource`,
 # Flask `MethodView`, Django `View`).
 PY_VIEW_METHODS = ("get", "post", "put", "patch", "delete", "head", "options")
+DRF_LIST_ACTIONS = ("list", "create")
+DRF_DETAIL_ACTIONS = ("retrieve", "update", "partial_update", "destroy")
+
+
+def view_actions(label: str, route: str) -> tuple[str, ...]:
+    """The methods a class-valued Python entry starts at: a DRF ``register`` route's actions
+    (the detail route ends in ``{pk}``), else the HTTP verbs of ``as_view``."""
+    if label.rpartition(".")[2] != "register":
+        return PY_VIEW_METHODS
+    detail = route.rstrip("/").endswith("{pk}")
+    return DRF_DETAIL_ACTIONS if detail else DRF_LIST_ACTIONS
+
+
 # Single names that mean something with no receiver: a decorator, or the walk's own
 # label for a script's `if __name__ == "__main__":` block.
 _PY_BARE = {"shared_task": "task", "__main__": "main", "route_table": "http"}
