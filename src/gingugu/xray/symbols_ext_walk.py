@@ -13,7 +13,9 @@ forms need more, and each rides in ``ext``: ``[kind, scope, name, form, x, y]`` 
 - ``derived``: ``with <call> as name`` - ``name`` is what that call yields: form "n"
   the call ``x()``, form "a" the call ``x.y()``.
 - ``made``: ``name = <call>`` - ``name`` is what that call returns (``surface_orm.RETURNS``
-  or a repo function's ``rtype``): forms "n" ``x()``, "a" ``x.y()``, "c" ``x(...)()``.
+  or a repo function's ``rtype``): forms "n" ``x()``, "a" ``x.y()``, "c" ``x(...)()``, "s"
+  ``self.x()``, "t" ``self.x.y()``, and "d" the field ``y`` of variable ``x`` (a chain hop).
+  A ``with <call> as name`` writes one too, beside its ``derived``.
 - ``rtype``: function ``scope`` is annotated ``-> T`` (not a generator); ``name`` is "".
 
 Beside them, ``Assign`` adds type records through ``assign``: ``self.f = v`` where ``v``
@@ -90,46 +92,54 @@ class ExtWalk:
         if ref is not None:
             self._add("targ", scope, var, ref)
 
-    def with_item(self, item: ast.withitem, scope: str) -> None:
+    def with_item(self, item: ast.withitem, scope: str, cls: str | None = None) -> None:
         var, call = item.optional_vars, item.context_expr
         if not (isinstance(var, ast.Name) and isinstance(call, ast.Call)):
             return
-        fn = call.func
-        if isinstance(fn, ast.Name):
-            self._add("derived", scope, var.id, ("n", fn.id, ""))
-        elif isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name):
-            self._add("derived", scope, var.id, ("a", fn.value.id, fn.attr))
+        ref = callee(call.func, cls)
+        if ref is None:
+            return
+        if ref[0] in ("n", "a"):
+            self._add("derived", scope, var.id, ref)
+        self._add("made", scope, var.id, ref)  # typed by ``rtypes`` (``with f() as s``, f -> T)
 
-    def made(self, var: ast.expr, value: ast.expr, scope: str) -> None:
+    def made(self, var: ast.expr, value: ast.expr, scope: str, cls: str | None = None) -> None:
         """``var = f()`` / ``x.f()`` / ``x(...)()``: ``var`` is what the call returns."""
         call = value.value if isinstance(value, ast.Await) else value
         if not (isinstance(var, ast.Name) and isinstance(call, ast.Call)):
             return
         fn = call.func
-        if isinstance(fn, ast.Name):
-            self._add("made", scope, var.id, ("n", fn.id, ""))
-        elif isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name):
-            self._add("made", scope, var.id, ("a", fn.value.id, fn.attr))
+        if ref := callee(fn, cls):
+            self._add("made", scope, var.id, ref)
         elif isinstance(fn, ast.Call) and isinstance(fn.func, ast.Name):
             self._add("made", scope, var.id, ("c", fn.func.id, ""))
+
+    def _typed_operand(self, value: ast.expr, scope: str) -> Ref | None:
+        """The one type of ``v`` or ``a or b`` when each name in it is typed in ``scope``."""
+        ops = (
+            value.values
+            if isinstance(value, ast.BoolOp) and isinstance(value.op, ast.Or)
+            else [value]
+        )
+        refs = {self._known.get((scope, o.id)) for o in ops if isinstance(o, ast.Name)}
+        refs.discard(None)
+        return refs.pop() if len(refs) == 1 else None
 
     def assign(self, node: ast.Assign, scope: str, cls: str | None) -> list[list]:
         """Type records an assignment adds beyond ``symbols_walk``'s own."""
         value, found = node.value, []
         first = node.targets[0] if len(node.targets) == 1 else None
         if first is not None:
-            self.made(first, value, scope)
+            self.made(first, value, scope, cls)
         if scope == MODULE and isinstance(first, ast.Name):
             if isinstance(value, ast.Subscript) and _last(value.value) == "Annotated":
                 ref = type_ref(value)
                 if ref is not None:
                     self._add("alias", MODULE, first.id, ref)
         for t in node.targets:
-            if cls and isinstance(t, ast.Attribute) and isinstance(value, ast.Name):
-                if isinstance(t.value, ast.Name) and t.value.id in ("self", "cls"):
-                    ref = self._known.get((scope, value.id))
-                    if ref is not None:
-                        found.append([cls, t.attr, *ref])
+            if cls and isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name):
+                if t.value.id in ("self", "cls") and (ref := self._typed_operand(value, scope)):
+                    found.append([cls, t.attr, *ref])
         return found + _getter(node, scope)
 
 
@@ -152,6 +162,22 @@ def _getter(node: ast.Assign, scope: str) -> list[list]:
     return [] if var is None else [[scope, var, "o", mgr.value.id, meth]]
 
 
+def callee(fn: ast.expr, cls: str | None) -> Ref | None:
+    """The callee of a call a ``made`` record names: ``f()`` n, ``mod.f()`` a, ``self.f()`` s
+    (``x`` the field), ``self.f.m()`` t (``x`` the field, ``y`` ``m``)."""
+    if isinstance(fn, ast.Name):
+        return "n", fn.id, ""
+    if not isinstance(fn, ast.Attribute):
+        return None
+    inner = fn.value
+    own = ("self", "cls")
+    if isinstance(inner, ast.Name):
+        return ("s", fn.attr, "") if cls and inner.id in own else ("a", inner.id, fn.attr)
+    if cls and isinstance(inner, ast.Attribute) and isinstance(inner.value, ast.Name):
+        return ("t", inner.attr, fn.attr) if inner.value.id in own else None
+    return None
+
+
 def is_ext(rec: object) -> bool:
     from .symbols_walk import is_qual
 
@@ -172,4 +198,7 @@ def is_ext(rec: object) -> bool:
         return isinstance(y, str) and y.isidentifier()
     if form == "c":  # ``x(...)()``: only a ``made`` has it
         return kind == "made" and y == ""
+    if form in ("s", "t", "d"):  # only a ``made`` has them: see ``callee`` and ``Chains``
+        ok = kind == "made" and isinstance(y, str)
+        return ok and (y == "" if form == "s" else y.isidentifier())
     return (form == "n" and y == "") or (form == "a" and isinstance(y, str) and y.isidentifier())

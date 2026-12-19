@@ -199,7 +199,7 @@ def walk(tree: ast.Module) -> dict:
                 ext.annotated(scope, node.target.id, node.annotation)
         elif isinstance(node, (ast.With, ast.AsyncWith)):
             for item in node.items:
-                ext.with_item(item, scope)
+                ext.with_item(item, scope, cls)
                 if isinstance(item.optional_vars, ast.Name):
                     add_type(
                         scope,

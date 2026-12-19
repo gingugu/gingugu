@@ -145,10 +145,16 @@ class ExtTypes:
         if form == "c":  # sessionmaker(...)()
             recv = self.resolve(rel, scope, [None, None, "n", x, ""])
             return self._call_of(recv, "__call__")
+        if form == "d":  # the field ``y`` of variable ``x`` (a chain hop)
+            return self._field(self.var_type(rel, scope, x, types, binds, depth + 1), y)
+        if form in ("s", "t"):  # ``self.x()`` / ``self.x.y()``: ``x`` is a field of the class
+            return self._on_self(rel, scope, form, x, y)
         fn = L._name(rel, scope, x, binds)
         if form == "a":
             fn = L.h.member(fn, y)
         if isinstance(fn, tuple) and fn[0] == "sym":
+            if L._defs(fn[1])[fn[2]][0] == "class":  # a constructor: an instance of it
+                return fn
             rec = self.rtypes.get((fn[1], fn[2]))
             return self.resolve(fn[1], MODULE, rec) if rec is not None else None
         recv = self.var_type(rel, scope, x, types, binds, depth + 1)
@@ -162,6 +168,23 @@ class ExtTypes:
                         return self.resolve(p, q, rec)
                 return None
             return self._call_of(recv, y)
+        return None
+
+    def _on_self(self, rel: str, scope: str, form: str, x: str, y: str) -> Type | None:
+        """What calling the typed field ``x`` of the enclosing class (or its method ``y``) gives."""
+        defs, parts = self.L._defs(rel), scope.split(".")
+        for i in range(len(parts) - 1, 0, -1):
+            cls = ".".join(parts[:i])
+            if defs.get(cls, ("",))[0] == "class":
+                break
+        else:
+            return None
+        recv = self._field(("sym", rel, cls), x)
+        if form == "s" or recv is None or recv[0] == "ext":
+            return self._call_of(recv, "__call__" if form == "s" else y)
+        for p, q in self.L.h.mro(recv[1], recv[2]):  # a method of a repo class declared ``-> T``
+            if (rec := self.rtypes.get((p, f"{q}.{y}"))) is not None:
+                return self.resolve(p, q, rec)
         return None
 
     def made_class(self, rel: str, caller: str, var: str, types: dict, binds: dict) -> Type | None:
