@@ -256,33 +256,35 @@ AI client (Claude Code / Cursor / Windsurf / …)
   requesting it. That inverts the usual precision/recall trade-off, because
   the result is injected rather than returned, and injected context carries
   the authority of the system instead of the tentativeness of a search hit.
-  A miss is free; a false positive misleads. Every stage is therefore a
-  rejection.
+  A miss is free; a false positive misleads, so the hook injects at most one
+  memory and only above a measured bar.
 
   It is the first of two hook-driven paths. **Tripwires** are the second: a
   `PreToolUse` hook that reacts to what the agent is about to *do* rather than
   to what the user typed (see Key Decisions).
 
-  The split is `recall_gate.py` (pure arithmetic, no I/O, unit-testable
-  without a brain) and `recall_sweep.py` (everything that touches the world),
-  with `prompt_hook.py` as the entry point. For a persona agent the entry point
+  `recall_pick.pick` runs production `search()` over the prompt and injects
+  the top hit that is not pinned, not `context` and not already shown this
+  session, when its composite score clears `DEFAULT_SCORE_BAR` (0.836), with
+  `prompt_hook.py` as the entry point and `recall_gate.py` holding the pure
+  pieces (length floor, affect and notification stripping, the config). For a persona agent the entry point
   also checks board mail on every prompt, before the length gate (`board_hook`,
   see Key Decisions). The same seam as `graph_stats` and
   `size_stats`: the decision and its evidence are separable, so separate them.
 
-  The load-bearing idea is the **margin**, not the threshold. An absolute bar
-  admitted enough candidates that the 3-memory cap was doing the selecting,
-  and a threshold that only ever truncates is not filtering. Comparing each
-  hit to the median of its own sweep makes the test relative and self-scaling.
-  Pinned and superseded memories are excluded in SQL rather than scored: the
-  first already loads unconditionally every session, and the second is
-  knowledge the store has itself recorded as replaced.
+  Until 2026-12 the hook ran its own cosine sweep, BM25 confirm and gate
+  (bar 0.78, margin 0.15 over the sweep median, cap 3), so no retrieval change
+  reached it. `bench/v2/hook_sweep.py` measured both on 600 real prompts,
+  time-boxed to when each was asked: no re-tune of the gate beat `search()`
+  top-1 behind a score bar at any noise level (74 prompts served a right
+  answer at 42% precision vs 25 at 28%). The bar is a number on one formula,
+  so the pick uses the default weights and decay whatever the config says.
+  The relevance term is rank-relative, so a prompt with no true match can
+  still clear it on a small, fresh brain; an `inferred` memory rarely can.
+  Pinned memories are skipped (they load every session); superseded ones
+  arrive as their replacement, as in any search.
 
-  `bench/gate.py` exists because the unit tests cannot answer whether the
-  thresholds are the right ones - only a real corpus against a real brain can,
-  and neither belongs in a public repo. Harness committed, corpus not.
-
-  The sweep stays read-only. The hook's one write is `log_prompt`, called after
+  The search stays read-only. The hook's one write is `log_prompt`, called after
   selection and before the early return so a prompt that surfaced nothing is
   still a row: it records the affect-stripped prompt and the ids actually
   injected to `query_log` (`tool='hook'`) over its own short write connection
@@ -1812,7 +1814,8 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   MRR +0.015 [+0.008, +0.021], real prompts +0.033 [+0.017, +0.051], Track D
   -0.008, LongMemEval flat within CIs. (3) `BM25_WEIGHTS` (2, 1, 2) in the
   keyword pool only: A/B/C nDCG@10 +0.008 [+0.005, +0.011], R@10 +0.011, Track D
-  -0.018; involuntary recall's sweep keeps unweighted bm25. Whole stack vs
+  -0.018 (involuntary recall, then on its own sweep, kept unweighted bm25; it now
+  goes through `search()`). Whole stack vs
   0.65.0: A/B/C MRR +0.0164, nDCG@10 +0.0205, R@10 +0.0194; Track D MRR 0.463 ->
   0.538; LongMemEval all@10 0.811 -> 0.811; p50 +2.2 ms, p90 +4.4 ms.
   Rejected, recorded as dead fixes: #11 scoring beyond-cohort entrants on pieces;

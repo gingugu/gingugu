@@ -1,8 +1,26 @@
 # Project Status
 
-_Last updated: 2026-12-18 (retrieval rebuild #4: phrase promotion, question words, bm25 weights, unreleased; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
+_Last updated: 2026-12-19 (prompt hook recalls through search() with a 0.836 score bar, `feature/hook-gate-bench`, unreleased; retrieval rebuild #4 merged as #255: phrase promotion, question words, bm25 weights, unreleased; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
 
 ## In Flight
+
+**The prompt hook recalls through search() (2026-12-19, `feature/hook-gate-bench`, unreleased; rebuild).**
+The hook never called `search()`: `recall_pick.pick` ran its own cosine sweep + BM25 confirm + gate
+(bar 0.78, margin 0.15), so no retrieval change reached it. `pick` now runs `search()` (default
+weights, decay 0.01, fixed: the bar is calibrated on that formula) on the read-only connection and
+injects the top hit that is not pinned, not `context`, not suppressed, when its composite score is
+>= `recall_gate.DEFAULT_SCORE_BAR` (0.836). Top-1 only. `MEMORY_RECALL_HOOK_SCORE_BAR` and the
+`/hook/recall` `score_bar` key override it; the client sends `score_bar` only when overridden.
+Measured by `bench/v2/hook_sweep.py` on track B (600 real prompts, both arms time-boxed to
+`asked_at`, Sonnet-graded): the old gate served a grade-2 memory on 25 prompts at 28% precision,
+5.3 grade-0 picks per 100 prompts; no re-tune of bar/margin/lexical beat search() at any noise level.
+search() at 0.836 with freshness taken at the prompt's own time: 74 served, 42%, 6.5 per 100.
+Score anatomy on the bench: relevance (RRF, rank-relative) carries the signal, the confidence term is
+a constant 0.35 (every top hit verified), top-1 cosine carries none (0.61 grade 2 vs 0.62 grade 0).
+Known: relevance is relative, so a prompt with no true match can still clear the bar on a small fresh
+brain; an `inferred` memory (confidence term 0.245) can rarely reach 0.836. `bench/v2/hook_gate.py`
+reports the old gate against search() (its sweep is not time-boxed, which inflated its first numbers).
+Tests: `tests/test_recall_pick_search.py`, `tests/test_recall_pick_e2e.py`, `tests/test_hook_remote_*`.
 
 **Phrase promotion (2026-12-18, `feature/retrieval-rebuild4`, unreleased; rebuild #4).**
 `phrase_rank.reorder`: `search()` fetches the top 200 FTS rows, moves rows holding EVERY adjacent
@@ -2770,7 +2788,7 @@ every row moved up one.
 | 4 | **Paraphrase question set + lexical/semantic arbitration** - labels now recorded at write time (`query_acts`, migration 022, released in 0.43.0); the hook/MCP session-id mismatch that left the user's own prompts unlabelled is fixed (2026-12-03), so collect, then measure. **Measured 2026-12-07:** 23 more queries labelled in four days (18 recall/search, 3 context, 1 hook), still far short of the ~100 non-verbatim needed (projection about 2027-01 to 2027-03). The prompt hook barely contributes: since 0.61, 7 of 62 hook queries returned any memory and none was acted on - whether that hit rate is right is an open question | 9, 5 | Built from the queries `query_log` has been recording since #89; arbitration needs this set to be measured on |
 | 5 | **A referee for rival memory tools** | 17 | Only a fair comparison once 4 exists |
 | 6 | **X4 drift** - architectural drift across commits (per-commit X-ray diffs). Design approved 2026-12-03: client-only, past trees read through `git ls-tree` + `git cat-file` and fed to the existing parsers. Slice 1 (two snapshots: `code_xray` `drift`, `gingugu xray drift`) released in 0.63.0 (#238); next, a series over many commits | 19 | Moved down from row 1, not dropped (2026-11-09), when extraction read only the working tree; slice 1 now reads past trees from git objects, and the series over many commits is what remains |
-| - | **Retrieval rebuild (rebuild #4)** - 0.65.0 shipped RRF k=10/0.75, filler-word FTS and vectorized cosine; phrase promotion, question words and bm25 weights are built on `feature/retrieval-rebuild4` (unreleased) | - | Measured on bench v2; ships as one release |
+| - | **Retrieval rebuild (rebuild #4)** - 0.65.0 shipped RRF k=10/0.75, filler-word FTS and vectorized cosine; phrase promotion, question words and bm25 weights merged as #255 (unreleased); the prompt hook recalls through search() on `feature/hook-gate-bench` (unreleased). Left: LongMemEval multi-session | - | Measured on bench v2; ships as one release |
 | - | **Template/sibling noise in retrieval - PARKED** | 1 | Ten dead fixes and no live hypothesis; see below |
 
 ### Previous board (2026-09-28), kept for its numbering

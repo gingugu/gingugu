@@ -165,8 +165,9 @@ src/gingugu/
                        best-effort, never prunes
   query_acts.py      → record(): a fetch/excerpt/update/relate/forget, tied to the session's
                        query that surfaced the memory; best-effort, never prunes
-  recall_gate.py     → involuntary recall, decision half: pure arithmetic, no I/O
-  recall_sweep.py    → involuntary recall, I/O half: read-only cosine sweep + BM25
+  recall_gate.py     → involuntary recall, pure half: length floor, affect stripping, GateConfig, DEFAULT_SCORE_BAR; select() = old gate, bench only
+  recall_sweep.py    → connect_readonly/sqlite_uri; the old gate's cosine sweep + BM25 (bench only)
+  recall_pick.py     → pick(): search() top-1 behind the score bar, local hook + /hook/recall
   project_name.py    → `project_name(cwd)`: the project namespace a directory names (its folder; a linked git worktree's main checkout)
   prompt_hook.py     → `gingugu hook prompt` (UserPromptSubmit): involuntary recall entry point; also injects board mail on every prompt for persona agents
   board_delivery.py  → the board post/reply delivery receipt (visible true/false/null; known false)
