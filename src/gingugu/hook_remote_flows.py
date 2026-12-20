@@ -39,6 +39,17 @@ def _sendable(namespaces: list[str]) -> list[str]:
     return [n for n in namespaces if _NAME_RE.fullmatch(n)]
 
 
+def _wire_config(cfg) -> dict:
+    """The gate sent up. ``score_bar`` only when overridden: a brain older than
+    the search()-based hook refuses a key it does not know."""
+    from .recall_gate import DEFAULT_SCORE_BAR
+
+    wire = {k: getattr(cfg, k) for k in ("bar", "margin", "cap", "require_lexical")}
+    if cfg.score_bar != DEFAULT_SCORE_BAR:
+        wire["score_bar"] = cfg.score_bar
+    return wire
+
+
 def remote_recall(
     target: RemoteTarget,
     prompt: str,
@@ -56,12 +67,7 @@ def remote_recall(
             "session_id": session_id,
             "namespaces": _sendable(namespaces),
             "suppressed": sorted(suppressed),
-            "config": {
-                "bar": cfg.bar,
-                "margin": cfg.margin,
-                "cap": cfg.cap,
-                "require_lexical": cfg.require_lexical,
-            },
+            "config": _wire_config(cfg),
         },
         timeout=hook_remote.RECALL_TIMEOUT_S,
     )
