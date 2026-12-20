@@ -1,10 +1,10 @@
 # Project Status
 
-_Last updated: 2026-12-19 (prompt hook recalls through search() with a 0.836 score bar, `feature/hook-gate-bench`, unreleased; retrieval rebuild #4 merged as #255: phrase promotion, question words, bm25 weights, unreleased; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
+_Last updated: 2026-12-20 (0.66.0 released; prompt hook recalls through search() with a 0.836 score bar, `feature/hook-gate-bench`, unreleased; retrieval rebuild #4 merged as #255: phrase promotion, question words, bm25 weights, unreleased; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
 
 ## In Flight
 
-**The prompt hook recalls through search() (2026-12-19, `feature/hook-gate-bench`, unreleased; rebuild).**
+**The prompt hook recalls through search() (2026-12-19, `feature/hook-gate-bench`, unreleased; rebuild; RELEASED in 0.66.0).**
 The hook never called `search()`: `recall_pick.pick` ran its own cosine sweep + BM25 confirm + gate
 (bar 0.78, margin 0.15), so no retrieval change reached it. `pick` now runs `search()` (default
 weights, decay 0.01, fixed: the bar is calibrated on that formula) on the read-only connection and
@@ -22,7 +22,7 @@ brain; an `inferred` memory (confidence term 0.245) can rarely reach 0.836. `ben
 reports the old gate against search() (its sweep is not time-boxed, which inflated its first numbers).
 Tests: `tests/test_recall_pick_search.py`, `tests/test_recall_pick_e2e.py`, `tests/test_hook_remote_*`.
 
-**Phrase promotion (2026-12-18, `feature/retrieval-rebuild4`, unreleased; rebuild #4).**
+**Phrase promotion (2026-12-18, `feature/retrieval-rebuild4`, unreleased; rebuild #4; RELEASED in 0.66.0).**
 `phrase_rank.reorder`: `search()` fetches the top 200 FTS rows, moves rows holding EVERY adjacent
 query word pair (>= 2 pairs, filler-only pairs ignored) ahead of the rest in BM25 order, then cuts
 the pool to 40. Any-pair and half-the-pairs variants lifted Track D but cost judged A/B/C MRR.
@@ -30,13 +30,13 @@ Measured vs 0.65.0 (95% CIs, every hit judged): Track D live MRR 0.463 -> 0.564 
 [+0.083, +0.118]); A/B/C and LongMemEval unchanged; +3.2 ms median. Tests: `tests/test_phrase_rank.py`,
 `tests/test_bench_v2_knobs.py` (replica pinned to production).
 
-**Question words as filler (2026-12-18, `feature/retrieval-rebuild4`, unreleased; rebuild #4).**
+**Question words as filler (2026-12-18, `feature/retrieval-rebuild4`, unreleased; rebuild #4; RELEASED in 0.66.0).**
 `chunking.QUESTION_WORDS` join `FILLER_WORDS` in `QUERY_STOPWORDS` (FTS query and piece choice).
 A/B/C MRR +0.015 [+0.008, +0.021]; track B (real prompts) MRR +0.033 [+0.017, +0.051]; Track D
 -0.008; LongMemEval flat within CIs (multi-session all@10 -0.025, inside the CI). Tests:
 `tests/test_question_stopwords.py`.
 
-**BM25 column weights (2026-12-18, `feature/retrieval-rebuild4`, unreleased; rebuild #4).**
+**BM25 column weights (2026-12-18, `feature/retrieval-rebuild4`, unreleased; rebuild #4; RELEASED in 0.66.0).**
 `search.BM25_WEIGHTS` = (title 2, content 1, about 2) via `bm25_expr()`, keyword pool only;
 involuntary recall's sweep keeps unweighted bm25. A/B/C nDCG@10 +0.008 [+0.005, +0.011], R@10 +0.011
 [+0.003, +0.018]; Track D -0.018. Whole stack vs 0.65.0 (1,386 paired queries): A/B/C MRR +0.0164
