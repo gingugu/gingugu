@@ -200,19 +200,27 @@ def test_the_switch(monkeypatch):
 def test_a_file_full_of_reads_scans_in_linear_time():
     # A ratio, not a wall-clock bound: a slow CI runner made 1.0s flaky (1.39s on
     # macOS). Four times the reads costs ~4x when linear and ~16x when quadratic.
+    # CPU time, not wall time, with the collector paused: under -n logical a
+    # loaded runner descheduled the large run and the wall-clock ratio read
+    # 8.4x and 10.3x on ubuntu/3.11 for code that measures 4.4x anywhere else.
+    import gc
     import time
 
     def best(n: int) -> float:
         text = 'os.getenv("AB")\n' * n
         runs = []
-        for _ in range(3):
-            t = time.perf_counter()
+        for _ in range(5):
+            t = time.process_time()
             reads, _ = env_map.scan_text("big.py", text)
-            runs.append(time.perf_counter() - t)
+            runs.append(time.process_time() - t)
         assert len(reads) == n
         return min(runs)
 
-    small, large = best(4000), best(16000)
+    gc.disable()
+    try:
+        small, large = best(4000), best(16000)
+    finally:
+        gc.enable()
     assert large / small < 8, (small, large)
 
 
