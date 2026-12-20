@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 _MAX_NAMESPACES = 16
 _MAX_IDS = 1000
-_NUMBERS = ("bar", "margin")
+_NUMBERS = ("bar", "margin", "score_bar")
 
 
 class _BadRequest(ValueError):
@@ -88,7 +88,7 @@ def _gate_config(body: dict):
     if sent is None:
         return GateConfig()
     if not isinstance(sent, dict) or not set(sent) <= {*_NUMBERS, "cap", "require_lexical"}:
-        raise _BadRequest("config holds only bar, margin, cap and require_lexical")
+        raise _BadRequest("config holds only bar, margin, score_bar, cap and require_lexical")
     over: dict = {}
     for key in _NUMBERS:
         if key in sent:

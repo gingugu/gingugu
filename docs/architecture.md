@@ -151,7 +151,7 @@ graph LR
     N -->|grant-scoped| H
     M -->|each tool call: fence first| Y
     A -->|each prompt| PH
-    PH -->|local: read-only sweep| H
+    PH -->|local: read-only search| H
     PH -->|remote brain: recall| U
     Y -->|remote brain: rules, trips| U
     Y -->|remote brain: scar tissue| U
@@ -708,7 +708,7 @@ Two candidate pools are pulled **independently** for a query:
   (`chunking.QUERY_STOPWORDS`, kept only when nothing else is left), so "what did
   we say about X" or "how many X" searches for X rather than matching every
   memory on its prose. BM25 weights the columns title 2, content 1, about 2 (this
-  pool only; involuntary recall's sweep stays unweighted). The top 200 FTS rows
+  pool only; involuntary recall goes through this search, so it gets them too). The top 200 FTS rows
   are read before the pool is cut, and a row holding every adjacent word pair of
   the query verbatim moves ahead of the rest (BM25 order kept inside each group;
   `phrase_rank.py`), so "where did we say X Y Z" finds the memory that says it.
@@ -2991,14 +2991,14 @@ src/gingugu/
 ├── activity.py             # Heartbeat: when the brain was last USED, not last alive
 │
 │   # ── Involuntary recall (UserPromptSubmit) + tripwires (PreToolUse) ──
-├── recall_gate.py          # Decision half: pure arithmetic, built around refusing
-├── recall_sweep.py         # I/O half: read-only cosine sweep + BM25 lexical matches; sqlite_uri()
+├── recall_gate.py          # Pure half: length floor, affect stripping, GateConfig, DEFAULT_SCORE_BAR; select() is the old gate (bench only)
+├── recall_sweep.py         # connect_readonly(), sqlite_uri(); the old gate's cosine sweep + BM25 lexical matches (bench only)
 ├── project_name.py         # project_name(cwd): the folder, or a git worktree's main checkout (read from its .git file)
 ├── prompt_hook.py          # gingugu hook prompt: the entry point; board mail on every prompt, then recall; log_prompt() is its one write
 ├── hook_grant.py           # the client's grant (its servers' publications + MEMORY_GRANT) applied to hook namespaces and warm-up
 ├── client_grants.py        # each server publishes its grant + ancestor chain; hooks read the ones meeting them
 ├── claude_trust.py         # whether Claude Code trusts a folder (untrusted-minion warning)
-├── recall_pick.py          # pick(): the recall pipeline shared by the local hook and /hook/recall
+├── recall_pick.py          # pick(): search() top-1 behind the score bar, shared by the local hook and /hook/recall
 ├── hook_remote.py          # hooks' transport to a remote brain: the keychain token for its URL, None on any failure
 ├── hook_remote_flows.py    # remote recall / warm-up / scars (X3) / tripwire rules (60s cache) / trip report; _sendable name filter
 ├── tripwire.py             # Tripwire matching (pure regex) + load_tripwires, the remote-brain seam

@@ -67,7 +67,7 @@ def config_from_env() -> GateConfig:
         cap=_env_int("MEMORY_RECALL_HOOK_CAP", base.cap),
         min_chars=_env_int("MEMORY_RECALL_HOOK_MIN_CHARS", base.min_chars),
         require_lexical=os.environ.get("MEMORY_RECALL_HOOK_LEXICAL", "1") != "0",
-        types=base.types,
+        score_bar=_env_float("MEMORY_RECALL_HOOK_SCORE_BAR", base.score_bar),
     )
 
 

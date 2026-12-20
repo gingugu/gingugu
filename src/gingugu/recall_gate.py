@@ -51,6 +51,13 @@ DEFAULT_MARGIN = 0.15
 
 MAX_INJECTED = 3
 
+# What the hook actually injects on (``recall_pick``): search()'s top eligible
+# hit, when its composite score clears this. bench/v2/hook_sweep.py, 600 real
+# prompts, freshness taken at the prompt's own time: 74 served a right answer at
+# 42% precision, against the cosine gate's 25 at 28%. A number on one scoring
+# formula: recalibrate it if the default weights or decay change.
+DEFAULT_SCORE_BAR = 0.836
+
 # Bare acknowledgements clear the length floor only when padded with
 # punctuation, so they get named explicitly.
 _ACKS = frozenset(
@@ -115,6 +122,7 @@ class GateConfig:
     """Every tunable, in one place, so the bench can sweep them."""
 
     bar: float = DEFAULT_BAR
+    score_bar: float = DEFAULT_SCORE_BAR
     margin: float = DEFAULT_MARGIN
     cap: int = MAX_INJECTED
     min_chars: int = MIN_PROMPT_CHARS

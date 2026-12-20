@@ -540,7 +540,7 @@ UserPromptSubmit event  →  .claude/hooks/user_prompt_recall.py (pure stdlib)
       → strip_affect(): greetings/interjections/emoji removed, because they
         carry REGISTER and the corpus is full of reflections written in the
         user's own voice. Matching voice is the dominant false positive.
-      → encode → cosine sweep over crow + <MEMORY_PERSONA, if set> + <project_name(cwd): the folder, or a worktree's main checkout>
+      → recall_pick.pick: production search() over crow + <MEMORY_PERSONA, if set> + <project_name(cwd): the folder, or a worktree's main checkout>
           (namespaces_for: crow, then persona, then the repo, deduped; a
           malformed MEMORY_PERSONA is ignored; any name the CLIENT's grant
           cannot read is dropped - hook_grant.client_grant: what the client's
@@ -549,19 +549,22 @@ UserPromptSubmit event  →  .claude/hooks/user_prompt_recall.py (pure stdlib)
           a grant stdio_grant rejects, a disagreement, an unreadable
           publication, or a fenced client with no live server yields [] -
           the hook exits quiet before any lookup)
-          EXCLUDED IN SQL: deprecated; pinned (already loaded unconditionally
-          at session start, so injecting one pays twice); superseded (the
-          store has already recorded it as replaced)
-      → BM25 over the same prompt: a hit must ALSO match lexically
-      → gate: bar 0.78 AND (score - median of the full sweep) >= 0.15
-      → cap 3, minus anything already injected this session
+          read-only connection, default weights + decay 0.01 (fixed: the bar
+          is calibrated on them), depth 10; deprecated excluded and
+          superseded resolved to their head, as in any search
+      → walk the hits, SKIPPING pinned (already loaded unconditionally at
+        session start, so injecting one pays twice), non-actionable types
+        (`context`) and anything already injected this session
+      → the first remaining hit is injected only if its composite score >=
+        score_bar (DEFAULT_SCORE_BAR 0.836; MEMORY_RECALL_HOOK_SCORE_BAR);
+        otherwise nothing. Top-1 only
   (first of all, recall_gate.strip_notifications drops Claude Code's
    `<task-notification>` and `<agent-message>` blocks - client and brain - so a notice
    or a subagent's report alone recalls
    and logs nothing, and real text around one is what gets searched)
   → log_prompt: the affect-stripped prompt + the ids actually injected go to
     query_log (tool='hook'), BEFORE the early return, so a prompt that
-    surfaced nothing is still a row. The sweep stays read-only; this opens its
+    surfaced nothing is still a row. The search stays read-only; this opens its
     own short write connection (mode=rw, never creates a file, 0.5s busy
     timeout), swallows every exception, and skips a store not yet at
     migration 015. Rows carry the hashed agent session (`agent_session.key` of
@@ -572,22 +575,26 @@ UserPromptSubmit event  →  .claude/hooks/user_prompt_recall.py (pure stdlib)
     only when nonzero); or silence
 ```
 
-**The margin is the mechanism, not the bar.** An absolute threshold admitted
-so much that the cap was doing the selecting: 207 of 224 firings hit it. A
-threshold that only ever truncates a larger set is not a filter. Scoring each
-hit against the median of its OWN sweep makes the test relative, so a prompt
-with nothing distinctive to say fires nothing however high its absolute scores
-drift. The median must come from the full sweep - taken over an already
-filtered head it would describe the winners rather than the field they beat.
+**Why search() and not a sweep of its own.** Until 2026-12 the hook ran a cosine
+sweep, a BM25 confirm and a gate (bar 0.78, margin 0.15 over the sweep median,
+cap 3), so no retrieval change ever reached it. On 600 real prompts, time-boxed
+to when each was asked (`bench/v2/hook_sweep.py`), no re-tune of that gate beat
+search() top-1 behind a score bar at any noise level: 0.836 served a right answer
+on 74 prompts at 42% precision and 6.5 irrelevant injections per 100 prompts,
+against the gate's 25 at 28% and 5.3. Top-1 cosine carried no signal at all
+(0.61 on right answers, 0.62 on irrelevant ones); search()'s relevance term did.
+That term is rank-relative, so a prompt with no true match can still clear the
+bar on a small, fresh brain, and an `inferred` memory (confidence term 0.245)
+rarely can.
 
 The asymmetry driving every choice here: a miss costs nothing, because the turn
 proceeds exactly as it would have. A false positive costs real damage, because
 injected context arrives with the authority of the system rather than the
 tentativeness of a search result, and nothing downstream marks it as a guess.
-So each stage REJECTS, and none of it is a judgement call - the same rule that
-governs truth status governs this.
+So it injects one memory at most, and only above a bar measured on real prompts.
 
-`bench/gate.py` reproduces the sweep against a real corpus. Read `cap3`.
+`bench/v2/hook_sweep.py` reproduces the head-to-head; `bench/v2/hook_gate.py`
+reports the old gate against search(). `bench/gate.py` is the old gate's sweep.
 
 ## Tripwires (PreToolUse)
 
@@ -1370,8 +1377,10 @@ UserPromptSubmit → `gingugu hook prompt`
   → namespaces_for(cwd), narrowed by the client's grant ([] → exit), then _sendable
     drops any name the routes would refuse
   → POST /hook/recall {prompt, session_id, namespaces, suppressed, config}
+      (config carries score_bar only when MEMORY_RECALL_HOOK_SCORE_BAR overrides
+      it: an older brain refuses a key it does not know)
       brain: strip_notifications → length gate (an older client may send a
-             notice) → strip_affect → embed (model held warm) → sweep + lexical → select
+             notice) → strip_affect → recall_pick.pick (search(), model held warm)
              → query_log row (tool='hook') → {context, ids}
   → emit context; add ids to local hook-sessions/<session>.json
 

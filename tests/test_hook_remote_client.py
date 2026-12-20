@@ -35,8 +35,18 @@ def test_recall_asks_the_brain_and_never_opens_the_local_db(remote, capsys, monk
     assert body["namespaces"] == ["crow", "gingugu"]
     assert body["session_id"] == "cc-1"
     assert body["suppressed"] == []
+    # No score_bar at its default: a brain older than the search() hook refuses it.
     assert set(body["config"]) == {"bar", "margin", "cap", "require_lexical"}
     assert not db.exists()
+
+
+def test_recall_sends_an_overridden_score_bar(remote, monkeypatch):
+    _, install = remote
+    monkeypatch.setenv("MEMORY_RECALL_HOOK_SCORE_BAR", "0.9")
+    brain = install({"/hook/recall": {"context": None, "ids": []}})
+    prompt_hook.run(_prompt())
+    recall = next(body for path, body in brain.calls if path == "/hook/recall")
+    assert recall["config"]["score_bar"] == 0.9
 
 
 def test_recall_suppression_is_kept_here_and_sent_up(remote, capsys):

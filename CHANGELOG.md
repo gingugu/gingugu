@@ -24,7 +24,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   +0.033 [+0.017, +0.051].
 - **Titles and `about` lines count double in keyword matching.** BM25 weights title
   2, content 1, about 2 in the search pool: nDCG@10 +0.008 [+0.005, +0.011], recall@10
-  +0.011. The prompt hook's recall sweep is unchanged.
+  +0.011.
+- **The prompt hook now recalls through search().** Involuntary recall ran its own
+  cosine sweep and gate, so none of the search improvements reached it. It now asks
+  `search()` and injects the top hit it may inject (not pinned, not a `context`
+  memory, not already shown this session) when the hit's score is at least 0.836.
+  On 600 real prompts, each graded against only the memories that existed when it
+  was asked: a right answer on 74 prompts instead of 25, 42% of injections right
+  instead of 28%, at 6.5 irrelevant injections per 100 prompts instead of 5.3. At
+  most one memory per prompt. `MEMORY_RECALL_HOOK_SCORE_BAR` overrides the cutoff;
+  `MEMORY_RECALL_HOOK_BAR`, `_MARGIN` and `_LEXICAL` no longer affect the live
+  hook. A remote client sends the cutoff only when overridden, so an older brain
+  keeps answering.
+  `bench/v2/hook_sweep.py` and `bench/v2/hook_gate.py` (dev only) reproduce the
+  measurement.
 
 Together, against 0.65.0 on 1,386 paired queries: MRR +0.016, nDCG@10 +0.021,
 recall@10 +0.019; median search +2.2 ms, p90 +4.4 ms.

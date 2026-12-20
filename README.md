@@ -1036,11 +1036,12 @@ It installs:
   no tool call and no decision by the assistant. Every other retrieval path
   answers "what did you ask for"; this one answers "what should have arrived
   anyway". Injected context reads as authoritative, so the design is built
-  around refusing: a memory must clear a length floor, a similarity bar, a
-  margin above the median of its own sweep, a keyword match on the same
-  prompt, and not have been surfaced already this session. Pinned memories are
-  skipped (they already load every session) and so are superseded ones. On a
-  548-prompt sample it fires on about 5% of turns. A harness notice (a
+  around refusing: the prompt goes through the same search as `memory_search`,
+  and at most one memory arrives - the top hit, only when its score clears a
+  bar measured on 600 real prompts (0.836; `MEMORY_RECALL_HOOK_SCORE_BAR`
+  moves it). Pinned memories are skipped (they already load every session), so
+  are `context` reflections and anything surfaced already this session, and a
+  superseded memory arrives as its replacement. A harness notice (a
   `<task-notification>` for a finished background command or a monitor event, or
   an `<agent-message>` carrying a background subagent's report) is not a prompt:
   it is stripped before the search. Every prompt long enough to
