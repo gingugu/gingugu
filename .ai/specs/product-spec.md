@@ -23,7 +23,7 @@ Gingugu instance serves Windsurf and Claude Code against one DB.
 
 | Tool | Purpose | Status |
 |---|---|---|
-| `memory_store` | Persist a memory (+ similar/relation hints) | ✅ Shipped |
+| `memory_store` | Persist a memory (+ similar/relation hints); `resume=True` writes the namespace's resume note (both tags + `supersedes` the current one), and a `resume`-only note gets a `resume_warning` | ✅ Shipped (`resume` unreleased) |
 | `memory_update` | Mutate an existing memory (incl. `type` retype, `pinned` to always-load it, `resolve_claims` to reconcile a stale claim without editing prose, and `review="history"` for a content-bound reviewed-as-history mark that silences gated review hints) | ✅ Shipped |
 | `memory_forget` | Deprecate / delete; a hard delete takes `confirm` (and the big-delete gate past 10 in a session) | ✅ Shipped (confirmation: v0.25.0) |
 | `memory_recall` | Hybrid BM25 + semantic retrieval (multi-namespace CSV, total-limit; compact mode; `explain=True` for a per-hit `score_breakdown`; a superseded hit is replaced by its live head with `resolved_from`, `include_superseded=True` for the raw ranking; all-namespace when unconfigured, widens an empty scoped result to every namespace with `widened_from`). Every query is recorded in `query_log` | ✅ Shipped (`explain` v0.18.0; widen v0.19.0) |

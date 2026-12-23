@@ -1417,8 +1417,8 @@ Gingugu is your long-term brain. Memory is split into **three layers**:
    de-duplicated across namespaces; load all of them speculatively rather than asking the user
    which one to focus on. Add `compact=true` for a lighter payload and pull full bodies with
    `memory_recall` as needed. Each project's current resume note (tagged `resume` and
-   `start-here`) arrives in full in the `resume` field, and the payload stays under
-   `max_chars` (default 40,000).
+   `start-here`; write it with `memory_store(..., resume=True)`) arrives in full in the
+   `resume` field, and the payload stays under `max_chars` (default 40,000).
 2. `memory_stats(namespace="crow[,<persona>],<project>[,<project2>…]")` - the same namespace list as
    step 1, in one call: global health once (dormancy is a resting signal, never
    auto-forgotten) plus each namespace's own breakdown
@@ -1608,7 +1608,7 @@ Once configured, the MCP server exposes these tools to your AI assistant:
 
 | Tool | Purpose |
 |------|---------|
-| `memory_store` | Save a new memory; `provenance` declares how you came to believe it (user-asserted / measured / file-derived / self-concluded), `about` what it is for in the user's words (searchable) |
+| `memory_store` | Save a new memory; `provenance` declares how you came to believe it (user-asserted / measured / file-derived / self-concluded), `about` what it is for in the user's words (searchable); `resume=True` writes the namespace's resume note (both tags, `supersedes` the current one), and a `resume`-only note gets a `resume_warning` |
 | `memory_recall` | Search + retrieve (ranked by relevance × freshness; one or many namespaces; optional compact mode; `explain` for a per-hit score breakdown; a superseded memory comes back as its newest version, `include_superseded` for the raw ranking) |
 | `memory_context` | Auto-surface relevant memories (one or many namespaces, deduped; optional compact mode; `explain` for a per-hit score breakdown; the namespace's resume note comes back in full in a `resume` field; `max_chars`, default 40,000, trims the payload so it stays under Claude Code's 50,000-character spill threshold, never pins or the resume note) |
 | `memory_update` | Update content, type, confidence, metadata, `provenance` or `about`; `resolve_claims` reconciles a stale PR/MR claim without editing the prose; `review="history"` marks a memory read and judged accurate history, silencing its gated review hints until the content changes |

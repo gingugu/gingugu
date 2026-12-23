@@ -1,8 +1,20 @@
 # Project Status
 
-_Last updated: 2026-12-20 (0.66.0 released; prompt hook recalls through search() with a 0.836 score bar, `feature/hook-gate-bench`, unreleased; retrieval rebuild #4 merged as #255: phrase promotion, question words, bm25 weights, unreleased; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
+_Last updated: 2026-12-22 (`memory_store(resume=True)` + half-tagged resume warning, `fix/resume-contract`, unreleased; 0.66.0 released; prompt hook recalls through search() with a 0.836 score bar, `feature/hook-gate-bench`, unreleased; retrieval rebuild #4 merged as #255: phrase promotion, question words, bm25 weights, unreleased; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
 
 ## In Flight
+
+**The server writes the resume note (2026-12-22, `fix/resume-contract`, unreleased).**
+`memory_context` kept serving the 12-19 resume over the 12-20 one: the 12-20 sink note was tagged
+`resume` without `start-here`, and its `supersedes` edge pointed at a PR note, so `find_resumes`
+never saw it. The resolver was right; the contract asked the writer for two tags and a hand-found
+id. `memory_store(resume=True)` (`handlers/resume_store.py`) now adds both tags, reads the
+namespace's current resume head BEFORE the insert, and relates the new note `supersedes` it
+(response `resume: {supersedes: id|null}`). Without the flag, a stored tag set holding `resume` but
+not `start-here` returns `resume_warning`. `/sink-the-ship` teaches `resume=True` (template
+fingerprint bumped; the 0.65-0.66 stock copy refreshes on `init`). `memory_update` moved to
+`handlers/update.py` to keep `memory.py` under 300 lines. No migration. Tests:
+`tests/test_store_resume.py`, `tests/test_sink_the_ship_resume.py`.
 
 **The prompt hook recalls through search() (2026-12-19, `feature/hook-gate-bench`, unreleased; rebuild; RELEASED in 0.66.0).**
 The hook never called `search()`: `recall_pick.pick` ran its own cosine sweep + BM25 confirm + gate

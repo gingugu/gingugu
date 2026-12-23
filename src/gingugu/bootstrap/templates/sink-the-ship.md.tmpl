@@ -23,7 +23,10 @@ mesh of vague ones.
 ## Leave a resume note
 
 Finish with ONE resume note for the repo: what shipped, what is open, what comes
-next. Tag it `resume,start-here,session-end` and relate it **supersedes** the
-previous resume note. The next session's `memory_context` serves the newest such
-note in its own `resume` field; a note missing `resume` or `start-here` is just
-another memory and will not be served there.
+next. Store it with `memory_store(..., resume=True, tags="session-end")`: the
+server adds the `resume` and `start-here` tags and relates it **supersedes** the
+current resume note, and the response's `resume` field names the note it
+replaced. The next session's `memory_context` serves the newest such note in its
+own `resume` field. A note tagged `resume` without `start-here` is just another
+memory and will not be served there; `memory_store` says so in a
+`resume_warning`.

@@ -404,7 +404,8 @@ read-only suggest half against the write half - to keep both under the
 - **`memory_context` serves the resume note by identity, and budgets the payload.**
   `context_resume.find_resumes` picks each loaded namespace's resume note (tags `resume`
   AND `start-here`; the newest live head of its supersedes chain; newest head per
-  namespace wins) and the response carries it in full as `resume: {namespace: memory}`,
+  namespace wins; written by `memory_store(resume=True)`, which adds both tags and the
+  `supersedes` edge to the current head, and a `resume`-only note gets a `resume_warning`) and the response carries it in full as `resume: {namespace: memory}`,
   even under `compact`, always present (`{}` when none). Every candidate and served head
   is removed from the ranked `memories` (slots are not refilled). `max_chars` (default
   40,000; `<= 0` is an error) fits the JSON payload: drop `namespace_id`, cap tags at 5,
