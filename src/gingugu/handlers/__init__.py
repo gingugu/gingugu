@@ -136,10 +136,12 @@ def register_all(mcp, ctx: ServerContext) -> None:
         search,
         stats,
         tripwires,
+        update,
         xray,
     )
 
     memory.register(mcp, ctx)
+    update.register(mcp, ctx)
     promote.register(mcp, ctx)
     forget.register(mcp, ctx)
     tripwires.register(mcp, ctx)
