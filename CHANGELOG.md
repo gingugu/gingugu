@@ -22,6 +22,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   but not `start-here` gets a `resume_warning` saying `memory_context` will not
   serve it, and how to fix it.
 
+### Fixed
+
+- **`gingugu harness` retires a stale user-level `sink-the-ship` skill.** A skill in
+  `~/.claude/skills/` overrides a repo's skill of the same name, and gingugu installs
+  `sink-the-ship` per project only, so a copy left there by an older install made every
+  repo run its old text, and nothing refreshed it. The harness's user-level step now
+  moves such a copy into `~/.claude/gingugu-retired/skills/` (a move, never a delete):
+  a stock copy of any shipped version on a plain run, one carrying our marker but edited
+  only with `--force`; a skill that was never gingugu's is reported and left alone.
+- **`harness --force` keeps the session-start note about the `resume` field.** The
+  rules template now carries the sentence the repo's `AGENTS.md` already had, so
+  regenerating the managed block no longer drops it.
+
 ### Changed
 
 - `memory_update` moved from `handlers/memory.py` to `handlers/update.py`. No

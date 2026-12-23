@@ -1679,6 +1679,15 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   ate it (caught on a copy of a real `~/.claude/CLAUDE.md`). `init` may rewrite
   the same file earlier in the run, so `harness` reads it first and backs up
   that pre-run original.
+- **`harness` also retires a user-level `sink-the-ship` skill**
+  (`harness_user_skills.py`). A skill in `~/.claude/skills/` overrides a repo's
+  skill of the same name, and gingugu installs `sink-the-ship` per project only
+  (`init --path ~` skips it), so an orphan from an older install shadowed every
+  repo's copy and nothing refreshed it. A stock copy (current or any `SHIPPED`
+  previous fingerprint) moves to `~/.claude/gingugu-retired/skills/` on a plain
+  run; one carrying our marker but edited moves only with `--force`; one we never
+  wrote is kept and reported. A move, never a delete; symlinks are skipped, and an
+  earlier retirement is never overwritten (`.1`, `.2`).
 - **`harness --migrate` / `--prune` move a repo off the older per-event kit in
   two steps, because a running Claude Code session keeps calling the hooks it
   started with and a missing script blocks the prompt.** `--migrate`

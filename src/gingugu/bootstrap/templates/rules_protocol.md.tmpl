@@ -21,8 +21,9 @@ Gingugu is your long-term brain. Memory is split into **three layers**:
 ### Session start
 1. `memory_context(namespace="crow[,<persona>],<project>[,<project2>…]", task_hint=…)`
    — one call loads the shared layer, your persona, and every repo in the workspace,
-   de-duplicated across namespaces. Load them all speculatively rather than
-   asking which one to focus on. Add `compact=true` for a lighter payload and
+   de-duplicated across namespaces; each project's current resume note arrives in
+   the `resume` field, and the payload stays under `max_chars` (40,000). Load them
+   all speculatively rather than asking which one to focus on. Add `compact=true` for a lighter payload and
    pull full bodies with `memory_recall` as needed.
 2. `memory_stats(namespace="crow[,<persona>],<project>[,<project2>…]")` - the same
    namespace list as step 1, in one call: global health once plus each

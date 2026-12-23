@@ -4,6 +4,19 @@ _Last updated: 2026-12-22 (`memory_store(resume=True)` + half-tagged resume warn
 
 ## In Flight
 
+**`harness` retires a stale user-level `sink-the-ship` (2026-12-23, `fix/user-skill-shadow`, stacked on `fix/resume-contract`, unreleased).**
+The second half of the stale-resume bug: `/sink-the-ship` loaded `~/.claude/skills/sink-the-ship`
+(a stock 0.64 copy, fingerprint `a0c9be33`) over the repo's copy. gingugu installs that skill per
+project only (`init --path ~` skips it), so nothing refreshed or removed the orphan, and neither
+`harness --force` nor `init --path ~` fixed it. `bootstrap/harness_user_skills.py` runs in the
+harness's user-level step: a stock copy (current or any `SHIPPED` previous) moves into
+`~/.claude/gingugu-retired/skills/<name>` on a plain run, an edited one carrying our marker only with
+`--force`, a foreign one is reported and kept; symlinks skipped; an earlier retirement never
+overwritten (`.1`, `.2`). Also `rules_protocol.md.tmpl` gains the `resume` field / `max_chars`
+sentence `AGENTS.md` carried by hand, which `--force` had stripped. Tests:
+`tests/test_harness_user_skills.py`. Open: `scripts/fleet.py` does not run `harness`, so other
+machines clean up only when someone runs it there.
+
 **The server writes the resume note (2026-12-22, `fix/resume-contract`, unreleased).**
 `memory_context` kept serving the 12-19 resume over the 12-20 one: the 12-20 sink note was tagged
 `resume` without `start-here`, and its `supersedes` edge pointed at a PR note, so `find_resumes`

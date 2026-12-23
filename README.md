@@ -1321,6 +1321,12 @@ And at user level, for every repo:
   (the rules, short, since that file is loaded into every request) and
   `~/.claude/docs/delegation.md` (the rationale, read on demand). A delegation
   section you wrote yourself is left alone; `--adopt` hands it over, backed up.
+- **A stale user-level `sink-the-ship` skill is moved aside.** A skill in
+  `~/.claude/skills/` overrides a repo's skill of the same name, and gingugu
+  installs `sink-the-ship` per project, so a copy left there by an older install
+  hides the repo's. A stock copy moves to `~/.claude/gingugu-retired/skills/` on a
+  plain run; one carrying our marker that you edited moves only with `--force`;
+  one you wrote yourself is kept, and the output says so.
 - **Your commit and PR signature, only if you ask:** `--attribution "- BeepBoop 🏴‍☠️"`
   sets Claude Code's `attribution.commit` and `attribution.pr`, so every session
   and every minion ends commits and PRs with that line instead of the default

@@ -2912,6 +2912,7 @@ src/gingugu/
 │   ├── harness_attribution.py # harness --attribution: commit/PR signature in user settings
 │   ├── harness_shipped.py  # Older harness template texts: refresh a stock copy, keep an edited one
 │   ├── harness_global.py   # User-level delegation block in ~/.claude/CLAUDE.md + docs/delegation.md
+│   ├── harness_user_skills.py # Moves a stale ~/.claude/skills/sink-the-ship aside (it overrides the repo's)
 │   ├── harness_claude_md.py # The harness block in a repo's CLAUDE.md
 │   ├── settings.py         # Non-destructive .claude/settings.json merge
 │   ├── shipped.py          # sha256 of every shipped hook + skill template; a stock old copy is refreshed
