@@ -18,6 +18,7 @@ import sqlite3
 import uuid
 
 from . import claims as claims_mod
+from .claim_closing import self_closed_sql
 from .models import Memory, utcnow_iso
 
 logger = logging.getLogger(__name__)
@@ -181,7 +182,8 @@ def find_contradicted(
     ``namespace_id`` so a bare-ref mis-key in one namespace cannot reach across
     into another.
 
-    Advisory only — nothing is mutated. The caller decides whether to reconcile.
+    Nothing is mutated: the claim reads as closed from now on (``closed``, see
+    ``claim_closing``). One that was closed before this write is not listed again.
     """
     resolved = [c for c in claims if c.state == claims_mod.STATE_RESOLVED]
     if not resolved:
@@ -194,8 +196,9 @@ def find_contradicted(
             "FROM memory_claims c JOIN memories m ON m.id = c.memory_id "
             "WHERE c.kind = ? AND c.ref = ? AND c.state = ? "
             "AND c.resolved_at IS NULL AND m.namespace_id = ? "
-            "AND m.confidence != 'deprecated'",
-            (claim.kind, claim.ref, claims_mod.STATE_OPEN, namespace_id),
+            "AND m.confidence != 'deprecated' "
+            f"AND NOT {self_closed_sql('c', 'm', ignoring='?')}",
+            (claim.kind, claim.ref, claims_mod.STATE_OPEN, namespace_id, exclude_memory_id or ""),
         ).fetchall()
         for row in rows:
             if row["memory_id"] == exclude_memory_id or row["memory_id"] in seen:
@@ -208,6 +211,7 @@ def find_contradicted(
                     "ref": claim.ref,
                     "asserts": claims_mod.STATE_OPEN,
                     "now": claims_mod.STATE_RESOLVED,
+                    "closed": True,
                     "their_evidence": row["evidence"],
                     "our_evidence": claim.evidence,
                 }

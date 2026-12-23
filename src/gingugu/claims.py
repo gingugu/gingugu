@@ -85,7 +85,9 @@ from .claim_qualify import _REF, _document_bindings, _qualify
 # (close, or rebase)" as resolved, when that MR is explicitly still open.
 _RESOLVED = re.compile(
     r"(?<!not )(?<!not yet )(?<!never )(?<!isn't )(?<!wasn't )"
-    r"\b(?:merged|landed|released|closed|abandoned|deleted)\b",
+    # "merged origin/main into the branch" updates the PR, it does not land it.
+    r"\b(?:merged(?!\s+(?:origin/|(?:main|master)\s+into))"
+    r"|landed|released|closed|abandoned|deleted)\b",
     re.I,
 )
 _OPEN = re.compile(
@@ -99,8 +101,14 @@ _OPEN = re.compile(
 # Spans a newline (``re.S``) because titles wrap in stored prose.
 _WIKI = re.compile(r"\[\[.*?\]\]", re.S)
 
-# How far after a ref to look for a state word, and around it for quoting.
+# How far after a ref to look for a state word, and before it.
 _STATE_WINDOW = 90
+_LEAD_WINDOW = 40
+# A clause ends at ";", at a sentence end, or at a new list item or paragraph.
+# A plain line break does not end one: stored prose is hard-wrapped.
+_CLAUSE_END = re.compile(r";|[.!?](?=\s)|\n(?=\s*(?:[-*#\n]|\d+[.)]\s))")
+# "PR #4 and PR #5 both merged": the state is shared, so read past the next ref.
+_JOINT = re.compile(r"\b(?:both|all)\b", re.I)
 _QUOTE_WINDOW = 90
 
 STATE_OPEN = "open"
@@ -157,6 +165,43 @@ def _is_quoted(text: str, match: re.Match[str]) -> bool:
     return any(before.count(delim) % 2 == 1 for delim in ('"', "`"))
 
 
+def _state_of(text: str, match: re.Match[str]) -> str:
+    """The state the ref's own clause gives it, or ``STATE_UNVERIFIED``.
+
+    A state word belongs to the ref only inside its clause: "PR #5 open; widget
+    v0.1.45 RELEASED" says open, and "PR #5. Token files deleted" says nothing.
+    What follows the ref beats what precedes it, and the first word there wins,
+    except that "opened" is an event a later "merged" completes.
+
+    Matters more since claims close themselves (``claim_closing``): a wrong
+    "resolved" here would close another memory's live claim.
+    """
+    # From the number and the kind, not the match's ends: ``_REF`` also takes the
+    # neighbouring word as a possible repo, and that word may be the state.
+    start, end = match.start("kind"), match.end("num")
+    after = text[end : end + _STATE_WINDOW]
+    clause_end = _CLAUSE_END.search(after)
+    after = after[: clause_end.start()] if clause_end else after
+    next_ref = _REF.search(after)
+    if next_ref and not _JOINT.search(after):
+        after = after[: next_ref.start("kind")]
+    resolved, opened = _RESOLVED.search(after), _OPEN.search(after)
+    if opened and resolved and opened.group().lower() == "opened":
+        opened = None
+    if resolved and (not opened or resolved.start() < opened.start()):
+        return STATE_RESOLVED
+    if opened:
+        return STATE_OPEN
+
+    before = text[max(0, start - _LEAD_WINDOW) : start]
+    before = before[max((m.end() for m in _CLAUSE_END.finditer(before)), default=0) :]
+    if _REF.search(before):
+        return STATE_UNVERIFIED  # the word there belongs to the earlier ref
+    if _RESOLVED.search(before):
+        return STATE_RESOLVED
+    return STATE_OPEN if _OPEN.search(before) else STATE_UNVERIFIED
+
+
 def _normalize_kind(raw: str) -> str:
     return "mr" if raw.upper().startswith("M") else "pr"
 
@@ -197,12 +242,7 @@ def extract_claims(
         if _is_quoted(text, match):
             continue
         window = text[max(0, match.start() - 20) : match.end() + _STATE_WINDOW]
-        if _RESOLVED.search(window):
-            state = STATE_RESOLVED
-        elif _OPEN.search(window):
-            state = STATE_OPEN
-        else:
-            state = STATE_UNVERIFIED  # named, but the prose says nothing
+        state = _state_of(text, match)
         kind = _normalize_kind(match.group("kind"))
         key = (kind, f"{repo}#{match.group('num')}")
         existing = best.get(key)

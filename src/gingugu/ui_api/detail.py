@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 
+from ..claim_closing import self_closed_sql
 from ..models import MEMORY_COLUMNS, memory_columns_sql
 from .env import ApiError
 
@@ -42,8 +43,11 @@ def memory_detail(conn: sqlite3.Connection, memory_id: str) -> dict:
     claims = [
         dict(r)
         for r in conn.execute(
-            "SELECT kind, ref, state, resolved_state, resolved_at FROM memory_claims"
-            " WHERE memory_id = ? ORDER BY created_at, id",
+            "SELECT c.kind, c.ref, c.state, COALESCE(c.resolved_state, CASE WHEN"
+            f" c.state = 'open' AND {self_closed_sql('c', 'm')} THEN 'closed' END)"
+            " AS resolved_state, c.resolved_at"
+            " FROM memory_claims c JOIN memories m ON m.id = c.memory_id"
+            " WHERE c.memory_id = ? ORDER BY c.created_at, c.id",
             (memory_id,),
         )
     ]

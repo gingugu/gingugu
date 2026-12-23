@@ -72,8 +72,11 @@ def register(mcp, ctx: ServerContext) -> None:
 
         ``stats.claims`` is the state-claim backlog: memories still asserting a PR/MR
         is open. ``claims.sample`` enumerates them, contradicted first, each row
-        tagged ``contradicted`` (a later memory in the same namespace already recorded
-        that ref as resolved). ``open`` counts every unresolved claim while
+        tagged ``contradicted`` (an EARLIER memory in the namespace recorded that ref
+        as resolved: it was reopened, or one of the two is wrong). A claim closes
+        itself, and is counted in ``self_closed`` only, once a later memory in the
+        namespace records the ref resolved or a newer memory supersedes its own.
+        ``open`` counts every unresolved claim while
         ``open_actionable`` — what the sample lists — excludes claims on deprecated
         memories. ``memory_search(claims="open")`` pulls the same set with full bodies;
         ``memory_update(resolve_claims=...)`` closes them without editing prose.

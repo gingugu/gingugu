@@ -59,9 +59,9 @@ async def test_sample_lists_open_claims_not_just_contradicted_ones(server) -> No
 async def test_contradicted_claims_sort_first_and_are_tagged(server) -> None:
     """Ordering carries the priority: a contradicted claim is answerable right
     now from what the brain already holds, so it leads the sample."""
+    await _store(server, "release", "PR #10 merged to main")
     await _store(server, "old log", "PR #10 open, not merged yet")
     await _store(server, "plain log", "PR #20 awaiting review")
-    await _store(server, "release", "PR #10 merged to main")
 
     claims = await _claims(server)
     assert claims["contradicted"] == 1
@@ -130,9 +130,9 @@ async def test_search_filters_to_memories_with_open_claims(server) -> None:
 
 @pytest.mark.asyncio
 async def test_search_narrows_to_contradicted_claims(server) -> None:
+    await _store(server, "release", "PR #10 merged to main")
     await _store(server, "old log", "PR #10 open, not merged yet")
     await _store(server, "plain log", "PR #20 awaiting review")
-    await _store(server, "release", "PR #10 merged to main")
 
     hits = _payload(await server.call_tool("memory_search", {"claims": "contradicted"}))
     assert [m["title"] for m in hits["memories"]] == ["old log"]

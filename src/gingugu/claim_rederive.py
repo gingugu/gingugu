@@ -72,6 +72,7 @@ def rederive_claims(
             namespace_default=_default_repo(ns_name, declared),
             known_repos=repos,
         )
+        _rekey(conn, memory_id, {(c.kind, c.ref) for c in extracted})
         pruned += _prune(conn, memory_id, {(c.kind, c.ref) for c in extracted})
         written += _upsert(conn, memory_id, extracted, now)
 
@@ -79,6 +80,28 @@ def rederive_claims(
         "Re-derived claims across %d memories: %d pruned, %d written", len(rows), pruned, written
     )
     return pruned, written
+
+
+def _rekey(conn: sqlite3.Connection, memory_id: str, keep: set[tuple[str, str]]) -> None:
+    """Move a claim closed by hand to the repo its ref is now read as naming.
+
+    Same memory, same kind, same number, new repo: the extractor corrected the
+    key, and the closure is still true of the PR the prose meant. Only when the
+    number has exactly one new key; split across repos, there is no telling
+    which one the closure was for.
+    """
+    stored = conn.execute(
+        "SELECT id, kind, ref, resolved_at FROM memory_claims WHERE memory_id = ?", (memory_id,)
+    ).fetchall()
+    new = keep - {(row[1], row[2]) for row in stored}
+    for claim_id, kind, ref, resolved_at in stored:
+        if resolved_at is None or (kind, ref) in keep:
+            continue
+        number = ref.rsplit("#", 1)[-1]
+        homes = [r for k, r in new if k == kind and r.rsplit("#", 1)[-1] == number]
+        if len(homes) == 1:
+            conn.execute("UPDATE memory_claims SET ref = ? WHERE id = ?", (homes[0], claim_id))
+            new.discard((kind, homes[0]))
 
 
 def _prune(conn: sqlite3.Connection, memory_id: str, keep: set[tuple[str, str]]) -> int:

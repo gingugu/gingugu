@@ -738,14 +738,14 @@ async def test_no_contradiction_key_when_nothing_is_stale(server) -> None:
 @pytest.mark.asyncio
 async def test_stats_reports_the_contradiction_backlog(server) -> None:
     await server.call_tool(
-        "memory_store",
-        {"title": "PR #10 open", "content": "PR #10, open, NOT merged yet", "type": "decision"},
+        "memory_store", {"title": "released", "content": "PR #10 merged", "type": "workflow"}
     )
     stats = _payload(await server.call_tool("memory_stats", {}))
     assert stats["stats"]["claims"]["contradicted"] == 0  # nothing disagrees yet
 
     await server.call_tool(
-        "memory_store", {"title": "released", "content": "PR #10 merged", "type": "workflow"}
+        "memory_store",
+        {"title": "PR #10 open", "content": "PR #10, open, NOT merged yet", "type": "decision"},
     )
     claims = _payload(await server.call_tool("memory_stats", {}))["stats"]["claims"]
     assert claims["contradicted"] == 1
@@ -759,15 +759,15 @@ async def test_reconcile_without_editing_prose(server) -> None:
     the day it was written. Rewriting it to stay current destroys the record,
     so resolution is recorded beside it and the body stays byte-identical."""
     prose = "Session Jun 15: PR #10, open, NOT merged yet. Waiting on Joe."
+    await server.call_tool(
+        "memory_store", {"title": "released", "content": "PR #10 merged", "type": "workflow"}
+    )
     stale = _payload(
         await server.call_tool(
             "memory_store", {"title": "session log", "content": prose, "type": "workflow"}
         )
     )
     mid = stale["memory"]["id"]
-    await server.call_tool(
-        "memory_store", {"title": "released", "content": "PR #10 merged", "type": "workflow"}
-    )
     assert (
         _payload(await server.call_tool("memory_stats", {}))["stats"]["claims"]["contradicted"] == 1
     )
