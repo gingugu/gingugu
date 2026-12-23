@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [0.67.0] - 2026-12-23
+
 ### Added
 
 - **`memory_store(resume=True)` writes the resume note for you.** `memory_context`

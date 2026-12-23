@@ -1,10 +1,10 @@
 # Project Status
 
-_Last updated: 2026-12-22 (`memory_store(resume=True)` + half-tagged resume warning, `fix/resume-contract`, unreleased; 0.66.0 released; prompt hook recalls through search() with a 0.836 score bar and retrieval rebuild #4 (phrase promotion, question words, bm25 weights), both in 0.66.0; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
+_Last updated: 2026-12-23 (0.67.0 released; `memory_store(resume=True)` + half-tagged resume warning, `fix/resume-contract`, unreleased; 0.66.0 released; prompt hook recalls through search() with a 0.836 score bar and retrieval rebuild #4 (phrase promotion, question words, bm25 weights), both in 0.66.0; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
 
 ## In Flight
 
-**`harness` retires a stale user-level `sink-the-ship` (2026-12-23, `fix/user-skill-shadow`, stacked on `fix/resume-contract`, unreleased).**
+**`harness` retires a stale user-level `sink-the-ship` (2026-12-23, `fix/user-skill-shadow`, stacked on `fix/resume-contract`, unreleased; RELEASED in 0.67.0).**
 The second half of the stale-resume bug: `/sink-the-ship` loaded `~/.claude/skills/sink-the-ship`
 (a stock 0.64 copy, fingerprint `a0c9be33`) over the repo's copy. gingugu installs that skill per
 project only (`init --path ~` skips it), so nothing refreshed or removed the orphan, and neither
@@ -17,7 +17,7 @@ sentence `AGENTS.md` carried by hand, which `--force` had stripped. Tests:
 `tests/test_harness_user_skills.py`. Open: `scripts/fleet.py` does not run `harness`, so other
 machines clean up only when someone runs it there.
 
-**The server writes the resume note (2026-12-22, `fix/resume-contract`, unreleased).**
+**The server writes the resume note (2026-12-22, `fix/resume-contract`, unreleased; RELEASED in 0.67.0).**
 `memory_context` kept serving the 12-19 resume over the 12-20 one: the 12-20 sink note was tagged
 `resume` without `start-here`, and its `supersedes` edge pointed at a PR note, so `find_resumes`
 never saw it. The resolver was right; the contract asked the writer for two tags and a hand-found
