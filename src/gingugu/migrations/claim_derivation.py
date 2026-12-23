@@ -2,8 +2,8 @@
 
 Claims are *stored* rows extracted from memory text, so improving the extractor
 changes nothing already on disk. Every fix to it therefore needs a migration
-whose whole job is to re-read prose that never changed. Five of them exist for
-that reason (005, 006, 007, 009, 010), and grouping them here keeps that shared
+whose whole job is to re-read prose that never changed. Six of them exist for
+that reason (005, 006, 007, 009, 010, 025), and grouping them here keeps that shared
 rationale in one place instead of repeating it down the version list.
 
 Migrations that change the schema's shape live in ``schema``; the registry that

@@ -80,3 +80,7 @@ def test_a_single_word_repo_has_no_short_name() -> None:
 def test_a_url_still_beats_a_short_name() -> None:
     text = "sidecar PR #103 open https://github.com/acme/widget/pull/103"
     assert _refs(text) == ["widget#103"]
+
+
+def test_a_generic_last_word_is_not_a_short_name() -> None:
+    assert _refs("release notes PR #9 open") == ["api-gateway#9"]

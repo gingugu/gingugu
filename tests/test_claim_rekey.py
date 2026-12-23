@@ -73,3 +73,12 @@ def test_a_number_now_split_across_two_repos_is_not_guessed(conn) -> None:
     _close(conn, "api-gateway#7")
     rederive_claims(conn)
     assert _rows(conn) == {"acme-copilot-sidecar#7": False, "VendorOS#7": False}
+
+
+def test_a_re_read_claim_is_dated_by_its_memory_not_by_the_migration(conn) -> None:
+    """Closing compares claim dates, so a re-read must not make old prose new."""
+    _old_claims(conn, "sidecar PR #7 open. PR #8 open", "api-gateway#8")
+    conn.execute("UPDATE memory_claims SET created_at = '2026-06-01T00:00:00+00:00'")
+    rederive_claims(conn)
+    dates = {r[0] for r in conn.execute("SELECT created_at FROM memory_claims")}
+    assert dates == {NOW}

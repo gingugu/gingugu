@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -52,7 +51,7 @@ def rederive_claims(
     from . import claims as claims_mod  # stdlib-only module; no import cycle
 
     sql = (
-        "SELECT m.id, m.title, m.content, n.name, n.default_repo FROM memories m "
+        "SELECT m.id, m.title, m.content, n.name, n.default_repo, m.updated_at FROM memories m "
         "JOIN namespaces n ON n.id = m.namespace_id "
         "WHERE m.confidence != 'deprecated'"
     )
@@ -61,11 +60,10 @@ def rederive_claims(
         sql += " AND m.namespace_id = ?"
         params = (namespace_id,)
     rows = conn.execute(sql, params).fetchall()
-    now = datetime.now(UTC).isoformat()
     repos = claim_sync.known_repos(conn)
     pruned = written = 0
 
-    for memory_id, title, content, ns_name, declared in rows:
+    for memory_id, title, content, ns_name, declared, written_at in rows:
         extracted = claims_mod.extract_claims(
             title or "",
             content or "",
@@ -74,7 +72,7 @@ def rederive_claims(
         )
         _rekey(conn, memory_id, {(c.kind, c.ref) for c in extracted})
         pruned += _prune(conn, memory_id, {(c.kind, c.ref) for c in extracted})
-        written += _upsert(conn, memory_id, extracted, now)
+        written += _upsert(conn, memory_id, extracted, written_at)
 
     logger.info(
         "Re-derived claims across %d memories: %d pruned, %d written", len(rows), pruned, written
@@ -118,13 +116,21 @@ def _prune(conn: sqlite3.Connection, memory_id: str, keep: set[tuple[str, str]])
     return len(stale)
 
 
-def _upsert(conn: sqlite3.Connection, memory_id: str, extracted: list, now: str) -> int:
+def _upsert(conn: sqlite3.Connection, memory_id: str, extracted: list, written_at: str) -> int:
     """Insert new claims; refresh state/evidence on existing ones.
 
     The ``UPDATE`` deliberately lists only ``state`` and ``evidence``. A claim
     whose asserted state was re-read from unchanged prose keeps whatever
     resolution a human recorded against it.
+
+    A claim is dated by when its text was written, never by this sweep, since
+    ``claim_closing`` orders statements by that date. ``written_at`` is the
+    memory's last write: the latest its text can be.
     """
+    conn.execute(
+        "UPDATE memory_claims SET created_at = ? WHERE memory_id = ? AND created_at > ?",
+        (written_at, memory_id, written_at),
+    )
     written = 0
     for claim in extracted:
         cursor = conn.execute(
@@ -144,7 +150,7 @@ def _upsert(conn: sqlite3.Connection, memory_id: str, extracted: list, now: str)
                     claim.ref,
                     claim.state,
                     claim.evidence,
-                    now,
+                    written_at,
                 ),
             )
         written += 1

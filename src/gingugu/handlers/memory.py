@@ -107,9 +107,11 @@ def register(mcp, ctx: ServerContext) -> None:
 
         The response may also carry ``contradicted_memories``: older memories
         whose state claim THIS memory just resolved. Recording "PR #10 merged"
-        closes the claim of every older memory still asserting "PR #10 open".
+        closes the claim of every older memory in this namespace still
+        asserting "PR #10 open".
         Each entry gives that memory's ``id``, ``title``, the ``ref``, what it
-        ``asserts``, both sides' evidence, and ``closed: true``.
+        ``asserts``, both sides' evidence, and ``closed`` (false when this outcome is the older
+        statement or this memory is deprecated).
 
         No follow-up is needed: the older text was right when written, and its
         claim reopens if this memory is corrected or forgotten. Check that the

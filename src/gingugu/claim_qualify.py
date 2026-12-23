@@ -77,6 +77,13 @@ _RELEASE_REACH = 70
 _TICKET = re.compile(r"^[A-Z][A-Z0-9]*-\d+$")
 
 
+# Last words that name a kind of thing, not a repo: "release notes PR #9".
+_GENERIC = frozenset(
+    "api app client core docs images library manager notes repo server service site system tests"
+    " tools ui web".split()
+)
+
+
 @lru_cache(maxsize=64)
 def _short_names(repos: frozenset[str]) -> dict[str, frozenset[str]]:
     """What people call each repo for short -> the repos that answer to it.
@@ -91,7 +98,8 @@ def _short_names(repos: frozenset[str]) -> dict[str, frozenset[str]]:
         words = [w for w in re.split(r"[-_]|(?<=[a-z])(?=[A-Z])", repo) if w]
         if len(words) < 2:
             continue
-        names.setdefault(words[-1].lower(), set()).add(repo)
+        if words[-1].lower() not in _GENERIC:
+            names.setdefault(words[-1].lower(), set()).add(repo)
         if len(words) > 2:
             names.setdefault("".join(w[0] for w in words).upper(), set()).add(repo)
     return {name: frozenset(owners) for name, owners in names.items()}

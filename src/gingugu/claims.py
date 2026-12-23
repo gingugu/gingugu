@@ -15,7 +15,8 @@ before the module was written:
 
 **Refs are not globally unique.** "PR #12" means different objects in
 different repos, and memories routinely reference another repo's PRs. So a ref
-is qualified by URL first, then by a repo named next to it, then by
+is qualified by URL first, then by a repo named next to it (in full or by its
+short name, see ``claim_qualify``), then by
 ``namespace_default`` — the repo a bare ref means in that namespace, which the
 one-namespace-per-repo convention makes the namespace's own name.
 
@@ -72,48 +73,17 @@ import re
 from dataclasses import dataclass
 
 from .claim_qualify import _REF, _document_bindings, _qualify
-
-# Resolved beats open when both appear for the same ref in one memory: a memory
-# titled "PR #174 MERGED" that also narrates "Opened + merged same day" is
-# asserting resolution. ``shipped`` is deliberately absent — see module docs.
-# The negative lookbehinds matter more than they look: "PR #10, open, NOT
-# merged yet" contains the word "merged" and would otherwise read as resolved,
-# inverting the claim. Resolved is tested before open, so this is the only
-# place that negation can be caught.
-# ``superseded`` is excluded for the same reason as ``shipped``: measured on the
-# real corpus it mis-read "MR !4 appears redundant/superseded; needs a decision
-# (close, or rebase)" as resolved, when that MR is explicitly still open.
-_RESOLVED = re.compile(
-    r"(?<!not )(?<!not yet )(?<!never )(?<!isn't )(?<!wasn't )"
-    # "merged origin/main into the branch" updates the PR, it does not land it.
-    r"\b(?:merged(?!\s+(?:origin/|(?:main|master)\s+into))"
-    r"|landed|released|closed|abandoned|deleted)\b",
-    re.I,
-)
-_OPEN = re.compile(
-    r"\b(?:open|opened|awaiting|pending|unmerged|"
-    r"(?:not\s+(?:yet\s+)?|never\s+)merged|"
-    r"held|in\s+review|needs\s+(?:review|merge)|still\s+open)\b",
-    re.I,
+from .claim_state import (
+    STATE_OPEN,
+    STATE_RESOLVED,
+    STATE_UNVERIFIED,
+    STATE_WINDOW,
+    read_state,
 )
 
 # ``[[wiki-link]]`` spans — a pointer to another memory by title, not a claim.
 # Spans a newline (``re.S``) because titles wrap in stored prose.
 _WIKI = re.compile(r"\[\[.*?\]\]", re.S)
-
-# How far after a ref to look for a state word, and before it.
-_STATE_WINDOW = 90
-_LEAD_WINDOW = 40
-# A clause ends at ";", at a sentence end, or at a new list item or paragraph.
-# A plain line break does not end one: stored prose is hard-wrapped.
-_CLAUSE_END = re.compile(r";|[.!?](?=\s)|\n(?=\s*(?:[-*#\n]|\d+[.)]\s))")
-# "PR #4 and PR #5 both merged": the state is shared, so read past the next ref.
-_JOINT = re.compile(r"\b(?:both|all)\b", re.I)
-_QUOTE_WINDOW = 90
-
-STATE_OPEN = "open"
-STATE_RESOLVED = "resolved"
-STATE_UNVERIFIED = "unverified"
 
 # Which state wins when one memory names the same ref more than once. Resolved
 # beats open for the reason given above; both beat unverified, because a stated
@@ -165,43 +135,6 @@ def _is_quoted(text: str, match: re.Match[str]) -> bool:
     return any(before.count(delim) % 2 == 1 for delim in ('"', "`"))
 
 
-def _state_of(text: str, match: re.Match[str]) -> str:
-    """The state the ref's own clause gives it, or ``STATE_UNVERIFIED``.
-
-    A state word belongs to the ref only inside its clause: "PR #5 open; widget
-    v0.1.45 RELEASED" says open, and "PR #5. Token files deleted" says nothing.
-    What follows the ref beats what precedes it, and the first word there wins,
-    except that "opened" is an event a later "merged" completes.
-
-    Matters more since claims close themselves (``claim_closing``): a wrong
-    "resolved" here would close another memory's live claim.
-    """
-    # From the number and the kind, not the match's ends: ``_REF`` also takes the
-    # neighbouring word as a possible repo, and that word may be the state.
-    start, end = match.start("kind"), match.end("num")
-    after = text[end : end + _STATE_WINDOW]
-    clause_end = _CLAUSE_END.search(after)
-    after = after[: clause_end.start()] if clause_end else after
-    next_ref = _REF.search(after)
-    if next_ref and not _JOINT.search(after):
-        after = after[: next_ref.start("kind")]
-    resolved, opened = _RESOLVED.search(after), _OPEN.search(after)
-    if opened and resolved and opened.group().lower() == "opened":
-        opened = None
-    if resolved and (not opened or resolved.start() < opened.start()):
-        return STATE_RESOLVED
-    if opened:
-        return STATE_OPEN
-
-    before = text[max(0, start - _LEAD_WINDOW) : start]
-    before = before[max((m.end() for m in _CLAUSE_END.finditer(before)), default=0) :]
-    if _REF.search(before):
-        return STATE_UNVERIFIED  # the word there belongs to the earlier ref
-    if _RESOLVED.search(before):
-        return STATE_RESOLVED
-    return STATE_OPEN if _OPEN.search(before) else STATE_UNVERIFIED
-
-
 def _normalize_kind(raw: str) -> str:
     return "mr" if raw.upper().startswith("M") else "pr"
 
@@ -232,7 +165,7 @@ def extract_claims(
 
     Refs inside ``[[wiki-links]]`` are ignored — see the module docs.
     """
-    text = _blank_wikilinks(f"{title}\n{content}")
+    text = _blank_wikilinks(f"{title}\n\n{content}")  # a blank line ends the title's clause
     bindings = _document_bindings(text, namespace_default, known_repos)
     best: dict[tuple[str, str], Claim] = {}
     for match in _REF.finditer(text):
@@ -241,8 +174,8 @@ def extract_claims(
             continue
         if _is_quoted(text, match):
             continue
-        window = text[max(0, match.start() - 20) : match.end() + _STATE_WINDOW]
-        state = _state_of(text, match)
+        window = text[max(0, match.start() - 20) : match.end() + STATE_WINDOW]
+        state = read_state(text, match)
         kind = _normalize_kind(match.group("kind"))
         key = (kind, f"{repo}#{match.group('num')}")
         existing = best.get(key)

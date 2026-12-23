@@ -136,7 +136,7 @@ def test_resolved_wins_within_one_memory() -> None:
 
 def test_title_is_scanned_not_just_content() -> None:
     (claim,) = cm.extract_claims(
-        "PR #65 SHIPPED", "the onboarding work landed", namespace_default="metrics-engine"
+        "PR #65 MERGED", "the onboarding work", namespace_default="metrics-engine"
     )
     assert claim.state == cm.STATE_RESOLVED
 

@@ -130,3 +130,57 @@ async def test_a_self_closed_ref_counts_as_settled_for_review_hints(server, tmp_
         assert settled_ref_numbers(conn)[log] == frozenset({10})
     finally:
         conn.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "edit", [{"confidence": "verified"}, {"content": "PR #10 closed. Typo fixed."}]
+)
+async def test_editing_an_old_outcome_does_not_make_it_newer(server, edit) -> None:
+    done = await _store(server, "done", "PR #10 closed")
+    log = await _store(server, "reopened", "PR #10 open again")
+    out = await _call(server, "memory_update", memory_id=done, **edit)
+    assert await _open_ids(server) == {log}
+    assert all(not hit["closed"] for hit in out.get("contradicted_memories", []))
+
+
+@pytest.mark.asyncio
+async def test_a_note_edited_to_say_open_again_is_open(server) -> None:
+    note = await _store(server, "status", "nothing in flight")
+    await _store(server, "done", "PR #10 closed")
+    await _call(server, "memory_update", memory_id=note, content="PR #10 open again")
+    assert await _open_ids(server) == {note}
+
+
+@pytest.mark.asyncio
+async def test_an_unrelated_edit_does_not_reopen_a_closed_claim(server) -> None:
+    log = await _store(server, "log", "PR #10 open")
+    await _store(server, "done", "PR #10 merged")
+    await _call(server, "memory_update", memory_id=log, content="PR #10 open. Typo fixed.")
+    assert await _open_ids(server) == set()
+
+
+@pytest.mark.asyncio
+async def test_a_deprecated_write_closes_nothing_and_says_so(server) -> None:
+    log = await _store(server, "log", "PR #10 open")
+    out = await _call(
+        server,
+        "memory_store",
+        title="wrong",
+        content="PR #10 merged",
+        type="workflow",
+        confidence="deprecated",
+    )
+    assert await _open_ids(server) == {log}
+    assert all(not hit["closed"] for hit in out.get("contradicted_memories", []))
+
+
+@pytest.mark.asyncio
+async def test_resolve_all_leaves_self_closed_claims_unstamped(server) -> None:
+    """Stamping one by hand would stop it reopening when its cause is undone."""
+    log = await _store(server, "log", "PR #10 open. PR #20 open")
+    done = await _store(server, "done", "PR #10 merged")
+    out = await _call(server, "memory_update", memory_id=log, resolve_claims="all")
+    assert out["resolved_claims"] == ["gingugu#20"]
+    await _call(server, "memory_update", memory_id=done, confidence="deprecated")
+    assert await _open_ids(server) == {log}

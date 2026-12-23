@@ -69,3 +69,56 @@ def test_both_covers_every_ref_before_it() -> None:
         "4": "resolved",
         "5": "resolved",
     }
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "PR #5 has not been merged",
+        "PR #5 can't be merged",
+        "PR #5 needs to be merged",
+        "PR #5 waiting to be merged",
+        "blocked until PR #5 is merged",
+        "PR #5 opened to replace closed PR #4",
+        "PR #5 opened after the old branch was deleted",
+        "After #4 merged, I opened PR #5",
+    ],
+)
+def test_an_outcome_that_has_not_happened_is_open(text: str) -> None:
+    assert _states(text)["5"] == "open"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "PR #5 filters out deleted rows",
+        "PR #5 ensures handles are closed",
+        "PR #5 has all checks green, PR #6 merged",
+        "PR #5 stacked on #4, which merged",
+        "After #4 merged, PR #5 adds the route",
+        "PR #5 (open-source prep) adds a license",
+    ],
+)
+def test_a_word_about_the_change_is_not_its_outcome(text: str) -> None:
+    assert _states(text)["5"] == "unverified"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "PR #5 (open-source prep) merged",
+        "PR #5 was open for a week, merged today",
+        "PR #5 (closes #12) merged",
+        "PR #5 is now closed",
+        "PR #5: **CLOSED, never merged**",
+    ],
+)
+def test_an_outcome_past_a_distraction_still_counts(text: str) -> None:
+    assert _states(text)["5"] == "resolved"
+
+
+def test_the_title_and_the_body_are_separate_clauses() -> None:
+    (claim,) = extract_claims("Notes on PR #5", "Closed and merged ideas", namespace_default="r")
+    assert claim.state == "unverified"
+    (claim,) = extract_claims("What we merged", "PR #5 adds it", namespace_default="r")
+    assert claim.state == "unverified"

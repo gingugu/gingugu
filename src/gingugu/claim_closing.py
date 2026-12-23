@@ -13,8 +13,13 @@ Two rules bound it, both on the side of leaving a claim open:
 
 - The outcome must sit in the claim's own namespace, for the reason
   ``claim_queries`` gives: a bare-ref mis-key must not reach across.
-- It must have been written no earlier than the claim. "PR #10 open again"
+- It must have been stated no earlier than the claim. "PR #10 open again"
   after "PR #10 closed" is a reopening or a mistake, and a person decides which.
+  Both dates are the claim rows' ``created_at``: when that text first said so,
+  which no later edit of the memory moves (``claim_sync.sync_claims``).
+
+A superseded memory still counts as an outcome: "PR #10 merged" stays true when a
+newer session note replaces the one that said it.
 """
 
 from __future__ import annotations
@@ -42,7 +47,7 @@ def self_closed_sql(claim: str, mem: str, *, ignoring: str = "") -> str:
     # Local import: supersession -> search_common -> claim_queries -> here.
     from .supersession import superseded_clause
 
-    outcome = f"{outcome_sql(claim, mem)} AND om.updated_at >= {mem}.created_at"
+    outcome = f"{outcome_sql(claim, mem)} AND o.created_at >= {claim}.created_at"
     if ignoring:
         outcome += f" AND om.id != {ignoring}"
     return f"(EXISTS ({outcome}) OR {superseded_clause(mem)})"
