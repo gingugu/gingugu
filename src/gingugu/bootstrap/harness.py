@@ -36,6 +36,7 @@ from .harness_migrate import migrate_settings, retire_legacy
 from .harness_prune import prune
 from .harness_settings import init_user_subagent_model, wire_harness_settings
 from .harness_shipped import render, stock_check
+from .harness_user_skills import retire_user_skills
 from .settings import _HOOKS as _SETTINGS_HOOKS
 from .settings import is_user_level, load_settings, write_settings
 
@@ -251,6 +252,7 @@ def main(argv: list[str] | None = None) -> int:
             dry_run=args.dry_run, adopt=args.adopt, force=args.force, original=user_original
         )
     )
+    results.extend(retire_user_skills(force=args.force, dry_run=args.dry_run))
 
     if args.migrate:
         if settings_start is not None and not args.dry_run:
