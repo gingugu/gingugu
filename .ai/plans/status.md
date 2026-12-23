@@ -1,10 +1,10 @@
 # Project Status
 
-_Last updated: 2026-12-23 (claims close themselves, `feature/claims-self-close`, unreleased; 0.67.0 released: `memory_store(resume=True)` + half-tagged resume warning; 0.66.0 released; prompt hook recalls through search() with a 0.836 score bar and retrieval rebuild #4 (phrase promotion, question words, bm25 weights), both in 0.66.0; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
+_Last updated: 2026-12-23 (0.68.0 released; claims close themselves, `feature/claims-self-close`, unreleased; 0.67.0 released: `memory_store(resume=True)` + half-tagged resume warning; 0.66.0 released; prompt hook recalls through search() with a 0.836 score bar and retrieval rebuild #4 (phrase promotion, question words, bm25 weights), both in 0.66.0; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
 
 ## In Flight
 
-**Open claims close themselves (2026-12-23, `feature/claims-self-close`, unreleased; rebuild).**
+**Open claims close themselves (2026-12-23, `feature/claims-self-close`, unreleased; rebuild; RELEASED in 0.68.0).**
 The rebuild asked for the case to cut claims; measured on the bench brain it is a case to
 fix them. 284 of 340 open claims were closed by hand, and the brain already held the
 answer for 211. Now a later outcome in the namespace, or a superseding memory, closes a
