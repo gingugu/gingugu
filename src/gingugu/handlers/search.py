@@ -83,9 +83,10 @@ def register(mcp, ctx: ServerContext) -> None:
 
         ``claims`` restricts results to the reconciliation backlog — memories that
         still assert a PR/MR is open. "open" is every unresolved claim;
-        "contradicted" narrows to those a later memory in the same namespace has
-        already recorded as resolved, which are answerable immediately from what the
-        brain already holds. Composes with every other filter, so
+        "contradicted" narrows to those an EARLIER memory in the same namespace had
+        recorded as resolved: reopened, or one of the two is wrong. Claims settled
+        by a later memory, or on a superseded one, close themselves and never list.
+        Composes with every other filter, so
         ``claims="open", namespace="gingugu", sort_by="created"`` is a working
         sweep. Close them out with ``memory_update(resolve_claims=...)``, which
         records the resolution WITHOUT editing the memory's prose.

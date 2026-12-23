@@ -942,7 +942,8 @@ a mechanism rather than asserting a status:
   own subject - a PR number, a branch - so they need only the quoting filter.
 - **A PR the claims ledger has settled does not flag.** `open-pr-reference`
   (and `unmerged-branch`, when the branch is named with its PR) stays quiet when every PR/MR in the match is settled in that memory's
-  `memory_claims` rows (the prose says resolved, or the claim was reconciled),
+  `memory_claims` rows (the prose says resolved, or the claim is closed, by hand
+  or by itself),
   and a settled PR is not a named agent for `waiting-on`. Without this, "PR
   #47 open" is accurate history that re-flagged every 14 days forever: a write
   only advances the clock. A ref the ledger does not hold still flags.
@@ -997,8 +998,9 @@ before the code was written:
 
 - **Refs are not globally unique.** `gingugu#12` and `platform-infra#12`
   are different objects, and memories routinely cite another repo's PRs.
-  Qualification is URL, then a repo named beside the ref, then the namespace's
-  `default_repo`. Unqualifiable refs are dropped rather than guessed. That
+  Qualification is URL, then a repo named beside the ref (in full, or by a short
+  name: the last word of a known repo's name or its capital initials, when only
+  one known repo answers to it, or the namespace's own repo is among those that do), then the namespace's `default_repo`. Unqualifiable refs are dropped rather than guessed. That
   namespace default is load-bearing: in-text qualification alone yields 26
   claims and **zero** usable contradictions, versus 145 and 10 with it - people
   write "PR #20" in their own repo's namespace. Contradiction detection is
@@ -1023,12 +1025,28 @@ before the code was written:
   `superseded` are therefore excluded from the resolved vocabulary, and negation
   lookbehinds stop "NOT merged yet" from reading as resolved - which would
   invert the claim, the worst available failure. Nothing counts inside quotes or
-  backticks: a memory citing `"PR #30 open"` is describing the phrase.
+  backticks: a memory citing `"PR #30 open"` is describing the phrase. A state
+  word counts only inside the ref's own clause, and one after the ref beats one
+  before it: "PR #5 open; widget v0.1.45 RELEASED" says open. "closed" and
+  "released" count only beside the ref, "deleted" never, and "not been merged" is
+  open (`claim_state.py`).
+
+**A claim closes itself.** An open claim reads as closed once a later memory in
+its namespace records the ref resolved, or a newer live memory supersedes the
+one making it. `claim_closing.py` holds that rule as one SQL condition, and it is
+evaluated on read, never written: correct, deprecate or delete the memory that
+settled a claim and the claim is open again. "Later" compares when each
+text first said so (the claim rows' `created_at`, which an unrelated edit does
+not move), so "PR #10 open again"
+written after "PR #10 closed" stays open and is listed as `contradicted`.
+Measured on a 6,354-memory brain, 284 of 340 open claims had been closed by hand,
+and the brain already held the answer for 211 of them.
 
 **The write-time hook.** `memory_store` / `memory_update` return
 `contradicted_memories` when the write resolves a ref another memory still calls
-open. That is the cheapest moment to reconcile - the caller is already thinking
-about that exact PR - and it needs no sweep and no protocol. The key is omitted
+open. `closed: true` on an entry means that claim now reads as closed and needs no
+follow-up; `false` means this outcome is the older statement. A claim another
+memory had already closed is not listed. The key is omitted
 rather than empty when there is nothing to report, so the hint stays cheap to
 ignore. Extraction is best-effort throughout: a failure logs and is swallowed,
 never breaking a write.
@@ -1036,7 +1054,7 @@ never breaking a write.
 **The reconciliation loop:**
 
 ```text
-memory_stats(review_limit=100)     -> claims { open, open_actionable, resolved,
+memory_stats(review_limit=100)     -> claims { open, open_actionable, self_closed, resolved,
                                                unverified, contradicted, sample[] }
 memory_search(claims="open")       -> the backlog with full bodies
 memory_search(claims="unverified") -> refs named but never resolved in prose
@@ -1051,7 +1069,7 @@ caller to compare it against `len(sample)` and conclude rows went missing.
 
 The sample deliberately did **not** enumerate at first: it listed the
 contradicted subset alone, on the reasoning that a contradiction is the only
-*machine-answerable* entry. That reasoning was sound and the result was still
+*machine-answerable* entry (those now close themselves). The result was
 unusable - a namespace could report five open claims and offer no way to learn
 which five, so a real sweep had to query SQLite by hand. A count without an
 enumeration is a dead end wearing a metric's clothes.
@@ -1754,8 +1772,10 @@ Advisory only.
 
 It also includes a **`claims`** block - the state-claim backlog. `open` counts
 every unresolved claim, `open_actionable` excludes claims on deprecated
-memories, `resolved` counts closed ones, and `contradicted` is the subset a
-later memory in the same namespace already answered. `sample` enumerates the
+memories, `self_closed` counts the ones the brain settled without help (in no
+other count), `resolved` counts refs the prose itself calls resolved, and
+`contradicted` is the open subset an EARLIER memory in the namespace had already
+recorded as resolved. `sample` enumerates the
 backlog (`id`, `title`, `ref`, `contradicted`), contradicted entries first,
 under the same `review_limit` cap. See *State Claims* above for the loop.
 
@@ -1817,8 +1837,8 @@ filter/sort listing is not.
   instead of full content (same semantics as `memory_recall`'s compact mode)
 - `claims` (optional) — `open`, `contradicted`, or `unverified`. The first two
   restrict results to the state-claim backlog: memories still asserting a PR/MR
-  is open, or the subset a later memory in the same namespace already recorded
-  as resolved. `unverified` is a disjoint set and not a backlog — memories
+  is open, or the subset an earlier memory in the same namespace had recorded
+  as resolved. Claims that closed themselves are in neither. `unverified` is a disjoint set and not a backlog — memories
   naming a ref whose prose never says what became of it, most of them narrating
   work that already shipped. Composes with every other filter (and with
   `query`), so `claims="open", namespace="gingugu", sort_by="created"` is a
@@ -2886,7 +2906,7 @@ src/gingugu/
 │   ├── db.py               # open_readonly: mode=ro, never migrates or creates
 │   ├── graph.py            # /info, /graph: light nodes, relations, tag edges
 │   ├── tag_edges.py        # IDF-weighted shared-tag edges (top-k per node, max_df 200)
-│   ├── detail.py           # /memory/<id>: body, tags, relations, claims, tripwires, access history
+│   ├── detail.py           # /memory/<id>: body, tags, relations, claims (a self-closed one shows `closed`), tripwires, access history
 │   ├── lens.py             # /search (score breakdown) + /stats (prune=False)
 │   └── events.py           # /events: access_log + query_log feed, cursor + replay
 ├── promote.py              # gingugu promote: local "gold" -> a central brain
@@ -3032,9 +3052,11 @@ src/gingugu/
 │
 │   # ── Claims (checkable state assertions) ───────────────────────
 ├── claims.py               # Extracts repo-qualified PR/MR refs from prose
+├── claim_state.py          # What a ref's own clause says became of it
 ├── claim_qualify.py        # Decides which repo a bare ref names
 ├── ref_shape.py            # The PR/MR ref shape claims and review hints both build from
 ├── claim_sync.py           # Write path: persistence, contradiction, resolution
+├── claim_closing.py        # When an open claim is closed: by hand, or by what the brain holds
 ├── claim_queries.py        # Read path: backlog enumeration, shared filter, settled refs
 ├── claim_rederive.py       # Re-derivation that preserves resolution state
 │

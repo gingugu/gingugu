@@ -10,6 +10,7 @@ Every rule here is pinned to a real misfire measured over the live corpus.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 from .ref_shape import KINDS, SIGIL
 
@@ -61,10 +62,67 @@ _REF = re.compile(
 # ``known_repos`` without consulting this at all.
 _REPO_SHAPED = re.compile(r"[a-z][A-Z]|-[\w.]*-|\.(?:com|io|dev|org|net|ai)$")
 
+# "Sidecar release 0.1.45 PR #103": the one phrase that may sit between a short
+# name and its ref. "sidecar pin PR" is left out on purpose - a pin lives in
+# whichever repo does the pinning.
+_RELEASE_OF = re.compile(
+    r"(?<![\w./-])(?P<repo>[A-Za-z][\w.-]{2,30})[ \t]+release(?:[ \t]+v?\d+(?:\.\d+)+)?[ \t]+$",
+    re.I,
+)
+_RELEASE_REACH = 70
+
 # A ticket id (PROJ-8, PROJ-85) is not a repo, and it sits next to refs
 # constantly in this corpus. Checked before shape, since some ids would
 # otherwise pass on a second hyphen.
 _TICKET = re.compile(r"^[A-Z][A-Z0-9]*-\d+$")
+
+
+# Last words that name a kind of thing, not a repo: "release notes PR #9".
+_GENERIC = frozenset(
+    "api app client core docs images library manager notes repo server service site system tests"
+    " tools ui web".split()
+)
+
+
+@lru_cache(maxsize=64)
+def _short_names(repos: frozenset[str]) -> dict[str, frozenset[str]]:
+    """What people call each repo for short -> the repos that answer to it.
+
+    The last word of a multi-word name (``acme-copilot-sidecar`` -> "sidecar")
+    and its capital initials (``AcmeTechPlatform`` -> "ATP"). Measured over the
+    refs of a 6,000-memory corpus, any OTHER word of the name is noise: "on"
+    alone matched ``team-on-call-notes`` before 45 refs.
+    """
+    names: dict[str, set[str]] = {}
+    for repo in repos:
+        words = [w for w in re.split(r"[-_]|(?<=[a-z])(?=[A-Z])", repo) if w]
+        if len(words) < 2:
+            continue
+        if words[-1].lower() not in _GENERIC:
+            names.setdefault(words[-1].lower(), set()).add(repo)
+        if len(words) > 2:
+            names.setdefault("".join(w[0] for w in words).upper(), set()).add(repo)
+    return {name: frozenset(owners) for name, owners in names.items()}
+
+
+def _by_short_name(
+    token: str | None, namespace_default: str | None, known_repos: frozenset[str]
+) -> str | None:
+    """The one known repo ``token`` is short for, or None.
+
+    Shared by several repos, it means the namespace's own repo when that is one
+    of them, and nothing otherwise.
+    """
+    raw = (token or "").strip().rstrip(":,.")
+    if not raw:
+        return None
+    repos = known_repos | {namespace_default} if namespace_default else known_repos
+    names = _short_names(repos)
+    owners = names.get(raw) if raw.isupper() else None
+    owners = owners or names.get(raw.lower(), frozenset())
+    if namespace_default in owners:
+        return namespace_default
+    return next(iter(owners)) if len(owners) == 1 else None
 
 
 def _named_repo(
@@ -81,6 +139,14 @@ def _named_repo(
     """
     for group in ("repo", "repo_after", "repo_word"):
         resolved = _resolve_token(match.group(group), namespace_default, known_repos)
+        if resolved is not None:
+            return resolved
+    # Short names, after every exact name. Not ``repo_word``: in "PR #9 sidecar
+    # change" the trailing word describes the change, not the repo.
+    start = match.start("kind")
+    release = _RELEASE_OF.search(match.string[max(0, start - _RELEASE_REACH) : start])
+    for token in (match["repo"], match["repo_after"], release and release["repo"]):
+        resolved = _by_short_name(token, namespace_default, known_repos)
         if resolved is not None:
             return resolved
     return None

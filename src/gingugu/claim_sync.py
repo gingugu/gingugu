@@ -18,6 +18,7 @@ import sqlite3
 import uuid
 
 from . import claims as claims_mod
+from .claim_closing import closed_sql, self_closed_sql
 from .models import Memory, utcnow_iso
 
 logger = logging.getLogger(__name__)
@@ -147,7 +148,17 @@ def sync_claims(
     memory makes are derived from its text. Resolution state is deliberately
     NOT preserved across a re-sync: if the text changed, what it asserts may
     have changed too, and a stale resolution pointer would be worse than none.
+
+    ``created_at`` IS kept for a claim the old text already made: it dates the
+    statement, and ``claim_closing`` orders an outcome against it.
     """
+    said = {
+        (row[0], row[1], row[2]): row[3]
+        for row in conn.execute(
+            "SELECT kind, ref, state, created_at FROM memory_claims WHERE memory_id = ?",
+            (memory_id,),
+        )
+    }
     conn.execute("DELETE FROM memory_claims WHERE memory_id = ?", (memory_id,))
     for claim in claims:
         conn.execute(
@@ -161,7 +172,7 @@ def sync_claims(
                 claim.ref,
                 claim.state,
                 claim.evidence,
-                now,
+                said.get((claim.kind, claim.ref, claim.state), now),
             ),
         )
     return len(claims)
@@ -181,7 +192,9 @@ def find_contradicted(
     ``namespace_id`` so a bare-ref mis-key in one namespace cannot reach across
     into another.
 
-    Advisory only — nothing is mutated. The caller decides whether to reconcile.
+    Nothing is mutated. ``closed`` says whether the claim now reads as closed (see
+    ``claim_closing``); false means this outcome is the older statement, or its
+    memory is deprecated. A claim closed before this write is not listed again.
     """
     resolved = [c for c in claims if c.state == claims_mod.STATE_RESOLVED]
     if not resolved:
@@ -190,12 +203,14 @@ def find_contradicted(
     seen: set[str] = set()
     for claim in resolved:
         rows = conn.execute(
-            "SELECT c.memory_id, c.ref, c.evidence, m.title, m.created_at "
+            "SELECT c.memory_id, c.ref, c.evidence, m.title, "
+            f"{self_closed_sql('c', 'm')} AS closed "
             "FROM memory_claims c JOIN memories m ON m.id = c.memory_id "
             "WHERE c.kind = ? AND c.ref = ? AND c.state = ? "
             "AND c.resolved_at IS NULL AND m.namespace_id = ? "
-            "AND m.confidence != 'deprecated'",
-            (claim.kind, claim.ref, claims_mod.STATE_OPEN, namespace_id),
+            "AND m.confidence != 'deprecated' "
+            f"AND NOT {self_closed_sql('c', 'm', ignoring='?')}",
+            (claim.kind, claim.ref, claims_mod.STATE_OPEN, namespace_id, exclude_memory_id or ""),
         ).fetchall()
         for row in rows:
             if row["memory_id"] == exclude_memory_id or row["memory_id"] in seen:
@@ -208,6 +223,7 @@ def find_contradicted(
                     "ref": claim.ref,
                     "asserts": claims_mod.STATE_OPEN,
                     "now": claims_mod.STATE_RESOLVED,
+                    "closed": bool(row["closed"]),
                     "their_evidence": row["evidence"],
                     "our_evidence": claim.evidence,
                 }
@@ -233,8 +249,8 @@ def resolve_refs(
         targets = [
             row["ref"]
             for row in conn.execute(
-                "SELECT ref FROM memory_claims "
-                "WHERE memory_id = ? AND state = ? AND resolved_at IS NULL",
+                "SELECT c.ref FROM memory_claims c JOIN memories m ON m.id = c.memory_id "
+                f"WHERE c.memory_id = ? AND c.state = ? AND NOT {closed_sql('c', 'm')}",
                 (memory_id, claims_mod.STATE_OPEN),
             )
         ]

@@ -169,7 +169,8 @@ AI client (Claude Code / Cursor / Windsurf / …)
   two repos (migration 005;
   migration 006 re-runs the backfill for DBs stranded at v5; migration 007
   re-derives everything under the corrected extractor; migration 009 re-derives
-  again for the `unverified` state below).
+  again for the `unverified` state below; migration 025 for repo short names and
+  clause-bound state).
   The prose is immutable history - a memory that said "PR #10 open" was correct
   when written - so resolution is recorded in the claim row rather than by
   editing the text. This is the primitive whose absence produced 160 distinct
@@ -201,6 +202,19 @@ AI client (Claude Code / Cursor / Windsurf / …)
   preserving `resolved_*`. That is the opposite of `claim_sync.sync_claims`,
   which drops resolution because it runs when a memory's *prose* changed and a
   stale resolution pointer would be worse than none.
+
+  **Closing is derived, not stored** (2026-12-23). `claim_closing.py` closes an
+  open claim when a later memory in the namespace records the ref resolved, or a
+  live newer memory supersedes its own. Rejected: writing `resolved_by` at store
+  time, which would need undo logic on every edit, deprecation and delete of the
+  settling memory. It rests on a precise "resolved", so `claim_state.py`
+  reads the ref's own clause and settles every doubt against it; the old
+  90-character window took any "released" nearby. "Later" is the claim rows'
+  `created_at`, which `sync_claims` keeps for a statement the old text already
+  made: a memory's `updated_at` would let a tag edit re-date an old outcome.
+  Short names come from the store's own namespaces, never a roster in code, and
+  only the last word or the initials: any other word of a name ("on" in
+  `team-on-call-notes`) matched ordinary prose.
 
   The read side lives in `claim_queries.py`: the `memory_stats.claims` backlog
   enumeration and the `claim_filter()` predicate behind

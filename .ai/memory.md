@@ -111,7 +111,7 @@
 | `database.py` | The SQLite connection alone: WAL, foreign keys, busy timeout. Opening one runs `migrate()`; it owns no schema |
 | `migrations/` | Schema migrations keyed off `PRAGMA user_version`. `__init__` holds the ordered `MIGRATIONS` registry, `LATEST_SCHEMA_VERSION`, the WAL-aware pre-migration backup, and `migrate()` |
 | `migrations/schema.py` | Structural migrations (001-004, 008): tables, columns, indexes, FTS5 triggers. Each keeps its DDL beside the function that applies it, so a table's rationale cannot drift from the table |
-| `migrations/claim_derivation.py` | Row migrations (005-007, 009, 010) + `_backfill_claims`. Claims are stored rows, so improving the extractor changes nothing already on disk - every fix needs a migration that re-reads prose which never changed. Five exist for that one reason |
+| `migrations/claim_derivation.py` | Row migrations (005-007, 009, 010, 025) + `_backfill_claims`. Claims are stored rows, so improving the extractor changes nothing already on disk - every fix needs a migration that re-reads prose which never changed. Six exist for that one reason |
 | `migrations/runtime.py` | Coordination migrations (012): `activity`, `dream_lock`. Split from `schema.py` on the line between *state about memories* and *state about the processes touching them* - these carry no knowledge, survive no export, and a store that lost them would lose nothing a person put there |
 | `migrations/fields.py` | Migration 014: `provenance` and `about`, two write-time declared columns on `memories`. Both start NULL, no backfill - a guessed provenance would be the model-free-but-invented judgment the field exists to rule out. Rebuilds `memories_fts` (and its three sync triggers) in one transaction to index `about` alongside `title`/`content`, then runs FTS5's `rebuild` command. Re-runnable: checks `pragma_table_info` before each `ADD COLUMN` |
 | `migrations/queries.py` | Migration 015: `query_log`, the questions asked of the store; migration 022: `query_log.extra_ids` and `query_acts`, what a session then did with the answers. Its own module because it is neither structure, re-derivation, coordination state, nor a declared field - and because `access_log` cannot hold it: that table has one row per *returned memory*, so it never sees the question or a miss |
@@ -207,10 +207,12 @@
 | `review_mark.py` | The reviewed-as-history mark in `metadata.review`: `content_sha`, `history_mark` (valid only when its sha matches the content), set/clear; `handlers/review_update.py` turns `memory_update(review=)` into metadata |
 | `ref_shape.py` | The PR/MR ref shape (`KINDS`, `SIGIL`, `REF`) both `claim_qualify` and `staleness` build from (board item 6) |
 | `claims.py` | Extracts checkable state claims (repo-qualified PR/MR refs) from prose; ignores refs inside `[[wiki-links]]` |
-| `claim_qualify.py` | Decides **which repo** a ref names: URL, then a repo the prose names next to it, then a binding stated elsewhere in the same memory, then the namespace default. Requires the `#`/`!` sigil so plan ordinals ("PR 1") are not refs |
+| `claim_qualify.py` | Decides **which repo** a ref names: URL, then a repo the prose names next to it (in full or by short name: last word of a known repo's name, or its capital initials, when unique or shared with the namespace's own repo), then a binding stated elsewhere in the same memory, then the namespace default. Requires the `#`/`!` sigil so plan ordinals ("PR 1") are not refs |
 | `claim_sync.py` | Claim **write** path: persistence, contradiction lookup, resolution, and the storage bridge; resolves a namespace's default repo |
+| `claim_state.py` | What the ref's own clause says became of it (`read_state`); every doubt goes against "resolved", since a wrong one closes another memory's live claim |
+| `claim_closing.py` | The one definition of a closed claim: `closed_sql` / `self_closed_sql` (a later outcome in the namespace, or a superseded memory), ordered by the claim rows' `created_at`, evaluated on read and never stored |
 | `claim_queries.py` | Claim **read** path: the `claims.sample` backlog enumeration and the shared `claim_filter()` predicate behind `memory_search(claims=…)`, and `settled_ref_numbers()` - the per-memory settled PR/MR numbers review hints check against |
-| `claim_rederive.py` | Claim re-derivation that **preserves** resolution state, whole-corpus or scoped to one `namespace_id` (`claim_sync.sync_claims` drops resolution by design) |
+| `claim_rederive.py` | Claim re-derivation that **preserves** resolution state, moving a hand closure with a claim whose repo is corrected, whole-corpus or scoped to one `namespace_id` (`claim_sync.sync_claims` drops resolution by design) |
 | `namespaces.py` | Namespace CRUD; a `default_repo` change re-derives that namespace's claims (best-effort) so the declaration is not inert |
 | `credentials.py` | OS-keychain credential vault. `get` redacts secret values unless `reveal` (the handler refuses `reveal` and `into` when `ctx.transport` is not stdio); `write_secret` hands one secret to a file |
 | `secret_file.py` | Safe owner-only file write for `credential_get(into=…)`: absolute path, no symlink/dir, parent must exist; `O_NOFOLLOW`, mode 0600 |
@@ -473,8 +475,11 @@ claim arrives visibly contestable.
 
 **State claims and the reconciliation loop.** `memory_store` / `memory_update`
 also return `contradicted_memories` when the write resolves a ref another
-memory still calls open — omitted, not empty, when there is nothing to report.
-`memory_stats` carries a `claims` block (`open` / `open_actionable` /
+memory still calls open (each with `closed`) — omitted, not empty, when there is
+nothing to report. An open claim **closes itself** on read once a later memory in the
+namespace records the ref resolved or a newer one supersedes its memory
+(`claim_closing.py`); `contradicted` is only the reverse order, for a person.
+`memory_stats` carries a `claims` block (`open` / `open_actionable` / `self_closed` /
 `resolved` / `unverified` / `contradicted` plus a `review_limit`-capped `sample`
 that **enumerates** the backlog, contradicted first, each row tagged). Reconcile with
 `memory_update(resolve_claims="<ref>"|"all")`, which records the resolution and
@@ -582,7 +587,7 @@ gap between the count and the rows.
   The 5 most recently used snapshots per namespace are kept. See
   `migrations/xray.py`, `xray/store.py`. Scar tissue (X3) stores nothing: it is an FTS5
   query over `memories` at read time (`xray/scar_query.py`); X4/X6 are client caches.
-- Schema versioned via `PRAGMA user_version` (**currently 24**); migrations
+- Schema versioned via `PRAGMA user_version` (**currently 25**); migrations
   additive by default. Migration 006 adds no schema — it re-runs the claims
   backfill to repair DBs that reached v5 from pre-fix code and so can never
   run 005 again. Migration 007 adds `default_repo` and re-derives every claim
@@ -625,6 +630,8 @@ gap between the count and the rows.
   `board_posts.claimed_origin` and `claimed_agent`, never backfilled: an old claim
   keeps the persona-only rule. Migration 024 adds `board_seen` (hashed agent
   session -> last seen, stamped by a post or an inbox check), a new table, nothing backfilled.
+  Migration 025 has no DDL: it re-reads live memories' claims (repo short names,
+  clause-bound state) and dates each by its memory's last write, not by the sweep.
 
 ---
 

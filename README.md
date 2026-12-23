@@ -84,7 +84,7 @@ The design calls behind it, each a property of the code:
   work got written down.
 - **It knows when it might be stale.** State claims ("PR #10 open") are
   tracked apart from the prose, point-in-time notes get review hints, and a
-  newer memory that resolves a claim names the ones it made wrong.
+  newer memory that records the outcome closes the older claims by itself.
 - **Works where you work.** Any MCP client; `gingugu init` wires Claude Code,
   Windsurf, Cursor, and Cline. Subagents get a fenced, pre-loaded slice of the
   brain.
