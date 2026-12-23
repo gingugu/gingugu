@@ -229,7 +229,10 @@ src/gingugu/
   promotion.py       → the net with reasons, and receive: match a promoted copy on
                        source id + contributor, supersede an edited one
   crew.py            → the crew link (crew.json / MEMORY_CREW_URL)
-  handlers/          → MCP tool handlers: memory.py, promote.py (memory_promote),
+  handlers/          → MCP tool handlers: memory.py (memory_store), update.py
+                       (memory_update), resume_store.py (memory_store(resume=True):
+                       both resume tags + supersedes the current resume),
+                       promote.py (memory_promote),
                        fence.py, capability_view.py, forget.py, hints.py,
                        recall.py, search.py, stats.py, scope.py, excerpt.py,
                        context_tool.py (memory_context), context_budget.py,
@@ -283,8 +286,8 @@ context changes need unit coverage; tool changes need an integration flow
 
 ### Keep files small
 
-Max 300 lines per module; split early. `handlers/memory.py` is the current
-watch item (see `.ai/plans/status.md`).
+Max 300 lines per module; split early. `handlers/memory.py` was the watch item
+until `memory_update` moved to `handlers/update.py` (2026-12-22).
 
 ---
 

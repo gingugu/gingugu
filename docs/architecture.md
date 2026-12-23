@@ -1117,6 +1117,11 @@ Store a new memory with full metadata.
   `suggested_relations`, a non-blocking hint of up to 3 memories with moderate
   topical overlap (score ≥ 0.3) that aren't already related, worth examining for
   a directional relationship; disable for bulk imports
+- `resume` (optional, default `false`) - store the namespace's session-end
+  resume note: adds the `resume` and `start-here` tags and relates the new note
+  `supersedes` the current resume (found before the insert). The response's
+  `resume` is `{"supersedes": <id>|null}`. Without it, a note tagged `resume`
+  but not `start-here` gets a `resume_warning`: `memory_context` will not serve it
 
 **Hint bands.** `similar_memories` flags merge candidates (high overlap).
 `suggested_relations` surfaces memories worth *examining* for a relationship
@@ -1241,7 +1246,9 @@ resume note for each loaded namespace that has one, even under `compact`, `{}` w
 none. A resume note carries both tags `resume` and `start-here`; if it has been
 superseded, the newest live head of its chain is served (the head need not keep the
 tags), and the newest head per namespace wins. Every resume candidate and served head
-is removed from the ranked `memories`, without refilling the slot. Ranking could not
+is removed from the ranked `memories`, without refilling the slot. The write side is
+`memory_store(resume=True)`, which adds both tags and the `supersedes` edge itself:
+left to the writer, a sink note tagged `resume` alone was never served. Ranking could not
 find it: on 339 real session starts it was in the top 3 of 1.8% of loads (median
 position 38), and payloads reached 58.3K characters (0.9% past 50K); with `resume` and
 `max_chars` it was delivered 276/276 and the largest payload was 39,981.
@@ -3049,7 +3056,9 @@ src/gingugu/
 │   # ── MCP tool handlers (split to honor the 300-line limit) ─────
 └── handlers/
     ├── __init__.py         # Handler registry / dispatch table
-    ├── memory.py           # store / update; a stamped store routes to promote.store_promoted
+    ├── memory.py           # memory_store; a stamped store routes to promote.store_promoted
+    ├── update.py           # memory_update
+    ├── resume_store.py     # memory_store(resume=True): both tags + supersedes; half-tag warning
     ├── promote.py          # memory_promote: pick, net, copy here or push up the crew link
     ├── forget.py           # memory_forget; a hard delete takes `confirm`
     ├── hints.py            # Write-time similar + relation hints; memory_update's follow-ups

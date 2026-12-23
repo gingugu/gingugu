@@ -3,9 +3,13 @@
 ## Store
 
 ```
-memory_store(content, title, type, namespace, tags, confidence, provenance, about)
+memory_store(content, title, type, namespace, tags, confidence, provenance, about, resume)
   → handlers/memory.py validates + defaults (confidence="inferred" if unset;
      provenance parsed against its controlled vocabulary if given)
+  → resume=True (handlers/resume_store.py): add tags resume + start-here, and read the
+     namespace's current resume head (context_resume.find_resumes) BEFORE the insert;
+     after it, relate new → head `supersedes` and return resume: {supersedes: id|null}.
+     Otherwise a stored tag set with resume but no start-here returns resume_warning
   → storage.py inserts into `memories`, including `provenance` and `about`
   → FTS5 trigger mirrors the row (title, content, about) into the full-text index
   → embedding_text.embedding_input(title, content, about) builds the text;
@@ -17,7 +21,10 @@ memory_store(content, title, type, namespace, tags, confidence, provenance, abou
      (claim_qualify resolves each ref's repo: URL > repo named beside the ref >
       a binding stated elsewhere in this same memory > the namespace default)
   → dedupe/relation check → returns { ok, memory, similar_memories[],
-                                      suggested_relations[], contradicted_memories[]? }
+                                      suggested_relations[], resume? | resume_warning?,
+                                      contradicted_memories[]? }
+  (a store carrying metadata.promoted_from returns earlier, via promote.store_promoted;
+   `resume` is not applied on that path)
 ```
 
 `provenance` declares how the writer came to believe the memory

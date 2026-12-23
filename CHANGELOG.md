@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`memory_store(resume=True)` writes the resume note for you.** `memory_context`
+  serves a namespace's resume note only when it carries both `resume` and
+  `start-here`, and a sink note tagged `resume` alone was silently passed over for
+  an older one. With `resume=True` the server adds both tags and relates the new
+  note `supersedes` the current resume; the response's `resume` names the note it
+  replaced. The `/sink-the-ship` skill now says to use it (a stock copy refreshes
+  on `gingugu init`).
+- **A half-tagged resume note is flagged on write.** A memory stored with `resume`
+  but not `start-here` gets a `resume_warning` saying `memory_context` will not
+  serve it, and how to fix it.
+
+### Changed
+
+- `memory_update` moved from `handlers/memory.py` to `handlers/update.py`. No
+  behaviour change.
+
 ---
 
 ## [0.66.0] - 2026-12-20
