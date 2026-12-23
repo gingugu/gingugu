@@ -64,7 +64,7 @@ The dividing question is *what changed*:
 | What changed | Correct behavior |
 | --- | --- |
 | The memory's **prose** | Drop user state. What the text asserts may have changed with it, and a stale resolution pointer is worse than none. (`claim_sync.sync_claims`) |
-| The **extractor** | Preserve user state. The text is unchanged, so any reconciliation recorded against it still holds. (`claim_rederive.rederive_claims`) |
+| The **extractor** | Preserve user state. The text is unchanged, so any reconciliation recorded against it still holds, and moves with a row whose key was corrected. (`claim_rederive.rederive_claims`) |
 
 Migration 007 got this wrong in draft: reusing `sync_claims` would have run
 green through the whole test suite while silently reopening every claim the

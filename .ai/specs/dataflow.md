@@ -18,7 +18,7 @@ memory_store(content, title, type, namespace, tags, confidence, provenance, abou
     otherwise). `about` sits between title and content, inside the encoder's
     window; a memory with no `about` embeds the same text it always did
   → claim_sync.sync() derives state claims from title+content into `memory_claims`
-     (claim_qualify resolves each ref's repo: URL > repo named beside the ref >
+     (claim_qualify resolves each ref's repo: URL > repo named beside the ref, in full or by short name >
       a binding stated elsewhere in this same memory > the namespace default)
   → dedupe/relation check → returns { ok, memory, similar_memories[],
                                       suggested_relations[], resume? | resume_warning?,
@@ -89,7 +89,7 @@ being saved.
 
 `contradicted_memories` is the write-time reconciliation hook: when this write
 records a ref as resolved, every memory in the same namespace still asserting it
-open is returned. **Omitted rather than empty** when there is nothing to report —
+open is returned, with `closed` saying whether that claim now reads as closed. **Omitted rather than empty** when there is nothing to report —
 an always-present empty list is noise in every response, and this hint has to
 stay cheap to ignore. Claim extraction is best-effort: a failure logs and is
 swallowed so it can never break a write.
@@ -145,7 +145,7 @@ session (`proxy_vault_link.VaultLink`), which checks the gate itself; its reques
 ## Reconcile
 
 ```
-memory_stats(review_limit=100)     → claims { open, open_actionable, resolved,
+memory_stats(review_limit=100)     → claims { open, open_actionable, self_closed, resolved,
                                               unverified, contradicted, sample[] }
 memory_search(claims="open")       → full bodies of the backlog (or ids="…")
 memory_search(claims="unverified") → refs named but never resolved in prose
@@ -167,9 +167,17 @@ accurate when written. Use `content` only when a memory asserts something that
 was never true. No new tool was added for this loop — `memory_search` gained a
 `claims` filter, and the v0.8.0 fetch-by-ids sweep still works.
 
+**An open claim closes itself on read** (`claim_closing.self_closed_sql`) when a
+later memory in the namespace records the ref resolved, or a live newer memory
+supersedes the one making it. Stats, `memory_search(claims=…)`, the settled refs
+behind review hints and the Explorer's detail view all use that one condition.
+Nothing is written, so undoing the cause reopens the claim. `resolve_claims` is
+for what the brain cannot know, and `contradicted` is an open claim made AFTER
+the outcome was recorded.
+
 **`sample` enumerates, it does not illustrate.** It first listed only the
-_contradicted_ subset — defensible (those are answerable from what the brain
-already holds) and unusable in practice: a namespace could report five open
+_contradicted_ subset — defensible then (those were answerable from what the brain
+held, and now close themselves) and unusable in practice: a namespace could report five open
 claims and give the caller no way to learn which five, so a real sweep dropped
 to raw SQL against the live database. It now lists every open claim,
 contradicted ones first, each row tagged `contradicted`.
@@ -1770,7 +1778,9 @@ and must decide explicitly what happens to state a user added on top. Migration
 corrected extractor no longer produces while preserving `resolved_*` — because
 the prose did not change, only the extractor improved, and reconciliation work
 is manual and unrecoverable. Reusing `claim_sync.sync_claims` here would have
-silently reopened every claim the user had reconciled.
+silently reopened every claim the user had reconciled. Migration 025 re-derives
+again (repo short names, clause-bound state); a hand closure follows its claim to
+the corrected repo when the number has exactly one new home.
 
 Exactly-once cuts both ways: pending work is selected with `current < target`,
 so a migration can never re-run on a DB that already passed it, and a bug fixed

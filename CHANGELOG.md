@@ -9,6 +9,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Open claims close themselves.** A memory saying "PR #10 open" stops counting as
+  open once a later memory in the namespace records #10 merged or closed, or a newer
+  memory supersedes it. Closing is worked out on read and never written, so
+  correcting, deprecating or deleting the memory that settled a claim reopens it.
+  `memory_stats` reports them as `claims.self_closed`, each `contradicted_memories`
+  entry says whether it is now `closed`, review hints go quiet for them, and the Memory
+  Explorer shows them as closed. `contradicted` now means the case that needs a person:
+  the ref was recorded resolved BEFORE this memory said open.
+
+### Fixed
+
+- **A repo's short name qualifies a PR ref.** "sidecar PR #103" was filed under the
+  writing namespace's repo. The last word of a known repo's name (`acme-copilot-sidecar`)
+  or, for longer names, its capital initials now name it, when only one known repo
+  answers to them or the namespace's own repo does.
+- **A claim's state is read from the ref's own clause.** In "PR #5 open; v0.1.45
+  RELEASED" the second word no longer marks #5 resolved, and "has not been merged" reads
+  as open.
+
+### Changed
+
+- **Schema 25** re-reads the stored claims of every live memory under the rules above. A
+  closure recorded with `resolve_claims` follows its claim to the corrected repo.
+- `resolve_claims="all"` skips claims that already closed themselves.
+
 ---
 
 ## [0.67.0] - 2026-12-23

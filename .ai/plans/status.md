@@ -1,8 +1,20 @@
 # Project Status
 
-_Last updated: 2026-12-23 (0.67.0 released; `memory_store(resume=True)` + half-tagged resume warning, `fix/resume-contract`, unreleased; 0.66.0 released; prompt hook recalls through search() with a 0.836 score bar and retrieval rebuild #4 (phrase promotion, question words, bm25 weights), both in 0.66.0; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
+_Last updated: 2026-12-23 (claims close themselves, `feature/claims-self-close`, unreleased; 0.67.0 released: `memory_store(resume=True)` + half-tagged resume warning; 0.66.0 released; prompt hook recalls through search() with a 0.836 score bar and retrieval rebuild #4 (phrase promotion, question words, bm25 weights), both in 0.66.0; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
 
 ## In Flight
+
+**Open claims close themselves (2026-12-23, `feature/claims-self-close`, unreleased; rebuild).**
+The rebuild asked for the case to cut claims; measured on the bench brain it is a case to
+fix them. 284 of 340 open claims were closed by hand, and the brain already held the
+answer for 211. Now a later outcome in the namespace, or a superseding memory, closes a
+claim on read (`claim_closing.py`; nothing stored, so it reopens when the cause is undone).
+Two extraction fixes come first because closing depends on them: a repo's short name
+qualifies a ref (93 refs re-keyed), and state is read from the ref's own clause. Schema 25
+re-reads stored claims and carries hand closures to the corrected repo. Replayed on the
+bench brain: open 56 -> 31, all 493 recorded closures kept, migration 2 s, and the
+evidence behind the 84 refs closed by an outcome was read by hand. Tests: `test_claim_repo_short_names.py`,
+`test_claim_state_reading.py`, `test_claim_self_closing.py`, `test_claim_rekey.py`.
 
 **`harness` retires a stale user-level `sink-the-ship` (2026-12-23, `fix/user-skill-shadow`, stacked on `fix/resume-contract`, unreleased; RELEASED in 0.67.0).**
 The second half of the stale-resume bug: `/sink-the-ship` loaded `~/.claude/skills/sink-the-ship`
@@ -2808,7 +2820,7 @@ every row moved up one.
 | # | Item | Old # | Why this position |
 |---|---|---|---|
 | 1 | **Codebase X-ray, as an MCP tool** - X1 blast radius and X2 tripwire on edit shipped in 0.29.0; X14 map on arrival shipped in 0.32.0; X19 X-ray brief shipped in 0.34.0; X20 brief on the board shipped in 0.35.0 (repo on the line in 0.36.0); X15 writes from any tool shipped in 0.37.0; X16 incremental refresh shipped in 0.38.0; X17 symbol graph (Python) shipped in 0.39.0; X-ray tuned for the agent, with the lean X11 test ledger, shipped in 0.40.0; X3 scar tissue shipped in 0.41.0; X4 history + X6 blind spots shipped in 0.42.0 (X4 drift: board row 6); X22 docs map shipped in 0.45.0 (hook surfaces released in 0.49.0); X23 cross-repo links shipped in 0.46.0, in the hooks in 0.47.0; removed-key readers in the edit note shipped in 0.48.0; X21 symbols on the brain owed | 19 | Every sail since 2026-10-26 has gone here. A 21-part roadmap (X1-X21) in its section below |
-| 2 | **A calibration ledger** - design approved 2026-12-03; takes migration 025 | 14 | New tables, so a migration. Follows X3: the lean X11 ledger (0.40.0) already records predictions, so it scores real data from day one |
+| 2 | **A calibration ledger** - design approved 2026-12-03; takes the next free migration (025 went to the claims re-read) | 14 | New tables, so a migration. Follows X3: the lean X11 ledger (0.40.0) already records predictions, so it scores real data from day one |
 | 3 | Governance bands - approved for slice 1 only 2026-12-03: rank, pre-fill or hide pending decisions, never auto-apply. Slice 1 (the read-only band table: `memory_dream` `bands`, `gingugu dream bands`) released in 0.63.0 (#237); next slice 2, `list` sorted by band. **Blocked on data, measured 2026-12-07:** the brain holds 49 decided proposals (13 accepted, 36 rejected), every one from a single sitting on 2026-09-04, and 26 pending; nothing has been staged since 2026-09-11, because the dream pass has no schedule on the brain host (no cron, timer or cron.d entry: the schedule did not move when the brain did). Schedule it there and decide the queue before slices 2-4 | 6 | Standalone, but needs fresh decisions: the record is one afternoon three months old |
 | 4 | **Paraphrase question set + lexical/semantic arbitration** - labels now recorded at write time (`query_acts`, migration 022, released in 0.43.0); the hook/MCP session-id mismatch that left the user's own prompts unlabelled is fixed (2026-12-03), so collect, then measure. **Measured 2026-12-07:** 23 more queries labelled in four days (18 recall/search, 3 context, 1 hook), still far short of the ~100 non-verbatim needed (projection about 2027-01 to 2027-03). The prompt hook barely contributes: since 0.61, 7 of 62 hook queries returned any memory and none was acted on - whether that hit rate is right is an open question | 9, 5 | Built from the queries `query_log` has been recording since #89; arbitration needs this set to be measured on |
 | 5 | **A referee for rival memory tools** | 17 | Only a fair comparison once 4 exists |
