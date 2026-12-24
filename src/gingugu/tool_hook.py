@@ -43,7 +43,7 @@ def enabled() -> bool:
     return os.environ.get("MEMORY_TRIPWIRES", "on").lower() not in ("0", "off", "false")
 
 
-def _state_path(db_path: Path, session_id: str) -> Path:
+def state_path(db_path: Path, session_id: str) -> Path:
     # Its own file beside the prompt hook's: each hook rewrites its file whole,
     # so sharing one would let either erase the other's state.
     from .subagent_hook import safe_session
@@ -53,13 +53,13 @@ def _state_path(db_path: Path, session_id: str) -> Path:
 
 def load_tripped(db_path: Path, session_id: str) -> set[str]:
     try:
-        return set(json.loads(_state_path(db_path, session_id).read_text()).get("tripped", []))
+        return set(json.loads(state_path(db_path, session_id).read_text()).get("tripped", []))
     except (OSError, ValueError):
         return set()
 
 
 def save_tripped(db_path: Path, session_id: str, ids: set[str]) -> None:
-    path = _state_path(db_path, session_id)
+    path = state_path(db_path, session_id)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"tripped": sorted(ids), "updated": time.time()}))

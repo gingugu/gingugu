@@ -555,7 +555,7 @@ UserPromptSubmit event  →  .claude/hooks/user_prompt_recall.py (pure stdlib)
       → strip_affect(): greetings/interjections/emoji removed, because they
         carry REGISTER and the corpus is full of reflections written in the
         user's own voice. Matching voice is the dominant false positive.
-      → recall_pick.pick: production search() over crow + <MEMORY_PERSONA, if set> + <project_name(cwd): the folder, or a worktree's main checkout>
+      → recall_pick.pick: production search() over crow + <MEMORY_PERSONA, if set> + <project_name(cwd): the repo root's folder, or a worktree's main checkout>
           (namespaces_for: crow, then persona, then the repo, deduped; a
           malformed MEMORY_PERSONA is ignored; any name the CLIENT's grant
           cannot read is dropped - hook_grant.client_grant: what the client's
@@ -569,7 +569,8 @@ UserPromptSubmit event  →  .claude/hooks/user_prompt_recall.py (pure stdlib)
           superseded resolved to their head, as in any search
       → walk the hits, SKIPPING pinned (already loaded unconditionally at
         session start, so injecting one pays twice), non-actionable types
-        (`context`) and anything already injected this session
+        (`context`) and anything already injected this session (the list is
+        cleared at compaction, below)
       → the first remaining hit is injected only if its composite score >=
         score_bar (DEFAULT_SCORE_BAR 0.836; MEMORY_RECALL_HOOK_SCORE_BAR);
         otherwise nothing. Top-1 only
@@ -668,7 +669,7 @@ PreToolUse event  →  .claude/hooks/pre_tool_tripwire.py (pure stdlib)
           see "X-ray of a shell command's writes (X15)" below
       → MEMORY_TRIPWIRES=off: skip memory tripwires (not the X-ray above)
       → namespaces_for(cwd) (narrowed by the client's grant; [] → exit before any lookup)
-      → load_tripwires(crow + <persona> + <project_name(cwd): the folder, or a worktree's main checkout>)   read-only SQLite
+      → load_tripwires(crow + <persona> + <project_name(cwd): the repo root's folder, or a worktree's main checkout>)   read-only SQLite
           skips deprecated and superseded memories; pinned ones DO trip
           (a pin loaded at session start is not in front of the agent now)
       → matching: tool_pattern FULL-matched against the tool name,
@@ -685,12 +686,17 @@ PreToolUse event  →  .claude/hooks/pre_tool_tripwire.py (pure stdlib)
         stopped a call; ids recorded in the state file; one query_log row
         (tool='tripwire', query = the matched text, result_ids = memory ids)
   → the re-issued call finds its memory already tripped and passes
+
+SessionStart, source "compact"  →  .claude/hooks/session_start.py
+  → `gingugu hook compact` (compact_hook): delete this session's recall and
+    tripwire lists in hook-sessions/, so a memory whose text compaction dropped
+    can surface or deny again; the board:<session> list stays; prints nothing
 ```
 
 **Deny, not inject.** A `PreToolUse` `additionalContext` is delivered next to
 the tool *result*, after the call ran, so it cannot warn in time. Denying is the
 only way to speak first; the retry passing keeps the block to one interruption
-per memory per session. Misses are not logged (the hook runs on every tool
+per memory per session (again after a compaction). Misses are not logged (the hook runs on every tool
 call), and every failure exits 0 silently, which is the normal permission flow.
 X-ray denies are not logged to `query_log` (memory trips still are).
 In remote mode the brain runs `load_tripwires` and the client matches the
@@ -699,9 +705,7 @@ rules it returns (see **Hooks in remote mode**).
 Matching is pure regex: no encoder, no model judgment, since a risky command
 and a harmless one can read alike to an embedding. `memory_tripwire` manages
 the rows (`add` / `list` / `remove`) and `test` is a dry run of the same
-matching that never denies and never logs. Accepted v1 limitation: after
-context compaction the memory may drop out of context while suppression still
-counts it as shown.
+matching that never denies and never logs.
 
 ## X-ray map on arrival (PostToolUse)
 

@@ -67,6 +67,7 @@ AI client (Claude Code / Cursor / Windsurf / …)
    `board_watch_remote`, `board_watch_emit` (the `gingugu board watch` wake-up command; see Key
    Decisions), `board_hook` (board mail for the prompt hook; see Key Decisions), `board_tasks` (claim and done, re-exported by `board`), `board_common` (limits, the post query and `row()` that `board` and `board_inbox` share, so they do not import each other), `board_inbox` (the inbox query: newest window or `since` cursor, re-exported by `board`), `cli_usage` (the top-level help text), `tui` (the CLI's keygen show, music and plain fallback; human-facing commands only - see Key Decisions), `minion_fence`, `subagent_hook` and `subagent_warmup` (see Warm minions),
    `recall_pick` (the recall pipeline the local hook and `/hook/recall` share),
+   `compact_hook` (`gingugu hook compact`: clears the recall and tripwire already-shown lists after compaction),
    `hook_remote` + `hook_remote_flows` and `serve_hooks` (see Remote mode; `serve_hooks` also serves `POST /hook/scars` for X3, owner-only, answered by `xray/scar_query`), `hook_grant`
    (the client's `MEMORY_GRANT` as the hooks apply it), `credential_cli` (`gingugu
    credential list|delete|exec`: the vault by hand, for a person at a terminal; `exec` is `credential_exec`), `dream_cli` + `dream_remote` + `dream_bands_cli` (`gingugu dream` and
@@ -279,7 +280,7 @@ AI client (Claude Code / Cursor / Windsurf / …)
 
   `recall_pick.pick` runs production `search()` over the prompt and injects
   the top hit that is not pinned, not `context` and not already shown this
-  session, when its composite score clears `DEFAULT_SCORE_BAR` (0.836), with
+  session (a list compaction clears), when its composite score clears `DEFAULT_SCORE_BAR` (0.836), with
   `prompt_hook.py` as the entry point and `recall_gate.py` holding the pure
   pieces (length floor, affect and notification stripping, the config). For a persona agent the entry point
   also checks board mail on every prompt, before the length gate (`board_hook`,
@@ -2035,9 +2036,10 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   and in remote mode the brain calls it inside `/hook/tripwires` while the
   client matches the returned rules (see **Remote mode**). Every
   failure exits 0 silently, which is the normal permission flow, and each trip
-  is logged to `query_log` as `tool='tripwire'`. Accepted v1 limitation: after
-  context compaction the memory may drop out of context while suppression still
-  counts it as shown. The same hook also carries the X-ray edit check, a
+  is logged to `query_log` as `tool='tripwire'`. Compaction drops the memory's text
+  but keeps the session id, so the shipped SessionStart hook (`source: compact`)
+  runs `gingugu hook compact` (`compact_hook.py`), which clears this list and the
+  prompt hook's; board mail keeps its own, since a post shown again reads as new. The same hook also carries the X-ray edit check, a
   second deny on its own switch (see the Codebase X-ray: tripwire on edit
   decision).
 - **The agent board is its own pair of tables, and the author is never an

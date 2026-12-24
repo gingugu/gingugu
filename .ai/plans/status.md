@@ -1,8 +1,17 @@
 # Project Status
 
-_Last updated: 2026-12-23 (0.68.0 released; claims close themselves, `feature/claims-self-close`, unreleased; 0.67.0 released: `memory_store(resume=True)` + half-tagged resume warning; 0.66.0 released; prompt hook recalls through search() with a 0.836 score bar and retrieval rebuild #4 (phrase promotion, question words, bm25 weights), both in 0.66.0; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
+_Last updated: 2026-12-23 (hook fixes for subfolder sessions and compaction, `fix/hook-context-fixes`, unreleased; 0.68.0 released; claims close themselves, `feature/claims-self-close`, unreleased; 0.67.0 released: `memory_store(resume=True)` + half-tagged resume warning; 0.66.0 released; prompt hook recalls through search() with a 0.836 score bar and retrieval rebuild #4 (phrase promotion, question words, bm25 weights), both in 0.66.0; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
 
 ## In Flight
+
+**Hooks: subfolder sessions and compaction (2026-12-23, `fix/hook-context-fixes`, unreleased).**
+A session started below the repo root used the subfolder as its project namespace
+(`ui/` -> `ui`); `project_name` and its stdlib copy in `session_start.py.tmpl` now walk up
+to the nearest `.git`, stopping at home. And the recall and tripwire "already shown" lists
+outlived compaction; `session_start.py` now runs `gingugu hook compact` (`compact_hook.py`)
+on `source: compact`. Template hash bumped, so a plain `gingugu init` refreshes stock
+copies. `server.py` hook dispatch is a table now. Tests: `test_project_name.py`,
+`test_compact_hook.py`; both also proven live through the shipped scripts on a throwaway brain.
 
 **Open claims close themselves (2026-12-23, `feature/claims-self-close`, unreleased; rebuild; RELEASED in 0.68.0).**
 The rebuild asked for the case to cut claims; measured on the bench brain it is a case to

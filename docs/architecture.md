@@ -68,6 +68,7 @@ graph LR
     end
 
     subgraph Claude Code Hooks
+        CH[SessionStart, after compaction<br/>gingugu hook compact<br/>clears the already-shown lists]
         PH[UserPromptSubmit<br/>gingugu hook prompt]
         Y[PreToolUse<br/>gingugu hook tool<br/>tripwires · X-ray · minion fence · checkout guard · big-delete gate]
         PO[PostToolUse<br/>gingugu hook read · hook bash · hook edit<br/>X-ray map on arrival · shell writes · after an edit]
@@ -498,7 +499,8 @@ at the moment it acts.
 Read by the `PreToolUse` hook (`gingugu hook tool`), which denies the first
 matching call per session per memory and logs the trip to `query_log`
 (`tool='tripwire'`). Per-session suppression lives beside the DB in
-`hook-sessions/tripwires-<session_id>.json`, not in SQLite. The X-ray edit
+`hook-sessions/tripwires-<session_id>.json`, not in SQLite, and is cleared after a
+compaction (`gingugu hook compact`). The X-ray edit
 check keeps four more entries there: `xray-graph-<sha16(root)>.json` (the import
 graph, cached per repo by fingerprint, shared with the map-on-arrival hook),
 `xray-parse-<sha16(root)>.json` (each file's parse, cached by content so a rebuild
@@ -2444,7 +2446,8 @@ to check a pattern before relying on it. Errors are structured, never raised.
 
 At run time the `PreToolUse` hook denies the first matching call per session
 per memory, with the memory's title and summary as the reason and "re-issue
-unchanged to pass"; the re-issued call passes. `mcp__gingugu__*` tools never
+unchanged to pass"; the re-issued call passes. After a compaction it can deny once
+more, since the memory's text is gone. `mcp__gingugu__*` tools never
 trip, so a bad tripwire can always be repaired. Inside a subagent the same hook
 runs the minion fence first, which does deny the write tools of the inherited
 `mcp__gingugu__*` server (see warm minions). `MEMORY_TRIPWIRES=off` disables
@@ -3021,7 +3024,8 @@ src/gingugu/
 │   # ── Involuntary recall (UserPromptSubmit) + tripwires (PreToolUse) ──
 ├── recall_gate.py          # Pure half: length floor, affect stripping, GateConfig, DEFAULT_SCORE_BAR; select() is the old gate (bench only)
 ├── recall_sweep.py         # connect_readonly(), sqlite_uri(); the old gate's cosine sweep + BM25 lexical matches (bench only)
-├── project_name.py         # project_name(cwd): the folder, or a git worktree's main checkout (read from its .git file)
+├── project_name.py         # project_name(cwd): the repo root's folder, or a git worktree's main checkout (read from its .git file)
+├── compact_hook.py         # gingugu hook compact: after compaction, clears what this session was already shown
 ├── prompt_hook.py          # gingugu hook prompt: the entry point; board mail on every prompt, then recall; log_prompt() is its one write
 ├── hook_grant.py           # the client's grant (its servers' publications + MEMORY_GRANT) applied to hook namespaces and warm-up
 ├── client_grants.py        # each server publishes its grant + ancestor chain; hooks read the ones meeting them

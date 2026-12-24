@@ -1024,8 +1024,9 @@ It installs:
   the memory startup contract into context *every session*. This is the key
   advantage: unlike a rules file (which is **not** guaranteed to be loaded into
   context), a hook fires every time, so the protocol is always present. The
-  project namespace is derived from the repo's folder name automatically (in a git
-  worktree, the main checkout's folder).
+  project namespace is derived from the repo's folder name automatically, from any
+  subfolder too (in a git worktree, the main checkout's folder). After compaction it
+  also lets memories already shown this session surface again.
   A folder name that is not a plain name (letters, digits, `.`, `_`, `-`,
   starting with a letter or digit, up to 64 chars) is left out of the
   session-start contract, which then loads `crow` (and the persona) only.
@@ -1040,8 +1041,8 @@ It installs:
   and at most one memory arrives - the top hit, only when its score clears a
   bar measured on 600 real prompts (0.836; `MEMORY_RECALL_HOOK_SCORE_BAR`
   moves it). Pinned memories are skipped (they already load every session), so
-  are `context` reflections and anything surfaced already this session, and a
-  superseded memory arrives as its replacement. A harness notice (a
+  are `context` reflections and anything surfaced already this session (until
+  compaction drops it from context), and a superseded memory arrives as its replacement. A harness notice (a
   `<task-notification>` for a finished background command or a monitor event, or
   an `<agent-message>` carrying a background subagent's report) is not a prompt:
   it is stripped before the search. Every prompt long enough to
@@ -1056,7 +1057,8 @@ It installs:
   should not go unchallenged (a tag written into a commit, a merge of a stacked
   PR). Triggers are plain regexes over the tool name and its input, with no
   model judging relevance. The first matching call in a session is denied once,
-  with the memory as the reason; re-issue it unchanged and it passes. Your
+  with the memory as the reason; re-issue it unchanged and it passes. After a
+  compaction it can be denied once more, since the memory has left context. Your
   memory tools never trip, so a bad tripwire can always be fixed. (Inside a
   subagent the minion fence still denies their write tools - that is a separate
   check, not a tripwire.) Each trip is recorded in `query_log`. Set `MEMORY_TRIPWIRES=off` to disable memory tripwires.
