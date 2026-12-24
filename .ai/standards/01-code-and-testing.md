@@ -122,6 +122,10 @@
 - **Integration tests** for end-to-end MCP flows (store → recall → context;
   store → relate → recall include_related).
 - Run `uv run pytest -n auto` green before opening a PR.
+- A CI job annotated "not acquired by Runner" never got a machine, usually macOS.
+  `rerun-unstarted.yml` re-runs it, up to 5 times, when nothing else in the run
+  failed; a run with a real failure is never retried, and a fork's PR needs a
+  person to re-run it
 - CI matrix: ubuntu/macos/windows × Python 3.11–3.13 — cross-platform claims must
   be backed by green CI on all three OSes, not just local.
 - **A test asserting current behavior is not evidence the behavior is right.**
