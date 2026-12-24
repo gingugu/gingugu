@@ -3119,7 +3119,8 @@ src/gingugu/
 Dev-only tooling lives at the repo root and never ships in the wheel: `bench/`
 (the golden-set retrieval benchmark, plus `bench/v2/`: LLM-graded tracks mined from a frozen brain,
 a judge-free unique-phrase probe track, a LongMemEval adapter and `context_payload.py`, which replays real `memory_context` calls and reports payload size and resume delivery), `scripts/` (`release.py`, `fleet.py`, `cli_demo.py` (plays every
-CLI effect and the loop), and `live_rig.py`, which runs this checkout's hook doorway, hook and server live in a
+CLI effect and the loop), `rerun_unstarted.py` (CI only: re-runs a job GitHub never gave a
+machine), and `live_rig.py`, which runs this checkout's hook doorway, hook and server live in a
 throwaway Claude Code project on a scratch brain) and `ui/` (the Memory Explorer source,
 whose built bundle is what `webui.py` serves).
 

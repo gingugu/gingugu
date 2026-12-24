@@ -33,7 +33,7 @@
 
 ## Tech Stack
 
-- **Python** `>=3.11`; CI: lint once; tests in parallel (`-n logical`) on ubuntu × 3.11/3.12/3.13, macos × 3.13, windows × 3.11 in two shards (`tests/sharding.py`)
+- **Python** `>=3.11`; CI: lint once; tests in parallel (`-n logical`) on ubuntu × 3.11/3.12/3.13, macos × 3.13, windows × 3.11 in two shards (`tests/sharding.py`). `rerun-unstarted.yml` + `scripts/rerun_unstarted.py` re-run a CI run, up to 5 times, when all that failed is a job GitHub never gave a machine (arm64 macOS shortage, actions/runner-images#15291)
 - **MCP** Python SDK 2.x (`mcp>=2.3,<3`, `MCPServer`); **stdio** (default) + **streamable HTTP**
   (`gingugu serve`, via `starlette` + `uvicorn`); **httpx2** (the SDK only takes httpx2
   clients and auth) + **anyio** for the remote-mode proxy and the hooks; **psutil** for
@@ -230,7 +230,8 @@ Run: `uv run python -m bench [--db <real-brain.db>]`.
 (roll it out to every machine), `cli_demo.py` (plays every CLI effect and the loop with a
 canned sample: `--party N`, `--ladder`, `--capture FILE`) and `live_rig.py` (a throwaway Claude Code project that runs this
 checkout's doorway, hook and server on a scratch brain: `--headless PROMPT`,
-`--mode`, `--credentials`; for watching a hook change work live).
+`--mode`, `--credentials`; for watching a hook change work live). `rerun_unstarted.py` is
+run by CI, not by hand (see the CI line under Tech Stack).
 
 `bench/probes.py` generates a labelled probe set from a real brain
 (`--generate-probes <out>`), for measuring retrieval against **template

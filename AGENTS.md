@@ -251,7 +251,8 @@ tests/               → pytest suites (unit + integration MCP flows)
 scripts/             → release.py (cut a release; stamps status.md In Flight entries), fleet.py (roll it out to every machine),
                        cli_demo.py (plays every CLI effect and the loop),
                        live_rig.py (this checkout's doorway, hook and server live in a
-                       throwaway Claude Code project on a scratch brain)
+                       throwaway Claude Code project on a scratch brain),
+                       rerun_unstarted.py (CI only: re-runs a job GitHub never gave a machine)
 ```
 
 ---
