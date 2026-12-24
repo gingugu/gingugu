@@ -1,10 +1,17 @@
 # Project Status
 
-_Last updated: 2026-12-23 (hook fixes for subfolder sessions and compaction, `fix/hook-context-fixes`, unreleased; 0.68.0 released; claims close themselves, `feature/claims-self-close`, unreleased; 0.67.0 released: `memory_store(resume=True)` + half-tagged resume warning; 0.66.0 released; prompt hook recalls through search() with a 0.836 score bar and retrieval rebuild #4 (phrase promotion, question words, bm25 weights), both in 0.66.0; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
+_Last updated: 2026-12-24 (X-ray records cleared at compaction, `fix/xray-compaction`, unreleased; hook fixes for subfolder sessions and compaction, #260, unreleased; 0.68.0 released; claims close themselves, `feature/claims-self-close`, unreleased; 0.67.0 released: `memory_store(resume=True)` + half-tagged resume warning; 0.66.0 released; prompt hook recalls through search() with a 0.836 score bar and retrieval rebuild #4 (phrase promotion, question words, bm25 weights), both in 0.66.0; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
 
 ## In Flight
 
-**Hooks: subfolder sessions and compaction (2026-12-23, `fix/hook-context-fixes`, unreleased).**
+**X-ray speaks again after compaction (2026-12-24, `fix/xray-compaction`, unreleased).**
+X-ray's per-session claims outlived compaction like the recall and tripwire lists did, so a
+file read before one counted as seen and a blind edit of it passed in silence.
+`gingugu hook compact` now also calls `xray/shown.forget`: 14 told-once kinds cleared, 3
+working-state kinds kept (`xray-repos`, `xray-bash`, `xray-build`). A test fails when a new
+claim prefix is in neither list. No template change. Tests: `test_xray_compaction.py`.
+
+**Hooks: subfolder sessions and compaction (2026-12-23, `fix/hook-context-fixes`, merged in #260, unreleased).**
 A session started below the repo root used the subfolder as its project namespace
 (`ui/` -> `ui`); `project_name` and its stdlib copy in `session_start.py.tmpl` now walk up
 to the nearest `.git`, stopping at home. And the recall and tripwire "already shown" lists

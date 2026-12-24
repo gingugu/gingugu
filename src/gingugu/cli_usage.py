@@ -57,9 +57,9 @@ Usage:
   gingugu hook subagent        Warm minions: reads a SubagentStart event and
                                injects the memories the subagent's grant can
                                read. Wired by `gingugu init`; not run by hand.
-  gingugu hook compact         After compaction: forgets which memories and
-                               tripwires this session was shown, so they can
-                               surface again. Run by the SessionStart hook.
+  gingugu hook compact         After compaction: forgets which memories,
+                               tripwires and X-ray notes this session was
+                               shown, so they can surface again. Run by the SessionStart hook.
   gingugu hook read            X-ray map on arrival: reads a PostToolUse event
                                (Read/Grep/Glob); the first read in a repo gets a
                                map, each source file its import neighbourhood.

@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   but kept the "already shown" lists, so both stayed quiet about something the agent could
   no longer see. The SessionStart hook now clears them after compaction, through
   `gingugu hook compact`. Run `gingugu init` in each repo to refresh the hook.
+- **X-ray speaks again after compaction.** It says each thing once per session, and its
+  records outlived compaction too, so an edit of a file read before one passed as if the
+  file were still in view. The same `gingugu hook compact` now clears them: an edit of an
+  imported file not read since is stopped once more, and the repo map, file neighbourhoods,
+  edit notes and the board post's range reminder can return.
 
 ---
 

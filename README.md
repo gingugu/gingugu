@@ -1026,7 +1026,7 @@ It installs:
   context), a hook fires every time, so the protocol is always present. The
   project namespace is derived from the repo's folder name automatically, from any
   subfolder too (in a git worktree, the main checkout's folder). After compaction it
-  also lets memories already shown this session surface again.
+  also lets memories and X-ray notes already shown this session surface again.
   A folder name that is not a plain name (letters, digits, `.`, `_`, `-`,
   starting with a letter or digit, up to 64 chars) is left out of the
   session-start contract, which then loads `crow` (and the persona) only.
@@ -1066,7 +1066,8 @@ It installs:
   file (Python, TypeScript/JavaScript, Go, Terraform) that other files import, which this session
   never read and never wrote - is denied once, with its direct importers, how far a
   change reaches and the nearest tests, plus the scar tissue for that file (see below);
-  re-issue the edit and it passes. An edit of a
+  re-issue the edit and it passes. After a compaction every file counts as unread
+  again, and each X-ray note below that comes once per session can come once more. An edit of a
   file already read gets a note after it instead (`gingugu hook edit`, see below), with
   no extra scar friction, since its scars came with the read. It reads your checkout
   locally; only the scar lookup can ask a remote brain. Set
