@@ -1,10 +1,11 @@
 """``gingugu hook compact`` - forget what this session was already shown.
 
-The prompt hook injects a memory once per session and a tripwire denies once per
-session, because the memory is then in context. Compaction drops that text but
-keeps the session id, so without this both stay quiet about a memory the agent
-can no longer see. Claude Code fires SessionStart with ``source: compact`` when
-it is done, and the shipped ``session_start.py`` passes that payload here.
+The prompt hook injects a memory once per session, a tripwire denies once per
+session and X-ray says each thing once per session, because the text is then in
+context. Compaction drops that text but keeps the session id, so without this all
+three stay quiet about something the agent can no longer see. Claude Code fires
+SessionStart with ``source: compact`` when it is done, and the shipped
+``session_start.py`` passes that payload here.
 
 Board mail keeps its list: a post shown again would read as a new one, and it is
 still in the inbox. Never raises and never prints: SessionStart output goes into
@@ -19,8 +20,9 @@ from pathlib import Path
 
 
 def forget_shown(db_path: Path, session_id: str) -> None:
-    """Drop the session's recall and tripwire lists; the next hook starts them afresh."""
+    """Drop the session's recall, tripwire and X-ray records; the next hook starts afresh."""
     from . import prompt_hook, tool_hook
+    from .xray import shown
 
     for path in (
         prompt_hook.state_path(db_path, session_id),
@@ -29,7 +31,8 @@ def forget_shown(db_path: Path, session_id: str) -> None:
         try:
             path.unlink(missing_ok=True)
         except OSError:
-            pass  # one list that will not go must not keep the other
+            pass  # one list that will not go must not keep the rest
+    shown.forget(db_path.parent / "hook-sessions", session_id)
 
 
 def main() -> int:

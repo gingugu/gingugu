@@ -690,7 +690,10 @@ PreToolUse event  →  .claude/hooks/pre_tool_tripwire.py (pure stdlib)
 SessionStart, source "compact"  →  .claude/hooks/session_start.py
   → `gingugu hook compact` (compact_hook): delete this session's recall and
     tripwire lists in hook-sessions/, so a memory whose text compaction dropped
-    can surface or deny again; the board:<session> list stays; prints nothing
+    can surface or deny again; and X-ray's told-once claim directories
+    (xray/shown.py TOLD), so a file read before it is a blind edit after it.
+    Kept: the board:<session> list and X-ray's working state (xray-repos,
+    xray-bash, xray-build). Prints nothing
 ```
 
 **Deny, not inject.** A `PreToolUse` `additionalContext` is delivered next to
@@ -777,7 +780,8 @@ own `xray: <range>`. The receiver renders the brief from its own checkout:
 ```
 sender: board post with no `xray:` line, from a branch ahead of the default branch
   → pre_tool_tripwire.py passes the board post (main thread too)
-  → gingugu hook tool → board_nudge.check → deny once per session with the exact line
+  → gingugu hook tool → board_nudge.check → deny once per session (again after a
+    compaction) with the exact line
 post body → board_brief.ref_in: first `xray:` line, ref alone on it, <= 200 chars,
   brief._check_range gate (else no brief)
   → attach(body, cwd): MEMORY_XRAY_BOARD off → nothing
