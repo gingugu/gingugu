@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A session started in a subfolder loads its repo's memory.** The project namespace came
+  from the folder the session started in, so `myrepo/ui` asked for a namespace called `ui`.
+  It is now the repo root's folder name from anywhere inside the repo. A dotfiles repo in
+  the home directory names only home itself. If you kept memories under a subfolder's name
+  on purpose, name that namespace explicitly to reach them.
+- **Memories shown before compaction can surface again.** The prompt hook shows a memory
+  once per session and a tripwire stops a call once per session. Compaction dropped the text
+  but kept the "already shown" lists, so both stayed quiet about something the agent could
+  no longer see. The SessionStart hook now clears them after compaction, through
+  `gingugu hook compact`. Run `gingugu init` in each repo to refresh the hook.
+
 ---
 
 ## [0.68.0] - 2026-12-23

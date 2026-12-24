@@ -79,29 +79,29 @@ def _state_dir(db_path: Path) -> Path:
     return db_path.parent / "hook-sessions"
 
 
+def state_path(db_path: Path, session_id: str) -> Path:
+    from .subagent_hook import safe_session
+
+    return _state_dir(db_path) / f"{safe_session(session_id)}.json"
+
+
 def load_suppressed(db_path: Path, session_id: str) -> set[str]:
     """Ids already injected in this session.
 
-    Without this a memory that matches a topic re-surfaces on every turn about
-    that topic, which is how an unrequested signal turns into a stutter and
-    trains the reader to skip the block entirely.
+    Without this a memory re-surfaces on every turn about its topic, a stutter
+    that trains the reader to skip the block. Compaction empties it (``compact_hook``).
     """
-    from .subagent_hook import safe_session
-
-    path = _state_dir(db_path) / f"{safe_session(session_id)}.json"
     try:
-        return set(json.loads(path.read_text()).get("injected", []))
+        return set(json.loads(state_path(db_path, session_id).read_text()).get("injected", []))
     except (OSError, ValueError):
         return set()
 
 
 def save_suppressed(db_path: Path, session_id: str, ids: set[str]) -> None:
-    from .subagent_hook import safe_session
-
     directory = _state_dir(db_path)
     try:
         directory.mkdir(parents=True, exist_ok=True)
-        (directory / f"{safe_session(session_id)}.json").write_text(
+        state_path(db_path, session_id).write_text(
             json.dumps({"injected": sorted(ids), "updated": time.time()})
         )
         _prune(directory)
@@ -136,7 +136,7 @@ def namespaces_for(cwd: str) -> list[str]:
     """The global namespace, this agent's persona if set, then this repo's -
     less any the client's ``MEMORY_GRANT`` cannot read.
 
-    Same derivation the SessionStart hook uses: the directory name, so the
+    Same derivation the SessionStart hook uses: the repo's folder name, so the
     hook is portable into any repo without configuration. The grant is the
     one the client's own MCP calls are fenced to; applying it here keeps a
     fenced client's recall inside the same fence. A grant that cannot be
