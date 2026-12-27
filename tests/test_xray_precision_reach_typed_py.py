@@ -32,6 +32,8 @@ real hop (``via``), never a type mentioned only in an annotation.
 
 from __future__ import annotations
 
+import sys
+
 import pytest
 
 from gingugu.xray import surface_tool
@@ -144,6 +146,15 @@ def test_guard_an_unannotated_function_stays_untyped(tmp_path, env):
 
 # --- 2. properties -------------------------------------------------------------------
 
+# ``class C[T]:`` parses only on Python 3.12+, and X-ray reads a file with the interpreter
+# it runs on. 3.11 gets the same generic class spelled the older way.
+_GENERIC_CLASS = (
+    "class HttpRepo[C, R]:\n"
+    if sys.version_info >= (3, 12)
+    else "from typing import Generic, TypeVar\nC = TypeVar('C')\nR = TypeVar('R')\n"
+    "class HttpRepo(Generic[C, R]):\n"
+)
+
 MEALIE = {
     "app/__init__.py": "",
     "app/repo.py": (
@@ -155,8 +166,8 @@ MEALIE = {
     ),
     "app/mixins.py": (
         "from app.repo import RepositoryGeneric\n"
-        "class HttpRepo[C, R]:\n"
-        "    repo: RepositoryGeneric\n"
+        + _GENERIC_CLASS
+        + "    repo: RepositoryGeneric\n"
         "    def __init__(self, repo: RepositoryGeneric) -> None:\n"
         "        self.repo = repo\n"
         "    def get_one(self, item_id):\n"
