@@ -61,12 +61,13 @@ AI client (Claude Code / Cursor / Windsurf / …)
    `xray/` (Codebase X-ray: `scan` + `extract` + `lang/` (one adapter per language: `python`
    on `ast` with `resolve`; `typescript` + `ts_*` + `jsonc` and `golang` on tree-sitter; `terraform` + `terraform_parse` + `terraform_lambda` on a dependency-free `.tf`/`.tftest.hcl` scan) +
    `model` + `local` + `parse_cache` + `resolve_walk` on the client, `validate` +
-   `rank` + `store` on the brain, plus `hook_common` (shared hook state and graph cache), `edit_hook` (edit-time check), `tool_xray` (the PreToolUse X-ray decision, apart from `tool_hook`), `bash_hook` + `bash_state` (X15: a shell command's writes get their X-ray; the repos a session touched) and `read_hook` (map on arrival), `brief` (X19: changed files by rank + combined blast, local only; CLI `xray_cli`), `symbols_walk` + `symbols` (X17: the symbol graph - per-file definition/binding/call/type records, resolved to call edges; client only, cached beside the graph; the Python walker and the shared model, `symbols.merge` joins every adapter's share), the TS/JS and Go symbol modules under `lang/` (`ts_symbols_walk`, `ts_symbols_types`, `ts_symbols_valid`, `ts_exports` - specifier resolution and barrel following, `ts_symbols`; `go_symbols_walk`, `go_symbols_valid`, `go_symbols`; `symbols_guard` - a linker that raises costs only its language's call graph), `edit_symbols` (X17: the tripwire's `Edit lands in` lines), `callers_tool` (X17: `code_xray` `callers`, local only), `edit_note` (the PostToolUse note after an edit: cross-file callers of the definitions touched, nearest tests), `literals` (who still reads a key an Edit/MultiEdit removed: a `git grep` text match, labelled as such, never an import edge), `ledger` + `ledger_runs` (X11 lean: X-ray's test predictions vs test-runner failures - pytest, vitest, jest, npm/pnpm/yarn/bun test, go test, gotestsum - local; `gingugu xray score`), `board_nudge` (X20 sender: asks a board post from a branch ahead of the default branch for its range, once per session, from `gingugu hook tool`), `board_brief` (X20: the brief a board post's `xray:` line asks for, rendered on the receiver), `repo_id` (X20: a checkout's identity and where the repo a post names is checked out here), `scar_query` (X3, brain side: an FTS5 phrase match on a file's basename in one project namespace, bug/decision/architecture/fact/pattern only; never sees a checkout) + `scars` (X3, client side: resolves a hit's path tokens against the checkout's source files, ranks by type weight over files named, reads only the repo's own namespace, never `crow`; derived at read time, no table, no migration; appended to the read neighbourhood and the blind-edit deny), `history` (X4: git log summarized as churn, author counts and co-changed pairs, cached by HEAD), `hotspots` (X4 hotspots + coupling, X6 blind spots; pure), `history_tool` (`code_xray` `history`/`blindspots`, local only), `variants` + `variants_tool` (`code_xray` `variants`: drift between sibling checkouts that are flavours of this repo; local only; names and counts), `drift` + `drift_diff` + `drift_tool` (X4: `code_xray` `drift`, two commits' graphs - a past one read from git objects by `scan.read_tree` - in a separate union parse cache; cycles, rank, areas and deltas; local only), `docs_map` + `docs_text` + `docs_cites` + `docs_tool` + `docs_hook` (X22: the reverse index from a file to the docs that cite it, here and in sibling checkouts; `code_xray` `docs`, local only; the hooks read a per-repo summary), `env_scan` + `env_hcl` (Terraform blocks under any env-named key, through `merge(`) + `env_map` + `env_tool` + `env_hook` (X7a: env vars as edges, client only; `code_xray` `env`), `file_facts` (the per-file cache plumbing `env_map` and `table_map` share) + `table_scan` + `table_map` + `table_tool` + `table_hook` (X7c: DB tables as edges, client only; `code_xray` `tables`), `dep_scan` + `dep_manifests` + `dep_imports` + `dep_tool` + `dep_locks` + `dep_render` + `dep_reach` + `dep_reach_hand` + `dep_reach_render` + `dep_reach_tool` + `dep_map` + `dep_facts` + `dep_hook` + `dep_manifest_hook` (X8a: third-party packages as edges, imported and declared; X8c: compromise reach for `symbol=<package>`; X8d: hook lines + per-file import cache; X8b: lockfile versions, transitive count, via and depth; client only; `code_xray` `deps`), `surface_catalog` + `surface_records` + `surface_link` + `surface` + `surface_tool` (X7d: the attack-surface map, entry points and the sinks they reach through the X17 call graph, client only; `code_xray` `surface`), with `symbols_model` (the symbol model and its cache form) and the per-language entry and built-SQL walks `surface_walk_py`, `surface_lambda_py` (AWS Lambda handlers by signature), `lang/ts_surface_walk`, `lang/go_surface_walk`, the class-view, regex and Next.js route readers `surface_class_py`, `surface_regex_py`, `lang/ts_surface_next`, `route_join` + `route_map` + `route_tool` + `route_show` + `route_hook` (X7b: the routes this repo serves joined to the calls that reach them, client only; `code_xray` `routes`) and the `links/` package (X23: zero-config cross-repo links - what each checkout provides and mentions, joined into links, `shared` hosts and a cross-repo ripple; `code_xray` `links`, local only), the hook side that builds the graph itself and never
+   `rank` + `store` on the brain, plus `hook_common` (shared hook state and graph cache), `edit_hook` (edit-time check), `shown` (the per-session records compaction clears, and the working state it keeps), `tool_xray` (the PreToolUse X-ray decision, apart from `tool_hook`), `bash_hook` + `bash_state` (X15: a shell command's writes get their X-ray; the repos a session touched) and `read_hook` (map on arrival), `brief` (X19: changed files by rank + combined blast, local only; CLI `xray_cli`), `symbols_walk` + `symbols` (X17: the symbol graph - per-file definition/binding/call/type records, resolved to call edges; client only, cached beside the graph; the Python walker and the shared model, `symbols.merge` joins every adapter's share), the TS/JS and Go symbol modules under `lang/` (`ts_symbols_walk`, `ts_symbols_types`, `ts_symbols_valid`, `ts_exports` - specifier resolution and barrel following, `ts_symbols`; `go_symbols_walk`, `go_symbols_valid`, `go_symbols`; `symbols_guard` - a linker that raises costs only its language's call graph), `edit_symbols` (X17: the tripwire's `Edit lands in` lines), `callers_tool` (X17: `code_xray` `callers`, local only), `edit_note` (the PostToolUse note after an edit: cross-file callers of the definitions touched, nearest tests), `literals` (who still reads a key an Edit/MultiEdit removed: a `git grep` text match, labelled as such, never an import edge), `ledger` + `ledger_runs` (X11 lean: X-ray's test predictions vs test-runner failures - pytest, vitest, jest, npm/pnpm/yarn/bun test, go test, gotestsum - local; `gingugu xray score`), `board_nudge` (X20 sender: asks a board post from a branch ahead of the default branch for its range, once per session, from `gingugu hook tool`), `board_brief` (X20: the brief a board post's `xray:` line asks for, rendered on the receiver), `repo_id` (X20: a checkout's identity and where the repo a post names is checked out here), `scar_query` (X3, brain side: an FTS5 phrase match on a file's basename in one project namespace, bug/decision/architecture/fact/pattern only; never sees a checkout) + `scars` (X3, client side: resolves a hit's path tokens against the checkout's source files, ranks by type weight over files named, reads only the repo's own namespace, never `crow`; derived at read time, no table, no migration; appended to the read neighbourhood and the blind-edit deny), `history` (X4: git log summarized as churn, author counts and co-changed pairs, cached by HEAD), `hotspots` (X4 hotspots + coupling, X6 blind spots; pure), `history_tool` (`code_xray` `history`/`blindspots`, local only), `variants` + `variants_tool` (`code_xray` `variants`: drift between sibling checkouts that are flavours of this repo; local only; names and counts), `drift` + `drift_diff` + `drift_tool` (X4: `code_xray` `drift`, two commits' graphs - a past one read from git objects by `scan.read_tree` - in a separate union parse cache; cycles, rank, areas and deltas; local only), `docs_map` + `docs_text` + `docs_cites` + `docs_tool` + `docs_hook` (X22: the reverse index from a file to the docs that cite it, here and in sibling checkouts; `code_xray` `docs`, local only; the hooks read a per-repo summary), `env_scan` + `env_hcl` (Terraform blocks under any env-named key, through `merge(`) + `env_map` + `env_tool` + `env_hook` (X7a: env vars as edges, client only; `code_xray` `env`), `file_facts` (the per-file cache plumbing `env_map` and `table_map` share) + `table_scan` + `table_map` + `table_tool` + `table_hook` (X7c: DB tables as edges, client only; `code_xray` `tables`), `dep_scan` + `dep_manifests` + `dep_imports` + `dep_tool` + `dep_locks` + `dep_render` + `dep_reach` + `dep_reach_hand` + `dep_reach_render` + `dep_reach_tool` + `dep_map` + `dep_facts` + `dep_hook` + `dep_manifest_hook` (X8a: third-party packages as edges, imported and declared; X8c: compromise reach for `symbol=<package>`; X8d: hook lines + per-file import cache; X8b: lockfile versions, transitive count, via and depth; client only; `code_xray` `deps`), `surface_catalog` + `surface_records` + `surface_link` + `surface` + `surface_tool` (X7d: the attack-surface map, entry points and the sinks they reach through the X17 call graph, client only; `code_xray` `surface`), with `symbols_model` (the symbol model and its cache form) and the per-language entry and built-SQL walks `surface_walk_py`, `surface_lambda_py` (AWS Lambda handlers by signature), `lang/ts_surface_walk`, `lang/go_surface_walk`, the class-view, regex and Next.js route readers `surface_class_py`, `surface_regex_py`, `lang/ts_surface_next`, `route_join` + `route_map` + `route_tool` + `route_show` + `route_hook` (X7b: the routes this repo serves joined to the calls that reach them, client only; `code_xray` `routes`) and the `links/` package (X23: zero-config cross-repo links - what each checkout provides and mentions, joined into links, `shared` hosts and a cross-repo ripple; `code_xray` `links`, local only), the hook side that builds the graph itself and never
    touches the brain; see Key Decisions), `proxy_xray` (the proxy's local half of `code_xray`), `stale` (tool answers say so when a newer gingugu is installed than the process runs; see Key Decisions),
    `board_watch` +
    `board_watch_remote`, `board_watch_emit` (the `gingugu board watch` wake-up command; see Key
    Decisions), `board_hook` (board mail for the prompt hook; see Key Decisions), `board_tasks` (claim and done, re-exported by `board`), `board_common` (limits, the post query and `row()` that `board` and `board_inbox` share, so they do not import each other), `board_inbox` (the inbox query: newest window or `since` cursor, re-exported by `board`), `cli_usage` (the top-level help text), `tui` (the CLI's keygen show, music and plain fallback; human-facing commands only - see Key Decisions), `minion_fence`, `subagent_hook` and `subagent_warmup` (see Warm minions),
    `recall_pick` (the recall pipeline the local hook and `/hook/recall` share),
+   `compact_hook` (`gingugu hook compact`: clears the recall, tripwire and X-ray already-shown records after compaction),
    `hook_remote` + `hook_remote_flows` and `serve_hooks` (see Remote mode; `serve_hooks` also serves `POST /hook/scars` for X3, owner-only, answered by `xray/scar_query`), `hook_grant`
    (the client's `MEMORY_GRANT` as the hooks apply it), `credential_cli` (`gingugu
    credential list|delete|exec`: the vault by hand, for a person at a terminal; `exec` is `credential_exec`), `dream_cli` + `dream_remote` + `dream_bands_cli` (`gingugu dream` and
@@ -169,7 +170,8 @@ AI client (Claude Code / Cursor / Windsurf / …)
   two repos (migration 005;
   migration 006 re-runs the backfill for DBs stranded at v5; migration 007
   re-derives everything under the corrected extractor; migration 009 re-derives
-  again for the `unverified` state below).
+  again for the `unverified` state below; migration 025 for repo short names and
+  clause-bound state).
   The prose is immutable history - a memory that said "PR #10 open" was correct
   when written - so resolution is recorded in the claim row rather than by
   editing the text. This is the primitive whose absence produced 160 distinct
@@ -201,6 +203,19 @@ AI client (Claude Code / Cursor / Windsurf / …)
   preserving `resolved_*`. That is the opposite of `claim_sync.sync_claims`,
   which drops resolution because it runs when a memory's *prose* changed and a
   stale resolution pointer would be worse than none.
+
+  **Closing is derived, not stored** (2026-12-23). `claim_closing.py` closes an
+  open claim when a later memory in the namespace records the ref resolved, or a
+  live newer memory supersedes its own. Rejected: writing `resolved_by` at store
+  time, which would need undo logic on every edit, deprecation and delete of the
+  settling memory. It rests on a precise "resolved", so `claim_state.py`
+  reads the ref's own clause and settles every doubt against it; the old
+  90-character window took any "released" nearby. "Later" is the claim rows'
+  `created_at`, which `sync_claims` keeps for a statement the old text already
+  made: a memory's `updated_at` would let a tag edit re-date an old outcome.
+  Short names come from the store's own namespaces, never a roster in code, and
+  only the last word or the initials: any other word of a name ("on" in
+  `team-on-call-notes`) matched ordinary prose.
 
   The read side lives in `claim_queries.py`: the `memory_stats.claims` backlog
   enumeration and the `claim_filter()` predicate behind
@@ -256,33 +271,35 @@ AI client (Claude Code / Cursor / Windsurf / …)
   requesting it. That inverts the usual precision/recall trade-off, because
   the result is injected rather than returned, and injected context carries
   the authority of the system instead of the tentativeness of a search hit.
-  A miss is free; a false positive misleads. Every stage is therefore a
-  rejection.
+  A miss is free; a false positive misleads, so the hook injects at most one
+  memory and only above a measured bar.
 
   It is the first of two hook-driven paths. **Tripwires** are the second: a
   `PreToolUse` hook that reacts to what the agent is about to *do* rather than
   to what the user typed (see Key Decisions).
 
-  The split is `recall_gate.py` (pure arithmetic, no I/O, unit-testable
-  without a brain) and `recall_sweep.py` (everything that touches the world),
-  with `prompt_hook.py` as the entry point. For a persona agent the entry point
+  `recall_pick.pick` runs production `search()` over the prompt and injects
+  the top hit that is not pinned, not `context` and not already shown this
+  session (a list compaction clears), when its composite score clears `DEFAULT_SCORE_BAR` (0.836), with
+  `prompt_hook.py` as the entry point and `recall_gate.py` holding the pure
+  pieces (length floor, affect and notification stripping, the config). For a persona agent the entry point
   also checks board mail on every prompt, before the length gate (`board_hook`,
   see Key Decisions). The same seam as `graph_stats` and
   `size_stats`: the decision and its evidence are separable, so separate them.
 
-  The load-bearing idea is the **margin**, not the threshold. An absolute bar
-  admitted enough candidates that the 3-memory cap was doing the selecting,
-  and a threshold that only ever truncates is not filtering. Comparing each
-  hit to the median of its own sweep makes the test relative and self-scaling.
-  Pinned and superseded memories are excluded in SQL rather than scored: the
-  first already loads unconditionally every session, and the second is
-  knowledge the store has itself recorded as replaced.
+  Until 2026-12 the hook ran its own cosine sweep, BM25 confirm and gate
+  (bar 0.78, margin 0.15 over the sweep median, cap 3), so no retrieval change
+  reached it. `bench/v2/hook_sweep.py` measured both on 600 real prompts,
+  time-boxed to when each was asked: no re-tune of the gate beat `search()`
+  top-1 behind a score bar at any noise level (74 prompts served a right
+  answer at 42% precision vs 25 at 28%). The bar is a number on one formula,
+  so the pick uses the default weights and decay whatever the config says.
+  The relevance term is rank-relative, so a prompt with no true match can
+  still clear it on a small, fresh brain; an `inferred` memory rarely can.
+  Pinned memories are skipped (they load every session); superseded ones
+  arrive as their replacement, as in any search.
 
-  `bench/gate.py` exists because the unit tests cannot answer whether the
-  thresholds are the right ones - only a real corpus against a real brain can,
-  and neither belongs in a public repo. Harness committed, corpus not.
-
-  The sweep stays read-only. The hook's one write is `log_prompt`, called after
+  The search stays read-only. The hook's one write is `log_prompt`, called after
   selection and before the early return so a prompt that surfaced nothing is
   still a row: it records the affect-stripped prompt and the ids actually
   injected to `query_log` (`tool='hook'`) over its own short write connection
@@ -402,7 +419,8 @@ read-only suggest half against the write half - to keep both under the
 - **`memory_context` serves the resume note by identity, and budgets the payload.**
   `context_resume.find_resumes` picks each loaded namespace's resume note (tags `resume`
   AND `start-here`; the newest live head of its supersedes chain; newest head per
-  namespace wins) and the response carries it in full as `resume: {namespace: memory}`,
+  namespace wins; written by `memory_store(resume=True)`, which adds both tags and the
+  `supersedes` edge to the current head, and a `resume`-only note gets a `resume_warning`) and the response carries it in full as `resume: {namespace: memory}`,
   even under `compact`, always present (`{}` when none). Every candidate and served head
   is removed from the ranked `memories` (slots are not refilled). `max_chars` (default
   40,000; `<= 0` is an error) fits the JSON payload: drop `namespace_id`, cap tags at 5,
@@ -841,7 +859,8 @@ A subagent gets its own fenced brain and arrives already knowing the task.
 - **Codebase X-ray: tripwire on edit (X2, v0.29.0; blind-only since the X-ray tuning).**
   A blind Edit/Write/MultiEdit - of a source file an X-ray adapter parses that other files
   import, with no X14 read claim and no own write this session - is denied once per file
-  per Claude Code session, in `gingugu hook tool`. *Why blind-only*: the agent that uses
+  per Claude Code session (a compaction clears both claims and the "shown" one, since the
+  text they stand for is gone; `xray/shown.py`), in `gingugu hook tool`. *Why blind-only*: the agent that uses
   it re-issued every deny of a file it had just read without reading the reason; the
   import blast was already in front of it from the read neighbourhood. An informed edit
   gets the post-edit note (`xray/edit_note`, PostToolUse `gingugu hook edit`) instead:
@@ -869,7 +888,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   definition) and `xray-shown-<session>/` (one claim file per shown file, created atomically
   with `O_EXCL` so parallel hooks cannot lose a record); owner-only 0600,
   swept after 7 days untouched (the parse cache too). *Silent by construction*: a file
-  already read or written this session, a file nothing imports, a new file, a file no adapter parses, a path outside a git repo, a
+  already read or written this session (since its last compaction), a file nothing imports, a new file, a file no adapter parses, a path outside a git repo, a
   missing session id or any failure passes; it denies only once its "shown"
   state is saved, so a failed write can never block an edit forever. File
   names with control characters are quoted in the deny text. Own switch
@@ -1362,7 +1381,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   `board_brief.CLIPPED`, inside the budget. Unknown ref: one short line; no cwd or not a
   repo: one line naming `gingugu xray brief --range <ref>`; never raises, so a brief cannot cost the mail. The line may name the repo first, `xray: <repo> <range>` (the sender's nudge stamps its origin as `owner/name`): the receiver then uses its cwd only if that checkout is the repo, else `<root>/<name>` across the `MEMORY_XRAY_REPOS` roots, then `<root>/<group>/<name>`, under `MEMORY_XRAY_REPOS` or the usual folders (`~/GIT`, `~/src`, `~/code`, ...), and only a checkout whose origin matches. (`xray/repo_id`: the repo is another agent's text, so it is gated - `[A-Za-z0-9._-]`, at most one `/`, no leading `.`/`-`, no `..` - before it is part of a path; no glob, no walk; a cwd in another repo is never used.) The sender's half
   (`xray/board_nudge`, from `gingugu hook tool`; the tripwire doorway passes a
-  main-thread board `post` through to it) denies once per session a board post
+  main-thread board `post` through to it) denies once per session (again after a compaction) a board post
   from a branch ahead of the default branch that names no range, with the exact
   line to add (`xray: <repo> <base>..<branch>`) -
   shipped in the hook `init` already wires, so every install gets it, where a
@@ -1676,6 +1695,15 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   ate it (caught on a copy of a real `~/.claude/CLAUDE.md`). `init` may rewrite
   the same file earlier in the run, so `harness` reads it first and backs up
   that pre-run original.
+- **`harness` also retires a user-level `sink-the-ship` skill**
+  (`harness_user_skills.py`). A skill in `~/.claude/skills/` overrides a repo's
+  skill of the same name, and gingugu installs `sink-the-ship` per project only
+  (`init --path ~` skips it), so an orphan from an older install shadowed every
+  repo's copy and nothing refreshed it. A stock copy (current or any `SHIPPED`
+  previous fingerprint) moves to `~/.claude/gingugu-retired/skills/` on a plain
+  run; one carrying our marker but edited moves only with `--force`; one we never
+  wrote is kept and reported. A move, never a delete; symlinks are skipped, and an
+  earlier retirement is never overwritten (`.1`, `.2`).
 - **`harness --migrate` / `--prune` move a repo off the older per-event kit in
   two steps, because a running Claude Code session keeps calling the hooks it
   started with and a missing script blocks the prompt.** `--migrate`
@@ -1812,7 +1840,8 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   MRR +0.015 [+0.008, +0.021], real prompts +0.033 [+0.017, +0.051], Track D
   -0.008, LongMemEval flat within CIs. (3) `BM25_WEIGHTS` (2, 1, 2) in the
   keyword pool only: A/B/C nDCG@10 +0.008 [+0.005, +0.011], R@10 +0.011, Track D
-  -0.018; involuntary recall's sweep keeps unweighted bm25. Whole stack vs
+  -0.018 (involuntary recall, then on its own sweep, kept unweighted bm25; it now
+  goes through `search()`). Whole stack vs
   0.65.0: A/B/C MRR +0.0164, nDCG@10 +0.0205, R@10 +0.0194; Track D MRR 0.463 ->
   0.538; LongMemEval all@10 0.811 -> 0.811; p50 +2.2 ms, p90 +4.4 ms.
   Rejected, recorded as dead fixes: #11 scoring beyond-cohort entrants on pieces;
@@ -2008,9 +2037,11 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   and in remote mode the brain calls it inside `/hook/tripwires` while the
   client matches the returned rules (see **Remote mode**). Every
   failure exits 0 silently, which is the normal permission flow, and each trip
-  is logged to `query_log` as `tool='tripwire'`. Accepted v1 limitation: after
-  context compaction the memory may drop out of context while suppression still
-  counts it as shown. The same hook also carries the X-ray edit check, a
+  is logged to `query_log` as `tool='tripwire'`. Compaction drops the memory's text
+  but keeps the session id, so the shipped SessionStart hook (`source: compact`)
+  runs `gingugu hook compact` (`compact_hook.py`), which clears this list, the
+  prompt hook's and X-ray's told-once records (`xray/shown.py`; the touched repos, Bash
+  snapshots and unfinished-build markers stay, being true whatever the agent remembers); board mail keeps its own, since a post shown again reads as new. The same hook also carries the X-ray edit check, a
   second deny on its own switch (see the Codebase X-ray: tripwire on edit
   decision).
 - **The agent board is its own pair of tables, and the author is never an

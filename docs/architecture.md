@@ -68,6 +68,7 @@ graph LR
     end
 
     subgraph Claude Code Hooks
+        CH[SessionStart, after compaction<br/>gingugu hook compact<br/>clears the already-shown lists]
         PH[UserPromptSubmit<br/>gingugu hook prompt]
         Y[PreToolUse<br/>gingugu hook tool<br/>tripwires · X-ray · minion fence · checkout guard · big-delete gate]
         PO[PostToolUse<br/>gingugu hook read · hook bash · hook edit<br/>X-ray map on arrival · shell writes · after an edit]
@@ -151,7 +152,7 @@ graph LR
     N -->|grant-scoped| H
     M -->|each tool call: fence first| Y
     A -->|each prompt| PH
-    PH -->|local: read-only sweep| H
+    PH -->|local: read-only search| H
     PH -->|remote brain: recall| U
     Y -->|remote brain: rules, trips| U
     Y -->|remote brain: scar tissue| U
@@ -183,7 +184,7 @@ The `PreToolUse` path is the other client-side entry: Claude Code runs
 `gingugu hook tool` before every tool call, it reads `tripwires` and, on a
 match, denies the call once with the memory as the reason and logs the trip to
 `query_log`. It also denies a blind edit of a source file (Python, TypeScript/JavaScript,
-Go, Terraform) that other files import - one this session never read or wrote - once, with its direct
+Go, Terraform) that other files import - one this session never read or wrote since its last compaction - once, with its direct
 importers, reach and nearest tests (the X-ray), plus the scar tissue for that file
 (the repo's bug, decision and architecture memories that name it): the graph
 is built locally from the checkout and never touches the brain (only the scar lookup can,
@@ -498,7 +499,8 @@ at the moment it acts.
 Read by the `PreToolUse` hook (`gingugu hook tool`), which denies the first
 matching call per session per memory and logs the trip to `query_log`
 (`tool='tripwire'`). Per-session suppression lives beside the DB in
-`hook-sessions/tripwires-<session_id>.json`, not in SQLite. The X-ray edit
+`hook-sessions/tripwires-<session_id>.json`, not in SQLite, and is cleared after a
+compaction (`gingugu hook compact`). The X-ray edit
 check keeps four more entries there: `xray-graph-<sha16(root)>.json` (the import
 graph, cached per repo by fingerprint, shared with the map-on-arrival hook),
 `xray-parse-<sha16(root)>.json` (each file's parse, cached by content so a rebuild
@@ -509,7 +511,9 @@ more directories: `xray-map-<session>/` (the repo map, once per session),
 `xray-read-<session>/` (one claim per file whose neighbourhood was shown) and
 `xray-build-<session>/` (a marker so a graph build that never finished is not
 retried that session); the note after an edit adds `xray-edit-<session>/` (one claim
-per definition noted). All owner-only, swept after 7 days. The test ledger,
+per definition noted). Other X-ray notes keep claim directories of the same shape. All
+owner-only, swept after 7 days; a compaction clears the session's told-once ones and
+keeps its working state (`xray-build`, `xray-repos`, `xray-bash`). The test ledger,
 `xray-ledger.jsonl`, sits one level up, beside `hook-sessions/`, so the sweep never
 takes it; it rotates to `.1` past 5 MB instead.
 
@@ -708,7 +712,7 @@ Two candidate pools are pulled **independently** for a query:
   (`chunking.QUERY_STOPWORDS`, kept only when nothing else is left), so "what did
   we say about X" or "how many X" searches for X rather than matching every
   memory on its prose. BM25 weights the columns title 2, content 1, about 2 (this
-  pool only; involuntary recall's sweep stays unweighted). The top 200 FTS rows
+  pool only; involuntary recall goes through this search, so it gets them too). The top 200 FTS rows
   are read before the pool is cut, and a row holding every adjacent word pair of
   the query verbatim moves ahead of the rest (BM25 order kept inside each group;
   `phrase_rank.py`), so "where did we say X Y Z" finds the memory that says it.
@@ -942,7 +946,8 @@ a mechanism rather than asserting a status:
   own subject - a PR number, a branch - so they need only the quoting filter.
 - **A PR the claims ledger has settled does not flag.** `open-pr-reference`
   (and `unmerged-branch`, when the branch is named with its PR) stays quiet when every PR/MR in the match is settled in that memory's
-  `memory_claims` rows (the prose says resolved, or the claim was reconciled),
+  `memory_claims` rows (the prose says resolved, or the claim is closed, by hand
+  or by itself),
   and a settled PR is not a named agent for `waiting-on`. Without this, "PR
   #47 open" is accurate history that re-flagged every 14 days forever: a write
   only advances the clock. A ref the ledger does not hold still flags.
@@ -997,8 +1002,9 @@ before the code was written:
 
 - **Refs are not globally unique.** `gingugu#12` and `platform-infra#12`
   are different objects, and memories routinely cite another repo's PRs.
-  Qualification is URL, then a repo named beside the ref, then the namespace's
-  `default_repo`. Unqualifiable refs are dropped rather than guessed. That
+  Qualification is URL, then a repo named beside the ref (in full, or by a short
+  name: the last word of a known repo's name or its capital initials, when only
+  one known repo answers to it, or the namespace's own repo is among those that do), then the namespace's `default_repo`. Unqualifiable refs are dropped rather than guessed. That
   namespace default is load-bearing: in-text qualification alone yields 26
   claims and **zero** usable contradictions, versus 145 and 10 with it - people
   write "PR #20" in their own repo's namespace. Contradiction detection is
@@ -1023,12 +1029,28 @@ before the code was written:
   `superseded` are therefore excluded from the resolved vocabulary, and negation
   lookbehinds stop "NOT merged yet" from reading as resolved - which would
   invert the claim, the worst available failure. Nothing counts inside quotes or
-  backticks: a memory citing `"PR #30 open"` is describing the phrase.
+  backticks: a memory citing `"PR #30 open"` is describing the phrase. A state
+  word counts only inside the ref's own clause, and one after the ref beats one
+  before it: "PR #5 open; widget v0.1.45 RELEASED" says open. "closed" and
+  "released" count only beside the ref, "deleted" never, and "not been merged" is
+  open (`claim_state.py`).
+
+**A claim closes itself.** An open claim reads as closed once a later memory in
+its namespace records the ref resolved, or a newer live memory supersedes the
+one making it. `claim_closing.py` holds that rule as one SQL condition, and it is
+evaluated on read, never written: correct, deprecate or delete the memory that
+settled a claim and the claim is open again. "Later" compares when each
+text first said so (the claim rows' `created_at`, which an unrelated edit does
+not move), so "PR #10 open again"
+written after "PR #10 closed" stays open and is listed as `contradicted`.
+Measured on a 6,354-memory brain, 284 of 340 open claims had been closed by hand,
+and the brain already held the answer for 211 of them.
 
 **The write-time hook.** `memory_store` / `memory_update` return
 `contradicted_memories` when the write resolves a ref another memory still calls
-open. That is the cheapest moment to reconcile - the caller is already thinking
-about that exact PR - and it needs no sweep and no protocol. The key is omitted
+open. `closed: true` on an entry means that claim now reads as closed and needs no
+follow-up; `false` means this outcome is the older statement. A claim another
+memory had already closed is not listed. The key is omitted
 rather than empty when there is nothing to report, so the hint stays cheap to
 ignore. Extraction is best-effort throughout: a failure logs and is swallowed,
 never breaking a write.
@@ -1036,7 +1058,7 @@ never breaking a write.
 **The reconciliation loop:**
 
 ```text
-memory_stats(review_limit=100)     -> claims { open, open_actionable, resolved,
+memory_stats(review_limit=100)     -> claims { open, open_actionable, self_closed, resolved,
                                                unverified, contradicted, sample[] }
 memory_search(claims="open")       -> the backlog with full bodies
 memory_search(claims="unverified") -> refs named but never resolved in prose
@@ -1051,7 +1073,7 @@ caller to compare it against `len(sample)` and conclude rows went missing.
 
 The sample deliberately did **not** enumerate at first: it listed the
 contradicted subset alone, on the reasoning that a contradiction is the only
-*machine-answerable* entry. That reasoning was sound and the result was still
+*machine-answerable* entry (those now close themselves). The result was
 unusable - a namespace could report five open claims and offer no way to learn
 which five, so a real sweep had to query SQLite by hand. A count without an
 enumeration is a dead end wearing a metric's clothes.
@@ -1117,6 +1139,11 @@ Store a new memory with full metadata.
   `suggested_relations`, a non-blocking hint of up to 3 memories with moderate
   topical overlap (score ≥ 0.3) that aren't already related, worth examining for
   a directional relationship; disable for bulk imports
+- `resume` (optional, default `false`) - store the namespace's session-end
+  resume note: adds the `resume` and `start-here` tags and relates the new note
+  `supersedes` the current resume (found before the insert). The response's
+  `resume` is `{"supersedes": <id>|null}`. Without it, a note tagged `resume`
+  but not `start-here` gets a `resume_warning`: `memory_context` will not serve it
 
 **Hint bands.** `similar_memories` flags merge candidates (high overlap).
 `suggested_relations` surfaces memories worth *examining* for a relationship
@@ -1241,7 +1268,9 @@ resume note for each loaded namespace that has one, even under `compact`, `{}` w
 none. A resume note carries both tags `resume` and `start-here`; if it has been
 superseded, the newest live head of its chain is served (the head need not keep the
 tags), and the newest head per namespace wins. Every resume candidate and served head
-is removed from the ranked `memories`, without refilling the slot. Ranking could not
+is removed from the ranked `memories`, without refilling the slot. The write side is
+`memory_store(resume=True)`, which adds both tags and the `supersedes` edge itself:
+left to the writer, a sink note tagged `resume` alone was never served. Ranking could not
 find it: on 339 real session starts it was in the top 3 of 1.8% of loads (median
 position 38), and payloads reached 58.3K characters (0.9% past 50K); with `resume` and
 `max_chars` it was delivered 276/276 and the largest payload was 39,981.
@@ -1747,8 +1776,10 @@ Advisory only.
 
 It also includes a **`claims`** block - the state-claim backlog. `open` counts
 every unresolved claim, `open_actionable` excludes claims on deprecated
-memories, `resolved` counts closed ones, and `contradicted` is the subset a
-later memory in the same namespace already answered. `sample` enumerates the
+memories, `self_closed` counts the ones the brain settled without help (in no
+other count), `resolved` counts refs the prose itself calls resolved, and
+`contradicted` is the open subset an EARLIER memory in the namespace had already
+recorded as resolved. `sample` enumerates the
 backlog (`id`, `title`, `ref`, `contradicted`), contradicted entries first,
 under the same `review_limit` cap. See *State Claims* above for the loop.
 
@@ -1810,8 +1841,8 @@ filter/sort listing is not.
   instead of full content (same semantics as `memory_recall`'s compact mode)
 - `claims` (optional) — `open`, `contradicted`, or `unverified`. The first two
   restrict results to the state-claim backlog: memories still asserting a PR/MR
-  is open, or the subset a later memory in the same namespace already recorded
-  as resolved. `unverified` is a disjoint set and not a backlog — memories
+  is open, or the subset an earlier memory in the same namespace had recorded
+  as resolved. Claims that closed themselves are in neither. `unverified` is a disjoint set and not a backlog — memories
   naming a ref whose prose never says what became of it, most of them narrating
   work that already shipped. Composes with every other filter (and with
   `query`), so `claims="open", namespace="gingugu", sort_by="created"` is a
@@ -2417,7 +2448,8 @@ to check a pattern before relying on it. Errors are structured, never raised.
 
 At run time the `PreToolUse` hook denies the first matching call per session
 per memory, with the memory's title and summary as the reason and "re-issue
-unchanged to pass"; the re-issued call passes. `mcp__gingugu__*` tools never
+unchanged to pass"; the re-issued call passes. After a compaction it can deny once
+more, since the memory's text is gone. `mcp__gingugu__*` tools never
 trip, so a bad tripwire can always be repaired. Inside a subagent the same hook
 runs the minion fence first, which does deny the write tools of the inherited
 `mcp__gingugu__*` server (see warm minions). `MEMORY_TRIPWIRES=off` disables
@@ -2857,7 +2889,7 @@ src/gingugu/
 ├── proxy_vault.py          # Remote mode: the machine's credential vault, screened (reveal refused) and exposed as a server
 ├── proxy_vault_link.py     # Remote mode: runs that vault behind an in-memory MCP session so it can ask the user
 ├── proxy_xray.py           # Remote mode: code_xray reads the checkout here, asks the brain by fingerprint
-├── xray/                   # Codebase X-ray: scan, extract, model, lang/ (python + resolve on ast; typescript, ts_*, jsonc, golang, go_symbols* on tree-sitter; terraform, terraform_parse, terraform_lambda for `.tf`/`.tftest.hcl`), local (client); validate, rank, store (brain); hook_common (shared hook state + graph cache), edit_hook (PreToolUse X-ray), tool_xray (the PreToolUse X-ray decision, kept apart from tool_hook), bash_hook + bash_state (X15: a shell command's dirty-set snapshot and diff; the repos a session touched), read_hook (PostToolUse map on arrival), brief (changed files + combined blast), drift + drift_diff + drift_tool (X4: two commits' graphs from git objects via scan.read_tree, union parse cache, cycle/rank/area/delta math, local only), board_nudge (X20 sender: the first board post of a session from a branch ahead of the default branch, naming no range, is denied once with the exact `xray:` line), board_brief (X20: the brief a board post's `xray: <range>` line asks for, rendered on the receiver), repo_id (X20: a checkout's identity, and the local checkout an `xray: <repo> <range>` line names), resolve_walk + parse_cache (X16: content-only import records, the per-file parse cache), symbols_walk + symbols + symbols_mro + symbols_member + symbols_const + symbols_model (X17: the symbol graph - Python walker, linker and the shared model with its cache form, `merge` joins every adapter's share; client only), the TS/JS and Go symbol modules in lang/ (ts_symbols_walk, ts_symbols_types, ts_symbols_valid, ts_exports, ts_symbols; go_symbols_walk, go_symbols_valid, go_symbols; symbols_guard contains a linker's failure), edit_symbols (X17: the tripwire's `Edit lands in` lines), callers_tool (X17: `code_xray` `callers`, local only), unused_tool + unused_refs (`code_xray` `unused`, local only), summary (`summary=True` on any action), edit_note (the note after an edit), literals (who still reads a key an edit removed: `git grep` text matches, not import edges), ledger + ledger_runs (X11 lean: test predictions vs test-runner failures - pytest, vitest, jest, npm/pnpm/yarn/bun test, go test, gotestsum), scar_query (X3, brain side: an FTS5 phrase match on a file's basename in one project namespace), scars (X3, client side: resolves and ranks those hits against the checkout), history (X4: git log summarized as churn, author counts and co-changed pairs, cached by HEAD), hotspots (X4 hotspots + coupling, X6 blind spots, pure), history_tool (`code_xray` `history` / `blindspots`, local only), variants + variants_tool (`code_xray` `variants`: drift between flavour checkouts, local only), docs_map + docs_text + docs_cites + docs_tool + docs_hook (X22: which docs cite a file, here and in sibling checkouts; `code_xray` `docs`, local only), env_scan + env_py + env_hcl + env_map + env_tool + env_hook (X7a: env vars as edges, env_hcl reading Terraform blocks under any env-named key; `code_xray` `env`, local only), file_facts (the per-file fact cache env_map and table_map share), table_scan + table_map + table_tool + table_hook (X7c: DB tables as edges; `code_xray` `tables`, local only), dep_usage + dep_scan + dep_manifests + dep_imports + dep_locks + dep_render + dep_tool + dep_reach + dep_reach_hand + dep_reach_render + dep_reach_tool + dep_map + dep_facts + dep_hook + dep_manifest_hook (X8a-X8d: third-party packages, their lockfile depth, compromise reach and hook lines; `code_xray` `deps`, local only), surface_catalog + surface_records + surface_link + surface + surface_tool (X7d: the attack-surface map - entry points and the sinks they reach through the call graph; `code_xray` `surface`, local only) with surface_walk_py + surface_lambda_py (AWS Lambda handlers) + surface_const_py + surface_table_py (Python route constants; route tables, `http.server` handlers) and lang/ts_surface_walk + lang/go_surface_walk (the per-language entry and built-SQL walks), surface_route + surface_route_py + surface_class_py + surface_regex_py + lang/ts_surface_route + lang/ts_surface_next + lang/go_surface_route (each entry's method and route), surface_mounts + surface_mount_py + symbols_value + lang/ts_surface_mounts + lang/ts_mount_values + lang/go_surface_mounts + lang/go_symbols_value (routes across files: mount prefix chains), surface_hook (the `Surface:` read-hook lines and the edit note's before/after reach diff), surface_reach (the edit note's before graph), route_join + route_map + route_tool + route_show + route_hook (X7b: HTTP routes as edges - the served routes joined to the calls that reach them; `code_xray` `routes`, the `Routes:` read-hook line and the edit note, local only), links/ (X23: model + provides* + mentions* (incl. mentions_repos: a repo named outright; mentions_tf: git Terraform module sources as pins) + prose read a checkout into provided and mentioned names; index reads checkouts (8 threads) and cache holds the per-checkout facts; join + join_index (provider index and matchers) + ripple turn them into links, `shared` hosts and the cross-repo ripple; render + tool answer `code_xray` `links` and the brief's section, local only; inbound writes and reads the per-repo summaries the read hook and edit note use)
+├── xray/                   # Codebase X-ray: scan, extract, model, lang/ (python + resolve on ast; typescript, ts_*, jsonc, golang, go_symbols* on tree-sitter; terraform, terraform_parse, terraform_lambda for `.tf`/`.tftest.hcl`), local (client); validate, rank, store (brain); hook_common (shared hook state + graph cache), edit_hook (PreToolUse X-ray), shown (the per-session records a compaction clears), tool_xray (the PreToolUse X-ray decision, kept apart from tool_hook), bash_hook + bash_state (X15: a shell command's dirty-set snapshot and diff; the repos a session touched), read_hook (PostToolUse map on arrival), brief (changed files + combined blast), drift + drift_diff + drift_tool (X4: two commits' graphs from git objects via scan.read_tree, union parse cache, cycle/rank/area/delta math, local only), board_nudge (X20 sender: the first board post of a session from a branch ahead of the default branch, naming no range, is denied once with the exact `xray:` line), board_brief (X20: the brief a board post's `xray: <range>` line asks for, rendered on the receiver), repo_id (X20: a checkout's identity, and the local checkout an `xray: <repo> <range>` line names), resolve_walk + parse_cache (X16: content-only import records, the per-file parse cache), symbols_walk + symbols + symbols_mro + symbols_member + symbols_const + symbols_model (X17: the symbol graph - Python walker, linker and the shared model with its cache form, `merge` joins every adapter's share; client only), the TS/JS and Go symbol modules in lang/ (ts_symbols_walk, ts_symbols_types, ts_symbols_valid, ts_exports, ts_symbols; go_symbols_walk, go_symbols_valid, go_symbols; symbols_guard contains a linker's failure), edit_symbols (X17: the tripwire's `Edit lands in` lines), callers_tool (X17: `code_xray` `callers`, local only), unused_tool + unused_refs (`code_xray` `unused`, local only), summary (`summary=True` on any action), edit_note (the note after an edit), literals (who still reads a key an edit removed: `git grep` text matches, not import edges), ledger + ledger_runs (X11 lean: test predictions vs test-runner failures - pytest, vitest, jest, npm/pnpm/yarn/bun test, go test, gotestsum), scar_query (X3, brain side: an FTS5 phrase match on a file's basename in one project namespace), scars (X3, client side: resolves and ranks those hits against the checkout), history (X4: git log summarized as churn, author counts and co-changed pairs, cached by HEAD), hotspots (X4 hotspots + coupling, X6 blind spots, pure), history_tool (`code_xray` `history` / `blindspots`, local only), variants + variants_tool (`code_xray` `variants`: drift between flavour checkouts, local only), docs_map + docs_text + docs_cites + docs_tool + docs_hook (X22: which docs cite a file, here and in sibling checkouts; `code_xray` `docs`, local only), env_scan + env_py + env_hcl + env_map + env_tool + env_hook (X7a: env vars as edges, env_hcl reading Terraform blocks under any env-named key; `code_xray` `env`, local only), file_facts (the per-file fact cache env_map and table_map share), table_scan + table_map + table_tool + table_hook (X7c: DB tables as edges; `code_xray` `tables`, local only), dep_usage + dep_scan + dep_manifests + dep_imports + dep_locks + dep_render + dep_tool + dep_reach + dep_reach_hand + dep_reach_render + dep_reach_tool + dep_map + dep_facts + dep_hook + dep_manifest_hook (X8a-X8d: third-party packages, their lockfile depth, compromise reach and hook lines; `code_xray` `deps`, local only), surface_catalog + surface_records + surface_link + surface + surface_tool (X7d: the attack-surface map - entry points and the sinks they reach through the call graph; `code_xray` `surface`, local only) with surface_walk_py + surface_lambda_py (AWS Lambda handlers) + surface_const_py + surface_table_py (Python route constants; route tables, `http.server` handlers) and lang/ts_surface_walk + lang/go_surface_walk (the per-language entry and built-SQL walks), surface_route + surface_route_py + surface_class_py + surface_regex_py + lang/ts_surface_route + lang/ts_surface_next + lang/go_surface_route (each entry's method and route), surface_mounts + surface_mount_py + symbols_value + lang/ts_surface_mounts + lang/ts_mount_values + lang/go_surface_mounts + lang/go_symbols_value (routes across files: mount prefix chains), surface_hook (the `Surface:` read-hook lines and the edit note's before/after reach diff), surface_reach (the edit note's before graph), route_join + route_map + route_tool + route_show + route_hook (X7b: HTTP routes as edges - the served routes joined to the calls that reach them; `code_xray` `routes`, the `Routes:` read-hook line and the edit note, local only), links/ (X23: model + provides* + mentions* (incl. mentions_repos: a repo named outright; mentions_tf: git Terraform module sources as pins) + prose read a checkout into provided and mentioned names; index reads checkouts (8 threads) and cache holds the per-checkout facts; join + join_index (provider index and matchers) + ripple turn them into links, `shared` hosts and the cross-repo ripple; render + tool answer `code_xray` `links` and the brief's section, local only; inbound writes and reads the per-repo summaries the read hook and edit note use)
 ├── xray_cli.py             # `gingugu xray brief` (--range / --files / --path / --json), `gingugu xray drift` (--range / --path / --limit / --json), `gingugu xray history` (--files / --path / --limit / --json), `gingugu xray blindspots` (--path / --limit / --json), `gingugu xray docs` (--files / --path / --limit / --json), `gingugu xray links` (--files / --path / --limit / --json / --warm), `gingugu xray env` (--files / --path / --limit / --json), `gingugu xray tables` (--files / --path / --limit / --json), `gingugu xray deps` (--files / --package / --path / --limit / --json), `gingugu xray surface` (--files / --path / --limit / --json), `gingugu xray routes` (--files / --path / --limit / --json), `gingugu xray variants` (--files / --path / --limit / --json), `gingugu xray unused` (--files / --path / --limit / --json) and `gingugu xray score` (--json)
 ├── token_cli.py            # `gingugu token` CLI, incl. the `ssh-mint` forced command
 ├── remote.py               # `gingugu remote`: local (default) or a remote brain, per machine
@@ -2879,7 +2911,7 @@ src/gingugu/
 │   ├── db.py               # open_readonly: mode=ro, never migrates or creates
 │   ├── graph.py            # /info, /graph: light nodes, relations, tag edges
 │   ├── tag_edges.py        # IDF-weighted shared-tag edges (top-k per node, max_df 200)
-│   ├── detail.py           # /memory/<id>: body, tags, relations, claims, tripwires, access history
+│   ├── detail.py           # /memory/<id>: body, tags, relations, claims (a self-closed one shows `closed`), tripwires, access history
 │   ├── lens.py             # /search (score breakdown) + /stats (prune=False)
 │   └── events.py           # /events: access_log + query_log feed, cursor + replay
 ├── promote.py              # gingugu promote: local "gold" -> a central brain
@@ -2905,6 +2937,7 @@ src/gingugu/
 │   ├── harness_attribution.py # harness --attribution: commit/PR signature in user settings
 │   ├── harness_shipped.py  # Older harness template texts: refresh a stock copy, keep an edited one
 │   ├── harness_global.py   # User-level delegation block in ~/.claude/CLAUDE.md + docs/delegation.md
+│   ├── harness_user_skills.py # Moves a stale ~/.claude/skills/sink-the-ship aside (it overrides the repo's)
 │   ├── harness_claude_md.py # The harness block in a repo's CLAUDE.md
 │   ├── settings.py         # Non-destructive .claude/settings.json merge
 │   ├── shipped.py          # sha256 of every shipped hook + skill template; a stock old copy is refreshed
@@ -2991,14 +3024,15 @@ src/gingugu/
 ├── activity.py             # Heartbeat: when the brain was last USED, not last alive
 │
 │   # ── Involuntary recall (UserPromptSubmit) + tripwires (PreToolUse) ──
-├── recall_gate.py          # Decision half: pure arithmetic, built around refusing
-├── recall_sweep.py         # I/O half: read-only cosine sweep + BM25 lexical matches; sqlite_uri()
-├── project_name.py         # project_name(cwd): the folder, or a git worktree's main checkout (read from its .git file)
+├── recall_gate.py          # Pure half: length floor, affect stripping, GateConfig, DEFAULT_SCORE_BAR; select() is the old gate (bench only)
+├── recall_sweep.py         # connect_readonly(), sqlite_uri(); the old gate's cosine sweep + BM25 lexical matches (bench only)
+├── project_name.py         # project_name(cwd): the repo root's folder, or a git worktree's main checkout (read from its .git file)
+├── compact_hook.py         # gingugu hook compact: after compaction, clears what this session was already shown
 ├── prompt_hook.py          # gingugu hook prompt: the entry point; board mail on every prompt, then recall; log_prompt() is its one write
 ├── hook_grant.py           # the client's grant (its servers' publications + MEMORY_GRANT) applied to hook namespaces and warm-up
 ├── client_grants.py        # each server publishes its grant + ancestor chain; hooks read the ones meeting them
 ├── claude_trust.py         # whether Claude Code trusts a folder (untrusted-minion warning)
-├── recall_pick.py          # pick(): the recall pipeline shared by the local hook and /hook/recall
+├── recall_pick.py          # pick(): search() top-1 behind the score bar, shared by the local hook and /hook/recall
 ├── hook_remote.py          # hooks' transport to a remote brain: the keychain token for its URL, None on any failure
 ├── hook_remote_flows.py    # remote recall / warm-up / scars (X3) / tripwire rules (60s cache) / trip report; _sendable name filter
 ├── tripwire.py             # Tripwire matching (pure regex) + load_tripwires, the remote-brain seam
@@ -3024,9 +3058,11 @@ src/gingugu/
 │
 │   # ── Claims (checkable state assertions) ───────────────────────
 ├── claims.py               # Extracts repo-qualified PR/MR refs from prose
+├── claim_state.py          # What a ref's own clause says became of it
 ├── claim_qualify.py        # Decides which repo a bare ref names
 ├── ref_shape.py            # The PR/MR ref shape claims and review hints both build from
 ├── claim_sync.py           # Write path: persistence, contradiction, resolution
+├── claim_closing.py        # When an open claim is closed: by hand, or by what the brain holds
 ├── claim_queries.py        # Read path: backlog enumeration, shared filter, settled refs
 ├── claim_rederive.py       # Re-derivation that preserves resolution state
 │
@@ -3049,7 +3085,9 @@ src/gingugu/
 │   # ── MCP tool handlers (split to honor the 300-line limit) ─────
 └── handlers/
     ├── __init__.py         # Handler registry / dispatch table
-    ├── memory.py           # store / update; a stamped store routes to promote.store_promoted
+    ├── memory.py           # memory_store; a stamped store routes to promote.store_promoted
+    ├── update.py           # memory_update
+    ├── resume_store.py     # memory_store(resume=True): both tags + supersedes; half-tag warning
     ├── promote.py          # memory_promote: pick, net, copy here or push up the crew link
     ├── forget.py           # memory_forget; a hard delete takes `confirm`
     ├── hints.py            # Write-time similar + relation hints; memory_update's follow-ups
@@ -3081,7 +3119,8 @@ src/gingugu/
 Dev-only tooling lives at the repo root and never ships in the wheel: `bench/`
 (the golden-set retrieval benchmark, plus `bench/v2/`: LLM-graded tracks mined from a frozen brain,
 a judge-free unique-phrase probe track, a LongMemEval adapter and `context_payload.py`, which replays real `memory_context` calls and reports payload size and resume delivery), `scripts/` (`release.py`, `fleet.py`, `cli_demo.py` (plays every
-CLI effect and the loop), and `live_rig.py`, which runs this checkout's hook doorway, hook and server live in a
+CLI effect and the loop), `rerun_unstarted.py` (CI only: re-runs a job GitHub never gave a
+machine), and `live_rig.py`, which runs this checkout's hook doorway, hook and server live in a
 throwaway Claude Code project on a scratch brain) and `ui/` (the Memory Explorer source,
 whose built bundle is what `webui.py` serves).
 

@@ -2,8 +2,8 @@
 
 Claims are *stored* rows extracted from memory text, so improving the extractor
 changes nothing already on disk. Every fix to it therefore needs a migration
-whose whole job is to re-read prose that never changed. Five of them exist for
-that reason (005, 006, 007, 009, 010), and grouping them here keeps that shared
+whose whole job is to re-read prose that never changed. Six of them exist for
+that reason (005, 006, 007, 009, 010, 025), and grouping them here keeps that shared
 rationale in one place instead of repeating it down the version list.
 
 Migrations that change the schema's shape live in ``schema``; the registry that
@@ -229,5 +229,17 @@ def _migration_010_claim_qualification(conn: sqlite3.Connection) -> None:
     untouched and only the extractor improved, so ``resolved_state`` /
     ``resolved_by`` / ``resolved_at`` must survive. Measured on a 550-memory
     corpus this removes 66 rows and re-attributes 37, leaving 540 from 569.
+    """
+    claim_rederive.rederive_claims(conn)
+
+
+def _migration_025_claim_reading(conn: sqlite3.Connection) -> None:
+    """Re-derive claims: repo short names, and state read from the ref's own clause.
+
+    No DDL. "sidecar PR #103" now keys to the sidecar's repo, and a state word in
+    the next sentence no longer decides a ref. Claims close themselves from this
+    version on (``claim_closing``), so stored rows must carry the stricter
+    reading. Through ``claim_rederive`` as in 010, so closures recorded by hand
+    survive on every ref that keeps its key.
     """
     claim_rederive.rederive_claims(conn)

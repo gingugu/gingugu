@@ -1,0 +1,37 @@
+name: Re-run unstarted jobs
+
+# GitHub is short of arm64 macOS runners (actions/runner-images#15291) and cancels
+# a job that waits 15 minutes for one. This retries such a job, and only such a
+# job: scripts/rerun_unstarted.py says when. Delete both once the shortage ends.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write # re-run the jobs
+  checks: read # the annotation that says no runner took the job
+  contents: read # check out the script
+
+jobs:
+  rerun:
+    # The first attempt only: the script follows the later ones itself. Never a
+    # fork's run: its CI file is a stranger's, and a watcher holds a write token.
+    if: >-
+      github.event.workflow_run.conclusion != 'success' &&
+      github.event.workflow_run.run_attempt == 1 &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      # workflow_run holds a write token, so never check out the run's own commit:
+      # with no ref this is the default branch.
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Retry while no runner takes the job
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: python3 scripts/rerun_unstarted.py --repo "$GITHUB_REPOSITORY" --run "$RUN_ID"

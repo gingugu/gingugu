@@ -7,6 +7,7 @@ goes to stderr (see config.setup_logging).
 
 from __future__ import annotations
 
+import importlib
 import logging
 import os
 from collections.abc import Callable
@@ -22,6 +23,17 @@ from .namespaces import NamespaceManager
 from .storage import MemoryStore
 
 logger = logging.getLogger(__name__)
+
+# ``gingugu hook <event>`` -> the module whose main() reads that event on stdin.
+_HOOK_MODULES = {
+    "prompt": "prompt_hook",
+    "tool": "tool_hook",
+    "subagent": "subagent_hook",
+    "read": "post_tool_hook",
+    "bash": "post_tool_hook",
+    "edit": "post_tool_hook",
+    "compact": "compact_hook",
+}
 
 
 def build_server(transport: str = "stdio") -> MCPServer:
@@ -203,27 +215,11 @@ def main() -> None:
     if cmd == ["hook"]:
         # Runs on the user's keystroke via a Claude Code hook. Reads the event
         # payload on stdin; never raises, never blocks a prompt.
-        if sys.argv[2:3] == ["tool"]:
-            from .tool_hook import main as tool_hook_main
-
-            raise SystemExit(tool_hook_main())
-        if sys.argv[2:3] == ["subagent"]:
-            from .subagent_hook import main as subagent_hook_main
-
-            raise SystemExit(subagent_hook_main())
-        if sys.argv[2:3] in (["read"], ["bash"], ["edit"]):
-            from .post_tool_hook import main as post_tool_hook_main
-
-            raise SystemExit(post_tool_hook_main())
-        if sys.argv[2:3] != ["prompt"]:
-            print(
-                "gingugu hook: expected 'prompt', 'tool', 'subagent', 'read', 'bash' or 'edit'",
-                file=sys.stderr,
-            )
+        module = _HOOK_MODULES.get(sys.argv[2] if len(sys.argv) > 2 else "")
+        if module is None:
+            print(f"gingugu hook: expected one of {', '.join(_HOOK_MODULES)}", file=sys.stderr)
             raise SystemExit(2)
-        from .prompt_hook import main as hook_main
-
-        raise SystemExit(hook_main())
+        raise SystemExit(importlib.import_module(f".{module}", __package__).main())
     # Bare `gingugu` → stdio server (the MCP client transport; takes no CLI
     # args — namespace comes from the environment). Any leftover token is a
     # typo, not an MCP handshake — fail loudly instead of silently blocking

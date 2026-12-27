@@ -9,25 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
+### Fixed
 
-- **Search finds a phrase you remember.** "Where did we say nightly ledger
-  reconciliation job" ranked a memory holding those words scattered the same as
-  one holding the phrase. The keyword pool now reads its top 200 matches and moves
-  the ones that contain every adjacent word pair of the query to the front, keeping
-  BM25 order otherwise. Phrase lookups: MRR 0.463 -> 0.564 (+0.101, 95% CI
-  [+0.083, +0.118]); the other benchmark tracks and LongMemEval are unchanged; +3 ms
-  per search.
-- **Question words no longer match everything.** "how", "many", "when", "you",
-  "they" and their kin are dropped from the keyword query like "the" and "of"
-  already were. Benchmark questions: MRR +0.015 [+0.008, +0.021]; real prompts
-  +0.033 [+0.017, +0.051].
-- **Titles and `about` lines count double in keyword matching.** BM25 weights title
-  2, content 1, about 2 in the search pool: nDCG@10 +0.008 [+0.005, +0.011], recall@10
-  +0.011. The prompt hook's recall sweep is unchanged.
-
-Together, against 0.65.0 on 1,386 paired queries: MRR +0.016, nDCG@10 +0.021,
-recall@10 +0.019; median search +2.2 ms, p90 +4.4 ms.
+- **A session started in a subfolder loads its repo's memory.** The project namespace came
+  from the folder the session started in, so `myrepo/ui` asked for a namespace called `ui`.
+  It is now the repo root's folder name from anywhere inside the repo. A dotfiles repo in
+  the home directory names only home itself. If you kept memories under a subfolder's name
+  on purpose, name that namespace explicitly to reach them.
+- **Memories shown before compaction can surface again.** The prompt hook shows a memory
+  once per session and a tripwire stops a call once per session. Compaction dropped the text
+  but kept the "already shown" lists, so both stayed quiet about something the agent could
+  no longer see. The SessionStart hook now clears them after compaction, through
+  `gingugu hook compact`. Run `gingugu init` in each repo to refresh the hook.
+- **X-ray speaks again after compaction.** It says each thing once per session, and its
+  records outlived compaction too, so an edit of a file read before one passed as if the
+  file were still in view. The same `gingugu hook compact` now clears them: an edit of an
+  imported file not read since is stopped once more, and the repo map, file neighbourhoods,
+  edit notes and the board post's range reminder can return.
 
 ### X-ray: a surface map and unused labels you can act on
 
@@ -63,6 +61,109 @@ entry's first path 0.95, interface paths 0.95, typed ORM first calls 1.00.
   dead. `unused` on langflow runs within 9% of its earlier time; dify's is 38% faster.
 
 Symbol caches re-extract once (`EXTRACTOR_VERSION` 22).
+
+---
+
+## [0.68.0] - 2026-12-23
+
+### Added
+
+- **Open claims close themselves.** A memory saying "PR #10 open" stops counting as
+  open once a later memory in the namespace records #10 merged or closed, or a newer
+  memory supersedes it. Closing is worked out on read and never written, so
+  correcting, deprecating or deleting the memory that settled a claim reopens it.
+  `memory_stats` reports them as `claims.self_closed`, each `contradicted_memories`
+  entry says whether it is now `closed`, review hints go quiet for them, and the Memory
+  Explorer shows them as closed. `contradicted` now means the case that needs a person:
+  the ref was recorded resolved BEFORE this memory said open.
+
+### Fixed
+
+- **A repo's short name qualifies a PR ref.** "sidecar PR #103" was filed under the
+  writing namespace's repo. The last word of a known repo's name (`acme-copilot-sidecar`)
+  or, for longer names, its capital initials now name it, when only one known repo
+  answers to them or the namespace's own repo does.
+- **A claim's state is read from the ref's own clause.** In "PR #5 open; v0.1.45
+  RELEASED" the second word no longer marks #5 resolved, and "has not been merged" reads
+  as open.
+
+### Changed
+
+- **Schema 25** re-reads the stored claims of every live memory under the rules above. A
+  closure recorded with `resolve_claims` follows its claim to the corrected repo.
+- `resolve_claims="all"` skips claims that already closed themselves.
+
+---
+
+## [0.67.0] - 2026-12-23
+
+### Added
+
+- **`memory_store(resume=True)` writes the resume note for you.** `memory_context`
+  serves a namespace's resume note only when it carries both `resume` and
+  `start-here`, and a sink note tagged `resume` alone was silently passed over for
+  an older one. With `resume=True` the server adds both tags and relates the new
+  note `supersedes` the current resume; the response's `resume` names the note it
+  replaced. The `/sink-the-ship` skill now says to use it (a stock copy refreshes
+  on `gingugu init`).
+- **A half-tagged resume note is flagged on write.** A memory stored with `resume`
+  but not `start-here` gets a `resume_warning` saying `memory_context` will not
+  serve it, and how to fix it.
+
+### Fixed
+
+- **`gingugu harness` retires a stale user-level `sink-the-ship` skill.** A skill in
+  `~/.claude/skills/` overrides a repo's skill of the same name, and gingugu installs
+  `sink-the-ship` per project only, so a copy left there by an older install made every
+  repo run its old text, and nothing refreshed it. The harness's user-level step now
+  moves such a copy into `~/.claude/gingugu-retired/skills/` (a move, never a delete):
+  a stock copy of any shipped version on a plain run, one carrying our marker but edited
+  only with `--force`; a skill that was never gingugu's is reported and left alone.
+- **`harness --force` keeps the session-start note about the `resume` field.** The
+  rules template now carries the sentence the repo's `AGENTS.md` already had, so
+  regenerating the managed block no longer drops it.
+
+### Changed
+
+- `memory_update` moved from `handlers/memory.py` to `handlers/update.py`. No
+  behaviour change.
+
+---
+
+## [0.66.0] - 2026-12-20
+
+### Changed
+
+- **Search finds a phrase you remember.** "Where did we say nightly ledger
+  reconciliation job" ranked a memory holding those words scattered the same as
+  one holding the phrase. The keyword pool now reads its top 200 matches and moves
+  the ones that contain every adjacent word pair of the query to the front, keeping
+  BM25 order otherwise. Phrase lookups: MRR 0.463 -> 0.564 (+0.101, 95% CI
+  [+0.083, +0.118]); the other benchmark tracks and LongMemEval are unchanged; +3 ms
+  per search.
+- **Question words no longer match everything.** "how", "many", "when", "you",
+  "they" and their kin are dropped from the keyword query like "the" and "of"
+  already were. Benchmark questions: MRR +0.015 [+0.008, +0.021]; real prompts
+  +0.033 [+0.017, +0.051].
+- **Titles and `about` lines count double in keyword matching.** BM25 weights title
+  2, content 1, about 2 in the search pool: nDCG@10 +0.008 [+0.005, +0.011], recall@10
+  +0.011.
+- **The prompt hook now recalls through search().** Involuntary recall ran its own
+  cosine sweep and gate, so none of the search improvements reached it. It now asks
+  `search()` and injects the top hit it may inject (not pinned, not a `context`
+  memory, not already shown this session) when the hit's score is at least 0.836.
+  On 600 real prompts, each graded against only the memories that existed when it
+  was asked: a right answer on 74 prompts instead of 25, 42% of injections right
+  instead of 28%, at 6.5 irrelevant injections per 100 prompts instead of 5.3. At
+  most one memory per prompt. `MEMORY_RECALL_HOOK_SCORE_BAR` overrides the cutoff;
+  `MEMORY_RECALL_HOOK_BAR`, `_MARGIN` and `_LEXICAL` no longer affect the live
+  hook. A remote client sends the cutoff only when overridden, so an older brain
+  keeps answering.
+  `bench/v2/hook_sweep.py` and `bench/v2/hook_gate.py` (dev only) reproduce the
+  measurement.
+
+Together, against 0.65.0 on 1,386 paired queries: MRR +0.016, nDCG@10 +0.021,
+recall@10 +0.019; median search +2.2 ms, p90 +4.4 ms.
 
 ---
 

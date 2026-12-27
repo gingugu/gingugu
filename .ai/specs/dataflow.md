@@ -3,9 +3,13 @@
 ## Store
 
 ```
-memory_store(content, title, type, namespace, tags, confidence, provenance, about)
+memory_store(content, title, type, namespace, tags, confidence, provenance, about, resume)
   → handlers/memory.py validates + defaults (confidence="inferred" if unset;
      provenance parsed against its controlled vocabulary if given)
+  → resume=True (handlers/resume_store.py): add tags resume + start-here, and read the
+     namespace's current resume head (context_resume.find_resumes) BEFORE the insert;
+     after it, relate new → head `supersedes` and return resume: {supersedes: id|null}.
+     Otherwise a stored tag set with resume but no start-here returns resume_warning
   → storage.py inserts into `memories`, including `provenance` and `about`
   → FTS5 trigger mirrors the row (title, content, about) into the full-text index
   → embedding_text.embedding_input(title, content, about) builds the text;
@@ -14,10 +18,13 @@ memory_store(content, title, type, namespace, tags, confidence, provenance, abou
     otherwise). `about` sits between title and content, inside the encoder's
     window; a memory with no `about` embeds the same text it always did
   → claim_sync.sync() derives state claims from title+content into `memory_claims`
-     (claim_qualify resolves each ref's repo: URL > repo named beside the ref >
+     (claim_qualify resolves each ref's repo: URL > repo named beside the ref, in full or by short name >
       a binding stated elsewhere in this same memory > the namespace default)
   → dedupe/relation check → returns { ok, memory, similar_memories[],
-                                      suggested_relations[], contradicted_memories[]? }
+                                      suggested_relations[], resume? | resume_warning?,
+                                      contradicted_memories[]? }
+  (a store carrying metadata.promoted_from returns earlier, via promote.store_promoted;
+   `resume` is not applied on that path)
 ```
 
 `provenance` declares how the writer came to believe the memory
@@ -82,7 +89,7 @@ being saved.
 
 `contradicted_memories` is the write-time reconciliation hook: when this write
 records a ref as resolved, every memory in the same namespace still asserting it
-open is returned. **Omitted rather than empty** when there is nothing to report —
+open is returned, with `closed` saying whether that claim now reads as closed. **Omitted rather than empty** when there is nothing to report —
 an always-present empty list is noise in every response, and this hint has to
 stay cheap to ignore. Claim extraction is best-effort: a failure logs and is
 swallowed so it can never break a write.
@@ -138,7 +145,7 @@ session (`proxy_vault_link.VaultLink`), which checks the gate itself; its reques
 ## Reconcile
 
 ```
-memory_stats(review_limit=100)     → claims { open, open_actionable, resolved,
+memory_stats(review_limit=100)     → claims { open, open_actionable, self_closed, resolved,
                                               unverified, contradicted, sample[] }
 memory_search(claims="open")       → full bodies of the backlog (or ids="…")
 memory_search(claims="unverified") → refs named but never resolved in prose
@@ -160,9 +167,17 @@ accurate when written. Use `content` only when a memory asserts something that
 was never true. No new tool was added for this loop — `memory_search` gained a
 `claims` filter, and the v0.8.0 fetch-by-ids sweep still works.
 
+**An open claim closes itself on read** (`claim_closing.self_closed_sql`) when a
+later memory in the namespace records the ref resolved, or a live newer memory
+supersedes the one making it. Stats, `memory_search(claims=…)`, the settled refs
+behind review hints and the Explorer's detail view all use that one condition.
+Nothing is written, so undoing the cause reopens the claim. `resolve_claims` is
+for what the brain cannot know, and `contradicted` is an open claim made AFTER
+the outcome was recorded.
+
 **`sample` enumerates, it does not illustrate.** It first listed only the
-_contradicted_ subset — defensible (those are answerable from what the brain
-already holds) and unusable in practice: a namespace could report five open
+_contradicted_ subset — defensible then (those were answerable from what the brain
+held, and now close themselves) and unusable in practice: a namespace could report five open
 claims and give the caller no way to learn which five, so a real sweep dropped
 to raw SQL against the live database. It now lists every open claim,
 contradicted ones first, each row tagged `contradicted`.
@@ -540,7 +555,7 @@ UserPromptSubmit event  →  .claude/hooks/user_prompt_recall.py (pure stdlib)
       → strip_affect(): greetings/interjections/emoji removed, because they
         carry REGISTER and the corpus is full of reflections written in the
         user's own voice. Matching voice is the dominant false positive.
-      → encode → cosine sweep over crow + <MEMORY_PERSONA, if set> + <project_name(cwd): the folder, or a worktree's main checkout>
+      → recall_pick.pick: production search() over crow + <MEMORY_PERSONA, if set> + <project_name(cwd): the repo root's folder, or a worktree's main checkout>
           (namespaces_for: crow, then persona, then the repo, deduped; a
           malformed MEMORY_PERSONA is ignored; any name the CLIENT's grant
           cannot read is dropped - hook_grant.client_grant: what the client's
@@ -549,19 +564,23 @@ UserPromptSubmit event  →  .claude/hooks/user_prompt_recall.py (pure stdlib)
           a grant stdio_grant rejects, a disagreement, an unreadable
           publication, or a fenced client with no live server yields [] -
           the hook exits quiet before any lookup)
-          EXCLUDED IN SQL: deprecated; pinned (already loaded unconditionally
-          at session start, so injecting one pays twice); superseded (the
-          store has already recorded it as replaced)
-      → BM25 over the same prompt: a hit must ALSO match lexically
-      → gate: bar 0.78 AND (score - median of the full sweep) >= 0.15
-      → cap 3, minus anything already injected this session
+          read-only connection, default weights + decay 0.01 (fixed: the bar
+          is calibrated on them), depth 10; deprecated excluded and
+          superseded resolved to their head, as in any search
+      → walk the hits, SKIPPING pinned (already loaded unconditionally at
+        session start, so injecting one pays twice), non-actionable types
+        (`context`) and anything already injected this session (the list is
+        cleared at compaction, below)
+      → the first remaining hit is injected only if its composite score >=
+        score_bar (DEFAULT_SCORE_BAR 0.836; MEMORY_RECALL_HOOK_SCORE_BAR);
+        otherwise nothing. Top-1 only
   (first of all, recall_gate.strip_notifications drops Claude Code's
    `<task-notification>` and `<agent-message>` blocks - client and brain - so a notice
    or a subagent's report alone recalls
    and logs nothing, and real text around one is what gets searched)
   → log_prompt: the affect-stripped prompt + the ids actually injected go to
     query_log (tool='hook'), BEFORE the early return, so a prompt that
-    surfaced nothing is still a row. The sweep stays read-only; this opens its
+    surfaced nothing is still a row. The search stays read-only; this opens its
     own short write connection (mode=rw, never creates a file, 0.5s busy
     timeout), swallows every exception, and skips a store not yet at
     migration 015. Rows carry the hashed agent session (`agent_session.key` of
@@ -572,22 +591,26 @@ UserPromptSubmit event  →  .claude/hooks/user_prompt_recall.py (pure stdlib)
     only when nonzero); or silence
 ```
 
-**The margin is the mechanism, not the bar.** An absolute threshold admitted
-so much that the cap was doing the selecting: 207 of 224 firings hit it. A
-threshold that only ever truncates a larger set is not a filter. Scoring each
-hit against the median of its OWN sweep makes the test relative, so a prompt
-with nothing distinctive to say fires nothing however high its absolute scores
-drift. The median must come from the full sweep - taken over an already
-filtered head it would describe the winners rather than the field they beat.
+**Why search() and not a sweep of its own.** Until 2026-12 the hook ran a cosine
+sweep, a BM25 confirm and a gate (bar 0.78, margin 0.15 over the sweep median,
+cap 3), so no retrieval change ever reached it. On 600 real prompts, time-boxed
+to when each was asked (`bench/v2/hook_sweep.py`), no re-tune of that gate beat
+search() top-1 behind a score bar at any noise level: 0.836 served a right answer
+on 74 prompts at 42% precision and 6.5 irrelevant injections per 100 prompts,
+against the gate's 25 at 28% and 5.3. Top-1 cosine carried no signal at all
+(0.61 on right answers, 0.62 on irrelevant ones); search()'s relevance term did.
+That term is rank-relative, so a prompt with no true match can still clear the
+bar on a small, fresh brain, and an `inferred` memory (confidence term 0.245)
+rarely can.
 
 The asymmetry driving every choice here: a miss costs nothing, because the turn
 proceeds exactly as it would have. A false positive costs real damage, because
 injected context arrives with the authority of the system rather than the
 tentativeness of a search result, and nothing downstream marks it as a guess.
-So each stage REJECTS, and none of it is a judgement call - the same rule that
-governs truth status governs this.
+So it injects one memory at most, and only above a bar measured on real prompts.
 
-`bench/gate.py` reproduces the sweep against a real corpus. Read `cap3`.
+`bench/v2/hook_sweep.py` reproduces the head-to-head; `bench/v2/hook_gate.py`
+reports the old gate against search(). `bench/gate.py` is the old gate's sweep.
 
 ## Tripwires (PreToolUse)
 
@@ -646,7 +669,7 @@ PreToolUse event  →  .claude/hooks/pre_tool_tripwire.py (pure stdlib)
           see "X-ray of a shell command's writes (X15)" below
       → MEMORY_TRIPWIRES=off: skip memory tripwires (not the X-ray above)
       → namespaces_for(cwd) (narrowed by the client's grant; [] → exit before any lookup)
-      → load_tripwires(crow + <persona> + <project_name(cwd): the folder, or a worktree's main checkout>)   read-only SQLite
+      → load_tripwires(crow + <persona> + <project_name(cwd): the repo root's folder, or a worktree's main checkout>)   read-only SQLite
           skips deprecated and superseded memories; pinned ones DO trip
           (a pin loaded at session start is not in front of the agent now)
       → matching: tool_pattern FULL-matched against the tool name,
@@ -663,12 +686,20 @@ PreToolUse event  →  .claude/hooks/pre_tool_tripwire.py (pure stdlib)
         stopped a call; ids recorded in the state file; one query_log row
         (tool='tripwire', query = the matched text, result_ids = memory ids)
   → the re-issued call finds its memory already tripped and passes
+
+SessionStart, source "compact"  →  .claude/hooks/session_start.py
+  → `gingugu hook compact` (compact_hook): delete this session's recall and
+    tripwire lists in hook-sessions/, so a memory whose text compaction dropped
+    can surface or deny again; and X-ray's told-once claim directories
+    (xray/shown.py TOLD), so a file read before it is a blind edit after it.
+    Kept: the board:<session> list and X-ray's working state (xray-repos,
+    xray-bash, xray-build). Prints nothing
 ```
 
 **Deny, not inject.** A `PreToolUse` `additionalContext` is delivered next to
 the tool *result*, after the call ran, so it cannot warn in time. Denying is the
 only way to speak first; the retry passing keeps the block to one interruption
-per memory per session. Misses are not logged (the hook runs on every tool
+per memory per session (again after a compaction). Misses are not logged (the hook runs on every tool
 call), and every failure exits 0 silently, which is the normal permission flow.
 X-ray denies are not logged to `query_log` (memory trips still are).
 In remote mode the brain runs `load_tripwires` and the client matches the
@@ -677,9 +708,7 @@ rules it returns (see **Hooks in remote mode**).
 Matching is pure regex: no encoder, no model judgment, since a risky command
 and a harmless one can read alike to an embedding. `memory_tripwire` manages
 the rows (`add` / `list` / `remove`) and `test` is a dry run of the same
-matching that never denies and never logs. Accepted v1 limitation: after
-context compaction the memory may drop out of context while suppression still
-counts it as shown.
+matching that never denies and never logs.
 
 ## X-ray map on arrival (PostToolUse)
 
@@ -751,7 +780,8 @@ own `xray: <range>`. The receiver renders the brief from its own checkout:
 ```
 sender: board post with no `xray:` line, from a branch ahead of the default branch
   → pre_tool_tripwire.py passes the board post (main thread too)
-  → gingugu hook tool → board_nudge.check → deny once per session with the exact line
+  → gingugu hook tool → board_nudge.check → deny once per session (again after a
+    compaction) with the exact line
 post body → board_brief.ref_in: first `xray:` line, ref alone on it, <= 200 chars,
   brief._check_range gate (else no brief)
   → attach(body, cwd): MEMORY_XRAY_BOARD off → nothing
@@ -1370,8 +1400,10 @@ UserPromptSubmit → `gingugu hook prompt`
   → namespaces_for(cwd), narrowed by the client's grant ([] → exit), then _sendable
     drops any name the routes would refuse
   → POST /hook/recall {prompt, session_id, namespaces, suppressed, config}
+      (config carries score_bar only when MEMORY_RECALL_HOOK_SCORE_BAR overrides
+      it: an older brain refuses a key it does not know)
       brain: strip_notifications → length gate (an older client may send a
-             notice) → strip_affect → embed (model held warm) → sweep + lexical → select
+             notice) → strip_affect → recall_pick.pick (search(), model held warm)
              → query_log row (tool='hook') → {context, ids}
   → emit context; add ids to local hook-sessions/<session>.json
 
@@ -1754,7 +1786,9 @@ and must decide explicitly what happens to state a user added on top. Migration
 corrected extractor no longer produces while preserving `resolved_*` — because
 the prose did not change, only the extractor improved, and reconciliation work
 is manual and unrecoverable. Reusing `claim_sync.sync_claims` here would have
-silently reopened every claim the user had reconciled.
+silently reopened every claim the user had reconciled. Migration 025 re-derives
+again (repo short names, clause-bound state); a hand closure follows its claim to
+the corrected repo when the number has exactly one new home.
 
 Exactly-once cuts both ways: pending work is selected with `current < target`,
 so a migration can never re-run on a DB that already passed it, and a bug fixed

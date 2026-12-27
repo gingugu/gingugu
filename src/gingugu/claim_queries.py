@@ -27,6 +27,8 @@ from __future__ import annotations
 
 import sqlite3
 
+from .claim_closing import closed_sql, outcome_sql, self_closed_sql
+
 # Mirrors the review-sample caps in stats.py: report the full count always,
 # and let a sweep raise the sample to enumerate the whole backlog.
 _SAMPLE_LIMIT = 5
@@ -37,16 +39,6 @@ CLAIM_FILTERS = ("open", "contradicted", "unverified")
 # The state each filter mode selects on. ``contradicted`` narrows ``open``
 # rather than naming a state of its own.
 _FILTER_STATE = {"open": "open", "contradicted": "open", "unverified": "unverified"}
-
-# A memory whose open claim some *other* memory in the same namespace has since
-# recorded as resolved. Correlated against an outer ``memory_claims c``, so the
-# caller supplies how to reach the owning memory's namespace.
-_CONTRADICTS = (
-    "SELECT 1 FROM memory_claims o JOIN memories om ON om.id = o.memory_id "
-    "WHERE o.kind = c.kind AND o.ref = c.ref AND o.state = 'resolved' "
-    "AND o.memory_id != c.memory_id AND om.namespace_id = {ns} "
-    "AND om.confidence != 'deprecated'"
-)
 
 
 def claim_filter(alias: str, mode: str) -> str:
@@ -63,10 +55,12 @@ def claim_filter(alias: str, mode: str) -> str:
     state = _FILTER_STATE[mode]
     inner = (
         f"SELECT 1 FROM memory_claims c WHERE c.memory_id = {alias}.id "
-        f"AND c.state = '{state}' AND c.resolved_at IS NULL"
+        f"AND c.state = '{state}' AND "
     )
+    # Only an open claim closes by itself; an unverified ref asserts nothing.
+    inner += "c.resolved_at IS NULL" if state == "unverified" else f"NOT {closed_sql('c', alias)}"
     if mode == "contradicted":
-        inner += f" AND EXISTS ({_CONTRADICTS.format(ns=f'{alias}.namespace_id')})"
+        inner += f" AND EXISTS ({outcome_sql('c', alias)})"
     return f"EXISTS ({inner})"
 
 
@@ -91,8 +85,12 @@ def claim_stats(
     ``sample`` lists. Without the second number a caller comparing ``open`` to
     ``len(sample)`` finds a gap and no explanation for it.
 
-    ``contradicted`` is the subset that matters most: the brain already holds
-    the resolution, written later by another memory, and nobody joined the two.
+    ``self_closed`` counts the open claims the brain settled without help (see
+    ``claim_closing``); they are in none of the other counts.
+
+    ``contradicted`` is the subset that needs a person: another memory recorded
+    the ref resolved BEFORE this one said open, so it was reopened or one of the
+    two is wrong.
 
     ``unverified`` is reported alongside but is NOT part of that backlog and is
     deliberately absent from ``sample``: those refs assert nothing, so listing
@@ -104,20 +102,27 @@ def claim_stats(
     and_ns = " AND m.namespace_id = ?" if namespace_id else ""
     ns_params: tuple = (namespace_id,) if namespace_id else ()
 
+    self_closed = self_closed_sql("c", "m")
     by_state = {
         row["state"]: row["n"]
         for row in conn.execute(
             "SELECT c.state, COUNT(*) AS n FROM memory_claims c "
             "JOIN memories m ON m.id = c.memory_id "
-            f"WHERE c.resolved_at IS NULL{and_ns} GROUP BY c.state",
+            "WHERE c.resolved_at IS NULL "
+            f"AND NOT (c.state = 'open' AND {self_closed}){and_ns} GROUP BY c.state",
             ns_params,
         )
     }
+    closed_count = conn.execute(
+        "SELECT COUNT(*) FROM memory_claims c JOIN memories m ON m.id = c.memory_id "
+        f"WHERE c.state = 'open' AND c.resolved_at IS NULL AND {self_closed}{and_ns}",
+        ns_params,
+    ).fetchone()[0]
     rows = conn.execute(
         "SELECT DISTINCT c.memory_id AS id, m.title AS title, c.ref AS ref, "
-        f"EXISTS ({_CONTRADICTS.format(ns='m.namespace_id')}) AS contradicted "
+        f"EXISTS ({outcome_sql('c', 'm')}) AS contradicted "
         "FROM memory_claims c JOIN memories m ON m.id = c.memory_id "
-        "WHERE c.state = 'open' AND c.resolved_at IS NULL "
+        f"WHERE c.state = 'open' AND NOT {closed_sql('c', 'm')} "
         f"AND m.confidence != 'deprecated'{and_ns} "
         "ORDER BY contradicted DESC, m.created_at",
         ns_params,
@@ -125,6 +130,7 @@ def claim_stats(
     return {
         "open": by_state.get("open", 0),
         "open_actionable": len(rows),
+        "self_closed": closed_count,
         "resolved": by_state.get("resolved", 0),
         "unverified": by_state.get("unverified", 0),
         "contradicted": sum(1 for row in rows if row["contradicted"]),
@@ -146,16 +152,18 @@ def settled_ref_numbers(
     """PR/MR numbers each memory's ledger records as settled, keyed by memory id.
 
     Settled means the prose itself says resolved (``state = 'resolved'``) or the
-    claim was reconciled (``resolved_at`` set). A number counts only when EVERY
-    claim the memory holds for it is settled - two repos' #47 in one memory
-    must both be closed out. Feeds ``staleness.review_signals(settled_refs=)``.
+    claim is closed, by hand or by itself (``claim_closing.closed_sql``). A
+    number counts only when EVERY claim the memory holds for it is settled - two
+    repos' #47 in one memory must both be closed out. Feeds
+    ``staleness.review_signals(settled_refs=)``.
 
     ``memory_ids=None`` reads the whole ledger, for the stats sweep that scores
     every memory anyway.
     """
     sql = (
-        "SELECT memory_id, ref, (state = 'resolved' OR resolved_at IS NOT NULL) AS done "
-        "FROM memory_claims"
+        "SELECT c.memory_id, c.ref, (c.state = 'resolved' OR c.resolved_at IS NOT NULL "
+        f"OR (c.state = 'open' AND {self_closed_sql('c', 'm')})) AS done "
+        "FROM memory_claims c JOIN memories m ON m.id = c.memory_id"
     )
     if memory_ids is None:
         rows = conn.execute(sql).fetchall()
@@ -164,7 +172,7 @@ def settled_ref_numbers(
         for i in range(0, len(memory_ids), 500):
             chunk = memory_ids[i : i + 500]
             marks = ",".join("?" * len(chunk))
-            rows += conn.execute(f"{sql} WHERE memory_id IN ({marks})", chunk).fetchall()
+            rows += conn.execute(f"{sql} WHERE c.memory_id IN ({marks})", chunk).fetchall()
     done: dict[str, set[int]] = {}
     open_: dict[str, set[int]] = {}
     for memory_id, ref, is_done in rows:

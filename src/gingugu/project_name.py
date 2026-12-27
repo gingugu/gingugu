@@ -1,6 +1,8 @@
 """The project a working directory belongs to, as the hooks name its namespace.
 
-The folder name, except in a linked git worktree: there the folder names a
+The repo root's folder name, wherever below it the session started; with no repo
+above, the folder itself. A ``.git`` in the home directory (a dotfiles repo) only
+names home, never the folders under it. In a linked git worktree the root names a
 branch (``.claude/worktrees/fix-y``), so the name is the main checkout's. A
 worktree's ``.git`` is a file, ``gitdir: <main>/.git/worktrees/<name>``; it is
 read, never git spawned, because the prompt and tool hooks run on every prompt
@@ -16,12 +18,37 @@ from __future__ import annotations
 from pathlib import Path
 
 
-def project_name(cwd: str) -> str:
-    here = Path(cwd)
+def _same(a: Path, b: Path) -> bool:
+    """One folder, whatever symlink or letter case spells it."""
     try:
+        return a == b or a.samefile(b)
+    except OSError:
+        return False
+
+
+def _repo_root(cwd: Path) -> Path:
+    """The nearest folder at or above ``cwd`` holding a ``.git``, else ``cwd``."""
+    try:
+        home = Path.home()
+        for folder in (cwd, *cwd.parents):
+            if folder != cwd and _same(folder, home):
+                break
+            # A plain file or folder only: reading a pipe would hang the hook.
+            if (folder / ".git").is_dir() or (folder / ".git").is_file():
+                return folder
+    except (OSError, ValueError, RuntimeError):
+        pass
+    return cwd
+
+
+def project_name(cwd: str) -> str:
+    here = _repo_root(Path(cwd))
+    try:
+        if not (here / ".git").is_file():
+            return here.name  # a main checkout, or no repo at all
         text = (here / ".git").read_text(errors="replace").strip()
     except (OSError, ValueError):
-        return here.name  # no .git file: a main checkout, or no repo at all
+        return here.name
     if not text.startswith("gitdir:"):
         return here.name
     try:

@@ -84,7 +84,7 @@ The design calls behind it, each a property of the code:
   work got written down.
 - **It knows when it might be stale.** State claims ("PR #10 open") are
   tracked apart from the prose, point-in-time notes get review hints, and a
-  newer memory that resolves a claim names the ones it made wrong.
+  newer memory that records the outcome closes the older claims by itself.
 - **Works where you work.** Any MCP client; `gingugu init` wires Claude Code,
   Windsurf, Cursor, and Cline. Subagents get a fenced, pre-loaded slice of the
   brain.
@@ -1024,8 +1024,9 @@ It installs:
   the memory startup contract into context *every session*. This is the key
   advantage: unlike a rules file (which is **not** guaranteed to be loaded into
   context), a hook fires every time, so the protocol is always present. The
-  project namespace is derived from the repo's folder name automatically (in a git
-  worktree, the main checkout's folder).
+  project namespace is derived from the repo's folder name automatically, from any
+  subfolder too (in a git worktree, the main checkout's folder). After compaction it
+  also lets memories and X-ray notes already shown this session surface again.
   A folder name that is not a plain name (letters, digits, `.`, `_`, `-`,
   starting with a letter or digit, up to 64 chars) is left out of the
   session-start contract, which then loads `crow` (and the persona) only.
@@ -1036,11 +1037,12 @@ It installs:
   no tool call and no decision by the assistant. Every other retrieval path
   answers "what did you ask for"; this one answers "what should have arrived
   anyway". Injected context reads as authoritative, so the design is built
-  around refusing: a memory must clear a length floor, a similarity bar, a
-  margin above the median of its own sweep, a keyword match on the same
-  prompt, and not have been surfaced already this session. Pinned memories are
-  skipped (they already load every session) and so are superseded ones. On a
-  548-prompt sample it fires on about 5% of turns. A harness notice (a
+  around refusing: the prompt goes through the same search as `memory_search`,
+  and at most one memory arrives - the top hit, only when its score clears a
+  bar measured on 600 real prompts (0.836; `MEMORY_RECALL_HOOK_SCORE_BAR`
+  moves it). Pinned memories are skipped (they already load every session), so
+  are `context` reflections and anything surfaced already this session (until
+  compaction drops it from context), and a superseded memory arrives as its replacement. A harness notice (a
   `<task-notification>` for a finished background command or a monitor event, or
   an `<agent-message>` carrying a background subagent's report) is not a prompt:
   it is stripped before the search. Every prompt long enough to
@@ -1055,7 +1057,8 @@ It installs:
   should not go unchallenged (a tag written into a commit, a merge of a stacked
   PR). Triggers are plain regexes over the tool name and its input, with no
   model judging relevance. The first matching call in a session is denied once,
-  with the memory as the reason; re-issue it unchanged and it passes. Your
+  with the memory as the reason; re-issue it unchanged and it passes. After a
+  compaction it can be denied once more, since the memory has left context. Your
   memory tools never trip, so a bad tripwire can always be fixed. (Inside a
   subagent the minion fence still denies their write tools - that is a separate
   check, not a tripwire.) Each trip is recorded in `query_log`. Set `MEMORY_TRIPWIRES=off` to disable memory tripwires.
@@ -1063,7 +1066,8 @@ It installs:
   file (Python, TypeScript/JavaScript, Go, Terraform) that other files import, which this session
   never read and never wrote - is denied once, with its direct importers, how far a
   change reaches and the nearest tests, plus the scar tissue for that file (see below);
-  re-issue the edit and it passes. An edit of a
+  re-issue the edit and it passes. After a compaction every file counts as unread
+  again, and each X-ray note below that comes once per session can come once more. An edit of a
   file already read gets a note after it instead (`gingugu hook edit`, see below), with
   no extra scar friction, since its scars came with the read. It reads your checkout
   locally; only the scar lookup can ask a remote brain. Set
@@ -1320,6 +1324,12 @@ And at user level, for every repo:
   (the rules, short, since that file is loaded into every request) and
   `~/.claude/docs/delegation.md` (the rationale, read on demand). A delegation
   section you wrote yourself is left alone; `--adopt` hands it over, backed up.
+- **A stale user-level `sink-the-ship` skill is moved aside.** A skill in
+  `~/.claude/skills/` overrides a repo's skill of the same name, and gingugu
+  installs `sink-the-ship` per project, so a copy left there by an older install
+  hides the repo's. A stock copy moves to `~/.claude/gingugu-retired/skills/` on a
+  plain run; one carrying our marker that you edited moves only with `--force`;
+  one you wrote yourself is kept, and the output says so.
 - **Your commit and PR signature, only if you ask:** `--attribution "- BeepBoop 🏴‍☠️"`
   sets Claude Code's `attribution.commit` and `attribution.pr`, so every session
   and every minion ends commits and PRs with that line instead of the default
@@ -1416,8 +1426,8 @@ Gingugu is your long-term brain. Memory is split into **three layers**:
    de-duplicated across namespaces; load all of them speculatively rather than asking the user
    which one to focus on. Add `compact=true` for a lighter payload and pull full bodies with
    `memory_recall` as needed. Each project's current resume note (tagged `resume` and
-   `start-here`) arrives in full in the `resume` field, and the payload stays under
-   `max_chars` (default 40,000).
+   `start-here`; write it with `memory_store(..., resume=True)`) arrives in full in the
+   `resume` field, and the payload stays under `max_chars` (default 40,000).
 2. `memory_stats(namespace="crow[,<persona>],<project>[,<project2>…]")` - the same namespace list as
    step 1, in one call: global health once (dormancy is a resting signal, never
    auto-forgotten) plus each namespace's own breakdown
@@ -1607,7 +1617,7 @@ Once configured, the MCP server exposes these tools to your AI assistant:
 
 | Tool | Purpose |
 |------|---------|
-| `memory_store` | Save a new memory; `provenance` declares how you came to believe it (user-asserted / measured / file-derived / self-concluded), `about` what it is for in the user's words (searchable) |
+| `memory_store` | Save a new memory; `provenance` declares how you came to believe it (user-asserted / measured / file-derived / self-concluded), `about` what it is for in the user's words (searchable); `resume=True` writes the namespace's resume note (both tags, `supersedes` the current one), and a `resume`-only note gets a `resume_warning` |
 | `memory_recall` | Search + retrieve (ranked by relevance × freshness; one or many namespaces; optional compact mode; `explain` for a per-hit score breakdown; a superseded memory comes back as its newest version, `include_superseded` for the raw ranking) |
 | `memory_context` | Auto-surface relevant memories (one or many namespaces, deduped; optional compact mode; `explain` for a per-hit score breakdown; the namespace's resume note comes back in full in a `resume` field; `max_chars`, default 40,000, trims the payload so it stays under Claude Code's 50,000-character spill threshold, never pins or the resume note) |
 | `memory_update` | Update content, type, confidence, metadata, `provenance` or `about`; `resolve_claims` reconciles a stale PR/MR claim without editing the prose; `review="history"` marks a memory read and judged accurate history, silencing its gated review hints until the content changes |

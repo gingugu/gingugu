@@ -34,6 +34,7 @@ from gingugu.database import Database
 from gingugu.handlers import ServerContext
 from gingugu.handlers import memory as memory_handlers
 from gingugu.handlers import relations as relations_handlers
+from gingugu.handlers import update as update_handlers
 from gingugu.namespaces import NamespaceManager
 from gingugu.storage import MemoryStore
 
@@ -77,6 +78,7 @@ def descriptions(db: Database, store: MemoryStore, namespaces: NamespaceManager,
     capture = _CaptureMCP()
     relations_handlers.register(capture, ctx)
     memory_handlers.register(capture, ctx)
+    update_handlers.register(capture, ctx)
     return capture.tools
 
 

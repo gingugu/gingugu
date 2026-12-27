@@ -1,10 +1,102 @@
 # Project Status
 
-_Last updated: 2026-12-18 (retrieval rebuild #4: phrase promotion, question words, bm25 weights, unreleased; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
+_Last updated: 2026-12-27 (X-ray precision rounds, `feature/xray-precision`, unreleased; CI retries jobs GitHub never placed, `fix/macos-ci-retry`; X-ray records cleared at compaction, #261, unreleased; hook fixes for subfolder sessions and compaction, #260, unreleased; 0.68.0 released; claims close themselves, `feature/claims-self-close`, unreleased; 0.67.0 released: `memory_store(resume=True)` + half-tagged resume warning; 0.66.0 released; prompt hook recalls through search() with a 0.836 score bar and retrieval rebuild #4 (phrase promotion, question words, bm25 weights), both in 0.66.0; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
 
 ## In Flight
 
-**Phrase promotion (2026-12-18, `feature/retrieval-rebuild4`, unreleased; rebuild #4).**
+**X-ray precision rounds: TS/Go reach, surface map and unused labels (2026-12-18..19, `feature/xray-precision`, unreleased).**
+Three rounds, built 2026-12-17..19 and landed 2026-12-27: the fix round (`.ai/plans/xray-fix-round-2026-12-18.md`),
+the TS/Go round (`.ai/plans/xray-tsgo-round-2026-12-18.md`) and two precision rounds scored by blind
+reviewers on eleven public repos X-ray was never tuned on, 20 claims per class. Six of eleven claim
+classes reach precision >= 0.90 with a Wilson lower bound >= 0.70 (tests only 0.95, route edge 0.95,
+catch-all 1.00, first path 0.95, interface paths 0.95, typed ORM first calls 1.00). Below the bar:
+by-value paths 0.84, unserved routes 0.84, maybe external 0.75. Surface paths read "may reach"; an
+entry with no path reads "no path to a sink found (reach may be incomplete)" and is scored as recall,
+not gated. `EXTRACTOR_VERSION` 22 (caches re-extract once). Specs first, a minion per unit, a blind
+check per unit before merge. Further X-ray work is parked (board, 2026-12-19) until use of
+`surface` and `unused` is measured.
+
+**CI retries a job GitHub never gave a machine (2026-12-24, `fix/macos-ci-retry`).**
+17 of the last 30 CI runs were cancelled at 15 minutes with no macOS runner: GitHub is short
+of arm64 Macs (actions/runner-images#15291, open, no ETA). Pinning `macos-15` draws on the
+same short supply, and the Intel images are out because `onnxruntime` and `cryptography`
+ship no x86_64 macOS wheels at our versions. `rerun-unstarted.yml` runs
+`scripts/rerun_unstarted.py`, which re-runs such a job up to 5 times and leaves real
+failures, hand-cancelled runs and fork PRs alone. It only acts once it is on `main`; delete both when
+the shortage ends. Tests: `test_rerun_unstarted.py`.
+
+**X-ray speaks again after compaction (2026-12-24, `fix/xray-compaction`, merged in #261, unreleased).**
+X-ray's per-session claims outlived compaction like the recall and tripwire lists did, so a
+file read before one counted as seen and a blind edit of it passed in silence.
+`gingugu hook compact` now also calls `xray/shown.forget`: 14 told-once kinds cleared, 3
+working-state kinds kept (`xray-repos`, `xray-bash`, `xray-build`). A test fails when a new
+claim prefix is in neither list. No template change. Tests: `test_xray_compaction.py`.
+
+**Hooks: subfolder sessions and compaction (2026-12-23, `fix/hook-context-fixes`, merged in #260, unreleased).**
+A session started below the repo root used the subfolder as its project namespace
+(`ui/` -> `ui`); `project_name` and its stdlib copy in `session_start.py.tmpl` now walk up
+to the nearest `.git`, stopping at home. And the recall and tripwire "already shown" lists
+outlived compaction; `session_start.py` now runs `gingugu hook compact` (`compact_hook.py`)
+on `source: compact`. Template hash bumped, so a plain `gingugu init` refreshes stock
+copies. `server.py` hook dispatch is a table now. Tests: `test_project_name.py`,
+`test_compact_hook.py`; both also proven live through the shipped scripts on a throwaway brain.
+
+**Open claims close themselves (2026-12-23, `feature/claims-self-close`, unreleased; rebuild; RELEASED in 0.68.0).**
+The rebuild asked for the case to cut claims; measured on the bench brain it is a case to
+fix them. 284 of 340 open claims were closed by hand, and the brain already held the
+answer for 211. Now a later outcome in the namespace, or a superseding memory, closes a
+claim on read (`claim_closing.py`; nothing stored, so it reopens when the cause is undone).
+Two extraction fixes come first because closing depends on them: a repo's short name
+qualifies a ref (93 refs re-keyed), and state is read from the ref's own clause. Schema 25
+re-reads stored claims and carries hand closures to the corrected repo. Replayed on the
+bench brain: open 56 -> 31, all 493 recorded closures kept, migration 2 s, and the
+evidence behind the 84 refs closed by an outcome was read by hand. Tests: `test_claim_repo_short_names.py`,
+`test_claim_state_reading.py`, `test_claim_self_closing.py`, `test_claim_rekey.py`.
+
+**`harness` retires a stale user-level `sink-the-ship` (2026-12-23, `fix/user-skill-shadow`, stacked on `fix/resume-contract`, unreleased; RELEASED in 0.67.0).**
+The second half of the stale-resume bug: `/sink-the-ship` loaded `~/.claude/skills/sink-the-ship`
+(a stock 0.64 copy, fingerprint `a0c9be33`) over the repo's copy. gingugu installs that skill per
+project only (`init --path ~` skips it), so nothing refreshed or removed the orphan, and neither
+`harness --force` nor `init --path ~` fixed it. `bootstrap/harness_user_skills.py` runs in the
+harness's user-level step: a stock copy (current or any `SHIPPED` previous) moves into
+`~/.claude/gingugu-retired/skills/<name>` on a plain run, an edited one carrying our marker only with
+`--force`, a foreign one is reported and kept; symlinks skipped; an earlier retirement never
+overwritten (`.1`, `.2`). Also `rules_protocol.md.tmpl` gains the `resume` field / `max_chars`
+sentence `AGENTS.md` carried by hand, which `--force` had stripped. Tests:
+`tests/test_harness_user_skills.py`. Open: `scripts/fleet.py` does not run `harness`, so other
+machines clean up only when someone runs it there.
+
+**The server writes the resume note (2026-12-22, `fix/resume-contract`, unreleased; RELEASED in 0.67.0).**
+`memory_context` kept serving the 12-19 resume over the 12-20 one: the 12-20 sink note was tagged
+`resume` without `start-here`, and its `supersedes` edge pointed at a PR note, so `find_resumes`
+never saw it. The resolver was right; the contract asked the writer for two tags and a hand-found
+id. `memory_store(resume=True)` (`handlers/resume_store.py`) now adds both tags, reads the
+namespace's current resume head BEFORE the insert, and relates the new note `supersedes` it
+(response `resume: {supersedes: id|null}`). Without the flag, a stored tag set holding `resume` but
+not `start-here` returns `resume_warning`. `/sink-the-ship` teaches `resume=True` (template
+fingerprint bumped; the 0.65-0.66 stock copy refreshes on `init`). `memory_update` moved to
+`handlers/update.py` to keep `memory.py` under 300 lines. No migration. Tests:
+`tests/test_store_resume.py`, `tests/test_sink_the_ship_resume.py`.
+
+**The prompt hook recalls through search() (2026-12-19, `feature/hook-gate-bench`, unreleased; rebuild; RELEASED in 0.66.0).**
+The hook never called `search()`: `recall_pick.pick` ran its own cosine sweep + BM25 confirm + gate
+(bar 0.78, margin 0.15), so no retrieval change reached it. `pick` now runs `search()` (default
+weights, decay 0.01, fixed: the bar is calibrated on that formula) on the read-only connection and
+injects the top hit that is not pinned, not `context`, not suppressed, when its composite score is
+>= `recall_gate.DEFAULT_SCORE_BAR` (0.836). Top-1 only. `MEMORY_RECALL_HOOK_SCORE_BAR` and the
+`/hook/recall` `score_bar` key override it; the client sends `score_bar` only when overridden.
+Measured by `bench/v2/hook_sweep.py` on track B (600 real prompts, both arms time-boxed to
+`asked_at`, Sonnet-graded): the old gate served a grade-2 memory on 25 prompts at 28% precision,
+5.3 grade-0 picks per 100 prompts; no re-tune of bar/margin/lexical beat search() at any noise level.
+search() at 0.836 with freshness taken at the prompt's own time: 74 served, 42%, 6.5 per 100.
+Score anatomy on the bench: relevance (RRF, rank-relative) carries the signal, the confidence term is
+a constant 0.35 (every top hit verified), top-1 cosine carries none (0.61 grade 2 vs 0.62 grade 0).
+Known: relevance is relative, so a prompt with no true match can still clear the bar on a small fresh
+brain; an `inferred` memory (confidence term 0.245) can rarely reach 0.836. `bench/v2/hook_gate.py`
+reports the old gate against search() (its sweep is not time-boxed, which inflated its first numbers).
+Tests: `tests/test_recall_pick_search.py`, `tests/test_recall_pick_e2e.py`, `tests/test_hook_remote_*`.
+
+**Phrase promotion (2026-12-18, `feature/retrieval-rebuild4`, unreleased; rebuild #4; RELEASED in 0.66.0).**
 `phrase_rank.reorder`: `search()` fetches the top 200 FTS rows, moves rows holding EVERY adjacent
 query word pair (>= 2 pairs, filler-only pairs ignored) ahead of the rest in BM25 order, then cuts
 the pool to 40. Any-pair and half-the-pairs variants lifted Track D but cost judged A/B/C MRR.
@@ -12,13 +104,13 @@ Measured vs 0.65.0 (95% CIs, every hit judged): Track D live MRR 0.463 -> 0.564 
 [+0.083, +0.118]); A/B/C and LongMemEval unchanged; +3.2 ms median. Tests: `tests/test_phrase_rank.py`,
 `tests/test_bench_v2_knobs.py` (replica pinned to production).
 
-**Question words as filler (2026-12-18, `feature/retrieval-rebuild4`, unreleased; rebuild #4).**
+**Question words as filler (2026-12-18, `feature/retrieval-rebuild4`, unreleased; rebuild #4; RELEASED in 0.66.0).**
 `chunking.QUESTION_WORDS` join `FILLER_WORDS` in `QUERY_STOPWORDS` (FTS query and piece choice).
 A/B/C MRR +0.015 [+0.008, +0.021]; track B (real prompts) MRR +0.033 [+0.017, +0.051]; Track D
 -0.008; LongMemEval flat within CIs (multi-session all@10 -0.025, inside the CI). Tests:
 `tests/test_question_stopwords.py`.
 
-**BM25 column weights (2026-12-18, `feature/retrieval-rebuild4`, unreleased; rebuild #4).**
+**BM25 column weights (2026-12-18, `feature/retrieval-rebuild4`, unreleased; rebuild #4; RELEASED in 0.66.0).**
 `search.BM25_WEIGHTS` = (title 2, content 1, about 2) via `bm25_expr()`, keyword pool only;
 involuntary recall's sweep keeps unweighted bm25. A/B/C nDCG@10 +0.008 [+0.005, +0.011], R@10 +0.011
 [+0.003, +0.018]; Track D -0.018. Whole stack vs 0.65.0 (1,386 paired queries): A/B/C MRR +0.0164
@@ -2765,13 +2857,13 @@ every row moved up one.
 | # | Item | Old # | Why this position |
 |---|---|---|---|
 | 1 | **Codebase X-ray, as an MCP tool** - X1 blast radius and X2 tripwire on edit shipped in 0.29.0; X14 map on arrival shipped in 0.32.0; X19 X-ray brief shipped in 0.34.0; X20 brief on the board shipped in 0.35.0 (repo on the line in 0.36.0); X15 writes from any tool shipped in 0.37.0; X16 incremental refresh shipped in 0.38.0; X17 symbol graph (Python) shipped in 0.39.0; X-ray tuned for the agent, with the lean X11 test ledger, shipped in 0.40.0; X3 scar tissue shipped in 0.41.0; X4 history + X6 blind spots shipped in 0.42.0 (X4 drift: board row 6); X22 docs map shipped in 0.45.0 (hook surfaces released in 0.49.0); X23 cross-repo links shipped in 0.46.0, in the hooks in 0.47.0; removed-key readers in the edit note shipped in 0.48.0; X21 symbols on the brain owed | 19 | Every sail since 2026-10-26 has gone here. A 21-part roadmap (X1-X21) in its section below |
-| 2 | **A calibration ledger** - design approved 2026-12-03; takes migration 025 | 14 | New tables, so a migration. Follows X3: the lean X11 ledger (0.40.0) already records predictions, so it scores real data from day one |
+| 2 | **A calibration ledger** - design approved 2026-12-03; takes the next free migration (025 went to the claims re-read) | 14 | New tables, so a migration. Follows X3: the lean X11 ledger (0.40.0) already records predictions, so it scores real data from day one |
 | 3 | Governance bands - approved for slice 1 only 2026-12-03: rank, pre-fill or hide pending decisions, never auto-apply. Slice 1 (the read-only band table: `memory_dream` `bands`, `gingugu dream bands`) released in 0.63.0 (#237); next slice 2, `list` sorted by band. **Blocked on data, measured 2026-12-07:** the brain holds 49 decided proposals (13 accepted, 36 rejected), every one from a single sitting on 2026-09-04, and 26 pending; nothing has been staged since 2026-09-11, because the dream pass has no schedule on the brain host (no cron, timer or cron.d entry: the schedule did not move when the brain did). Schedule it there and decide the queue before slices 2-4 | 6 | Standalone, but needs fresh decisions: the record is one afternoon three months old |
 | 4 | **Paraphrase question set + lexical/semantic arbitration** - labels now recorded at write time (`query_acts`, migration 022, released in 0.43.0); the hook/MCP session-id mismatch that left the user's own prompts unlabelled is fixed (2026-12-03), so collect, then measure. **Measured 2026-12-07:** 23 more queries labelled in four days (18 recall/search, 3 context, 1 hook), still far short of the ~100 non-verbatim needed (projection about 2027-01 to 2027-03). The prompt hook barely contributes: since 0.61, 7 of 62 hook queries returned any memory and none was acted on - whether that hit rate is right is an open question | 9, 5 | Built from the queries `query_log` has been recording since #89; arbitration needs this set to be measured on |
 | 5 | **A referee for rival memory tools** | 17 | Only a fair comparison once 4 exists |
 | 6 | **X4 drift** - architectural drift across commits (per-commit X-ray diffs). Design approved 2026-12-03: client-only, past trees read through `git ls-tree` + `git cat-file` and fed to the existing parsers. Slice 1 (two snapshots: `code_xray` `drift`, `gingugu xray drift`) released in 0.63.0 (#238); next, a series over many commits | 19 | Moved down from row 1, not dropped (2026-11-09), when extraction read only the working tree; slice 1 now reads past trees from git objects, and the series over many commits is what remains |
 | - | **X-ray "reaches" vs "may reach" - PARKED 2026-12-19** (no more x-ray work without evidence it is used; first measure whether sessions call surface/unused). Entered 2026-12-19. Every surface path now reads "may reach": a static call graph never evaluates a branch condition. Split them: each call edge carries a `guarded` bit (its call site sits inside an `if`/loop/`try`/`switch` or after an early return in its own function), and a path with no guarded hop prints "reaches". Constant propagation across calls and runtime tracing were weighed and not chosen | - | After the x-ray precision round 2; small, per-language-adapter work, and it makes "reaches" a claim the tool can keep |
-| - | **Retrieval rebuild (rebuild #4)** - 0.65.0 shipped RRF k=10/0.75, filler-word FTS and vectorized cosine; phrase promotion, question words and bm25 weights are built on `feature/retrieval-rebuild4` (unreleased) | - | Measured on bench v2; ships as one release |
+| - | **Retrieval rebuild (rebuild #4)** - 0.65.0 shipped RRF k=10/0.75, filler-word FTS and vectorized cosine; phrase promotion, question words and bm25 weights shipped in 0.66.0 (#255), with the prompt hook recalling through search() (#256). Left: LongMemEval multi-session | - | Measured on bench v2; shipped across 0.65.0 and 0.66.0 |
 | - | **Template/sibling noise in retrieval - PARKED** | 1 | Ten dead fixes and no live hypothesis; see below |
 
 ### Previous board (2026-09-28), kept for its numbering

@@ -18,15 +18,16 @@ SHIPPED: dict[str, dict] = {
     # Not a hook, but installed the same way and refreshed the same way: a stock
     # copy of an older version holds nothing of the user's.
     "sink-the-ship.md.tmpl": {
-        "current": "f7d4dca7b85b17c3c66e9815074ed093970cd175cc47e022fc0322015ce024b4",
+        "current": "4403d23865aeab3ad9a2c862c4e1ff9b7d6c7bcede155b7a8fa848a93d207ecb",
         "previous": frozenset(
             {
                 "a0c9be3383ddae80345ed6c21f167c898cc223244cf42f4c1093d8709fb3beeb",
+                "f7d4dca7b85b17c3c66e9815074ed093970cd175cc47e022fc0322015ce024b4",
             }
         ),
     },
     "session_start.py.tmpl": {
-        "current": "305e458f33a3bf7c8e625873679138bcb008214515864e06fdce8e82250c134f",
+        "current": "694b1f3880d909e87f1471ceb42a63f4385a5c54981c4765dc4b9881d86b2d8d",
         "previous": frozenset(
             {
                 "67f5fad7a9c3ecf64aafe693143a08a69c4e43e415df3bc3433fa36b793d23c8",
@@ -40,6 +41,7 @@ SHIPPED: dict[str, dict] = {
                 "a2291734ba3b3a18a004137314bd709ab0bd0cca1279c8ba579daabf4bd7ac6a",
                 "002c30e991f89a260cb022c4b0d013f9cca785297a45daa0299bed2b9dbf5f56",
                 "7e0e1d5db37babc18780ce02cb035a652237d8f3777597571bab8147964fe644",
+                "305e458f33a3bf7c8e625873679138bcb008214515864e06fdce8e82250c134f",
             }
         ),
     },

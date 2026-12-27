@@ -114,7 +114,7 @@ Before any write to external systems (GitHub API, PyPI, npm):
 
 ## Available Subagents (`.claude/agents/`)
 
-Tier rule: Opus is never a minion. None of the five has `Bash`; all have and `disallowedTools: Agent, mcp__gingugu`. Each runs its own fenced `brain` server (inline `mcpServers`, `MEMORY_GRANT: gingugu=read,minions=write`): read the brain, write only the `minions` scratch namespace.
+Tier rule: Opus is never a minion. None of the five has `Bash`; all have `disallowedTools: Agent, mcp__gingugu`. Each runs its own fenced `brain` server (inline `mcpServers`, `MEMORY_GRANT: crow=read,gingugu=read,minions=write`; `schema-ladder-scout` has no `crow`): read the brain, write only the `minions` scratch namespace.
 
 | Agent | Tier | Use for |
 |---|---|---|

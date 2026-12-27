@@ -11,7 +11,7 @@ start of every fresh session (startup / clear / resume). This is what makes the
 memory protocol *reliable*: unlike a rules file (which is not guaranteed to be
 loaded into context), a SessionStart hook re-injects the contract every time.
 
-The project namespace is derived from the working directory name (for a git
+The project namespace is derived from the repo root's folder name (for a git
 worktree, its main checkout's), so this hook is fully portable — drop it into any repo and it targets that repo's namespace.
 
 Installed by `gingugu init`. Pure stdlib; never crashes (fails soft on any error).
@@ -19,17 +19,45 @@ Installed by `gingugu init`. Pure stdlib; never crashes (fails soft on any error
 
 import json
 import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 
+def _same(a, b):
+    """One folder, whatever symlink or letter case spells it."""
+    try:
+        return a == b or a.samefile(b)
+    except OSError:
+        return False
+
+
+def _repo_root(cwd):
+    """The nearest folder at or above ``cwd`` holding a ``.git``, else ``cwd``. A
+    dotfiles repo in the home directory does not claim the folders under it."""
+    try:
+        home = Path.home()
+        for folder in (cwd, *cwd.parents):
+            if folder != cwd and _same(folder, home):
+                break
+            # A plain file or folder only: reading a pipe would hang the hook.
+            if (folder / ".git").is_dir() or (folder / ".git").is_file():
+                return folder
+    except (OSError, ValueError, RuntimeError):
+        pass
+    return cwd
+
+
 def _project(cwd):
-    """The project namespace for ``cwd``: its folder, or for a linked git
+    """The project namespace for ``cwd``: its repo root's folder, or for a linked git
     worktree (its ``.git`` a file pointing into ``<main>/.git/worktrees/``) the
     main checkout's folder, since a worktree's folder names a branch. Mirrors
     ``gingugu.project_name``; read, never git spawned."""
-    here = Path(cwd)
+    here = _repo_root(Path(cwd))
     try:
+        if not (here / ".git").is_file():
+            return here.name
         text = (here / ".git").read_text(errors="replace").strip()
         if not text.startswith("gitdir:"):
             return here.name
@@ -202,10 +230,29 @@ def build_context(source: str, cwd: str) -> str:
     return "\n".join(parts)
 
 
+def _forget_shown(raw):
+    """After compaction, memories already shown have left the context: tell the
+    package to drop this session's list so they can surface again."""
+    try:
+        if shutil.which("gingugu"):
+            subprocess.run(
+                ["gingugu", "hook", "compact"],
+                input=raw,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+    except Exception:
+        pass
+
+
 def main() -> None:
     try:
-        input_data = json.loads(sys.stdin.read())
+        raw = sys.stdin.read()
+        input_data = json.loads(raw)
         source = input_data.get("source", "startup")
+        if source == "compact":
+            _forget_shown(raw)
         cwd = input_data.get("cwd", os.getcwd())
 
         context = build_context(source, cwd)
