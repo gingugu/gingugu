@@ -20,6 +20,10 @@ Records (lists, so a JSON round trip is the identity):
 - consts: ``[name, value]`` - a module-level string constant a route may use.
 - entries, sql, mounts: the X7d attack-surface records, see ``surface_records``;
   built by ``surface_walk_py``.
+- refs, params: a def or class used as a value, and a def's parameters; see
+  ``symbols_refs``.
+- ext, sqlk, sqlu: ORM receiver types (``symbols_ext_walk``) and SQL held in module constants
+  (``sqlconst_walk``); a key is left out of a file's records when it is empty.
 - var: ``[scope, name, home]``; ``name`` is a router receiver or mounted child used
   in ``scope`` and assigned in ``home`` (``scope`` or one enclosing it); see
   ``surface_mount_py``.
@@ -29,95 +33,30 @@ from __future__ import annotations
 
 import ast
 
+from . import sqlconst_walk as sqlc
+from . import symbols_call, symbols_path, symbols_refs
+from . import symbols_ext_walk as extw
 from . import symbols_member as member
+from .surface_mount_py import is_own
 from .surface_walk_py import Surface
+from .symbols_shape import (  # noqa: F401
+    _is_bind,
+    _is_call,
+    _is_def,
+    _is_int,
+    _is_type,
+    _is_var,
+    _str_at,
+    is_qual,
+)
 
 MODULE = "<module>"
-_KINDS = {"function", "method", "class"}
 _DEFS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
-def _is_int(value: object) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
-
-
-def _str_at(rec: list, *idx: int) -> bool:
-    return all(isinstance(rec[i], str) for i in idx)
-
-
-def is_qual(name: object, module_ok: bool = False) -> bool:
-    """A dotted identifier, as a walk writes a qualified name (or the module
-    caller), in any language X-ray parses: Python and Go identifiers, plus the
-    ``$`` TS/JS allows. Names are rendered into the agent's context, and a cache
-    that could hold a newline could hold an instruction."""
-    if not isinstance(name, str):
-        return False
-    if module_ok and name == MODULE:
-        return True
-    return all(_is_ident(part) for part in name.split("."))
-
-
-def _is_ident(part: str) -> bool:
-    if part.isidentifier():
-        return True
-    # "$" is a letter in a JS name; "_" stands in so isidentifier judges the rest.
-    return "$" in part and part.replace("$", "_").isidentifier()
-
-
-def _is_def(rec: object) -> bool:
-    return (
-        isinstance(rec, list)
-        and len(rec) == 4
-        and _str_at(rec, 0, 1)
-        and is_qual(rec[0])
-        and rec[1] in _KINDS
-        and _is_int(rec[2])
-        and _is_int(rec[3])
-    )
-
-
-def _is_bind(rec: object) -> bool:
-    if not isinstance(rec, list) or not rec or not isinstance(rec[0], str):
-        return False
-    if rec[0] == "i":
-        return len(rec) == 3 and _str_at(rec, 1, 2)
-    return rec[0] == "f" and len(rec) == 5 and _str_at(rec, 1, 3, 4) and _is_int(rec[2])
-
-
-def _is_call(rec: object) -> bool:
-    return (
-        isinstance(rec, list)
-        and len(rec) == 5
-        and _str_at(rec, 0, 1, 2, 3)
-        and is_qual(rec[0], module_ok=True)
-        and rec[1] in ("n", "a", "s", "f", "t")
-        and _is_int(rec[4])
-        and (rec[1] not in ("f", "t") or member.is_member_call(rec))
-    )
-
-
-def _is_type(rec: object) -> bool:
-    return (
-        isinstance(rec, list)
-        and len(rec) == 5
-        and _str_at(rec, 0, 1, 2, 3, 4)
-        and is_qual(rec[0], module_ok=True)
-        and rec[2] in ("n", "a")
-    )
-
-
-def _is_var(rec: object) -> bool:
-    return (
-        isinstance(rec, list)
-        and len(rec) == 3
-        and _str_at(rec, 0, 1, 2)
-        and is_qual(rec[0], module_ok=True)
-        and is_qual(rec[1])
-        and "." not in rec[1]
-        and is_qual(rec[2], module_ok=True)
-    )
-
-
+OPTIONAL = frozenset(
+    {"ext", "sqlk", "sqlu", "own", "stores"}
+)  # left out of a file's records when empty
 _CHECKS = {
     "defs": _is_def,
     "binds": _is_bind,
@@ -126,6 +65,13 @@ _CHECKS = {
     "vars": _is_var,
     "bases": member.is_bases,
     "consts": member.is_const,
+    "refs": symbols_refs.is_ref,
+    "params": symbols_refs.is_params,
+    "ext": extw.is_ext,
+    "sqlk": sqlc.is_k,
+    "sqlu": sqlc.is_u,
+    "own": is_own,
+    "stores": symbols_refs.is_store,
 }
 
 
@@ -134,18 +80,36 @@ def valid(raw: object) -> bool:
     from .surface_records import KEYS  # surface_records imports us
     from .surface_records import valid as surface_valid
 
-    if not isinstance(raw, dict) or set(raw) != {*_CHECKS, *KEYS, "other"}:
+    need = {*_CHECKS, *KEYS, "other"} - OPTIONAL
+    if not isinstance(raw, dict) or not need <= set(raw) <= need | OPTIONAL:
         return False
     if not _is_int(raw["other"]):
         return False
-    if not all(isinstance(raw[k], list) and all(f(r) for r in raw[k]) for k, f in _CHECKS.items()):
+    checks = ((k, f) for k, f in _CHECKS.items() if k in raw)
+    if not all(isinstance(raw[k], list) and all(f(r) for r in raw[k]) for k, f in checks):
         return False
-    return surface_valid(raw, "python")
+    return symbols_refs.sites_in_range(raw) and surface_valid(raw, "python")
 
 
 def _arg_nodes(args: ast.arguments) -> list[ast.arg]:
     found = [*args.posonlyargs, *args.args, *args.kwonlyargs]
     return found + [a for a in (args.vararg, args.kwarg) if a is not None]
+
+
+def _stored(
+    targets: list, value: ast.expr | None, scope: str, cls: str | None, pnames: dict
+) -> list[list]:
+    """``self.attr = param`` in ``cls.__init__``, as ``stores`` records."""
+    if cls is None or scope != f"{cls}.__init__" or not isinstance(value, ast.Name):
+        return []
+    return [
+        [cls, t.attr, value.id]
+        for t in targets
+        if isinstance(t, ast.Attribute)
+        and isinstance(t.value, ast.Name)
+        and t.value.id == "self"
+        and value.id in pnames.get(scope, ())
+    ]
 
 
 def walk(tree: ast.Module) -> dict:
@@ -155,15 +119,23 @@ def walk(tree: ast.Module) -> dict:
     calls: list[list] = []
     types: list[list] = []
     bases: list[list] = []
+    stores: list[list] = []
     other = 0
     surface = Surface(tree)
+    refs = symbols_refs.Refs()
+    ext, consts = extw.ExtWalk(), sqlc.SqlConsts(tree)
+    paths = symbols_path.PathWalk(ext.records)
+    chains = symbols_call.Chains(paths, ext.records)
 
     def add_type(scope: str, var: str, ref: tuple[str, str, str] | None) -> None:
         if ref is not None:
             types.append([scope, var, *ref])
+            ext.typed(scope, var, ref)
 
     # Frame: node, qual of the innermost def/class ("" at module level), whether
     # that qual is a class body, and the class whose method we are in (or None).
+    pnames: dict[str, set[str]] = {}
+    skipped: set[int] = set()  # default lambdas, walked as defs of their own
     stack: list[tuple[ast.AST, str, bool, str | None]] = [(tree, "", False, None)]
     while stack:
         node, qual, in_class, cls = stack.pop()
@@ -185,8 +157,26 @@ def walk(tree: ast.Module) -> dict:
                 outer = [*node.decorator_list, node.args, node.returns]
                 body_cls = qual if in_class else cls
                 inner = [(c, name, False, body_cls) for c in node.body]
+                refs.define(name, node.args)
+                pnames[name] = {a.arg for a in _arg_nodes(node.args)}
+                for pname, lam in symbols_refs.defaults(node.args):
+                    # a default lambda is a value bound to its parameter, not code of the
+                    # scope that declares the def (see symbols_stored)
+                    lq = f"{name}.__default_{pname}"
+                    defs.append([lq, "function", lam.lineno, lam.end_lineno or lam.lineno])
+                    inner.append((lam, lq, False, body_cls))
+                    skipped.add(id(lam))
+                if in_class:
+                    types.extend(member.property_type(node, qual))
+                ext.function(name, node)
+                refs.annotation(node.returns)
                 for a in _arg_nodes(node.args):
+                    refs.annotation(a.annotation)
                     add_type(name, a.arg, member.type_ref(a.annotation))
+                    ext.annotated(name, a.arg, a.annotation)
+            if not is_class:
+                outer = [c for c in outer if c is not node.args]
+                outer += [c for c in ast.iter_child_nodes(node.args) if id(c) not in skipped]
             stack.extend((c, qual, in_class, cls) for c in reversed(outer) if c is not None)
             stack.extend(reversed(inner))
             continue
@@ -203,6 +193,7 @@ def walk(tree: ast.Module) -> dict:
         elif isinstance(node, ast.Call):
             fn = node.func
             surface.call(node, scope, cls)
+            before = len(calls)
             if isinstance(fn, ast.Name):
                 calls.append([scope, "n", fn.id, "", node.lineno])
             elif isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name):
@@ -212,40 +203,68 @@ def walk(tree: ast.Module) -> dict:
                 else:
                     calls.append([scope, "a", base, fn.attr, node.lineno])
             elif isinstance(fn, ast.Attribute) and (
-                rec := member.member_call(fn, scope, cls, node.lineno)
+                rec := chains.call(fn, scope, cls, node.lineno)
             ):
                 calls.append(rec)
             else:
                 other += 1
+            refs.call(node, scope, cls, before if len(calls) > before else -1)
+        elif isinstance(node, ast.Return):
+            refs.returned(node.value, scope, cls)
+        elif isinstance(node, ast.ExceptHandler):
+            refs.skip(node.type)
+        elif isinstance(node, ast.Compare):
+            refs.compared(node)
+        elif isinstance(node, (ast.List, ast.Tuple, ast.Set, ast.Dict)):
+            refs.stray(node, scope, cls)
         elif isinstance(node, ast.Assign):
+            refs.assigned(node.value, scope, cls)
+            stores.extend(_stored(node.targets, node.value, scope, cls, pnames))
             types.extend(member.field_types(node, cls))
+            types.extend(ext.assign(node, scope, cls))
             for t in node.targets:
+                paths.derived(t, node.value, scope)
                 if isinstance(t, ast.Name):
                     add_type(scope, t.id, member.type_ref(member.ctor(node.value)))
         elif isinstance(node, ast.AnnAssign):
+            refs.annotation(node.annotation)
+            refs.assigned(node.value, scope, cls)
+            stores.extend(_stored([node.target], node.value, scope, cls, pnames))
             types.extend(member.field_types(node, cls))
             if isinstance(node.target, ast.Name):
                 add_type(scope, node.target.id, member.type_ref(node.annotation))
+                ext.annotated(scope, node.target.id, node.annotation)
         elif isinstance(node, (ast.With, ast.AsyncWith)):
             for item in node.items:
+                ext.with_item(item, scope, cls)
                 if isinstance(item.optional_vars, ast.Name):
                     add_type(
                         scope,
                         item.optional_vars.id,
                         member.type_ref(member.ctor(item.context_expr)),
                     )
+        elif isinstance(node, (ast.Name, ast.Attribute)) and isinstance(node.ctx, ast.Load):
+            consts.use(node, scope)
         children = list(ast.iter_child_nodes(node))
         stack.extend((c, qual, in_class, cls) for c in reversed(children))
-    return {
+    found = {
         "defs": defs,
         "binds": binds,
         "calls": calls,
         "types": types,
         "bases": bases,
         "consts": surface.consts,
-        "other": other,
+        "refs": refs.refs,
+        "params": refs.params,
+        "other": other + refs.dropped,
         "entries": surface.entries,
         "sql": surface.sql,
         "mounts": surface.mounts,
         "vars": surface.vars,
+        "ext": ext.records,
+        "sqlk": consts.records,
+        "sqlu": consts.used,
+        "own": surface.own,
+        "stores": stores,
     }
+    return {k: v for k, v in found.items() if v or k not in OPTIONAL}

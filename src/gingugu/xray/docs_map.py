@@ -120,9 +120,12 @@ def _docs(names: list[str]) -> list[str]:
     return [n for n in names if n.lower().endswith(DOC_EXTS)][:MAX_DOCS]
 
 
-def _inside(root: Path, name: str) -> Path | None:
+def _inside(root: Path, name: str, memo: dict[Path, Path] | None = None) -> Path | None:
     """``root / name`` when it is a regular file inside ``root``: no absolute name,
-    no ``..``, no link at the end or on the way (a crafted index can list any name)."""
+    no ``..``, no link at the end or on the way (a crafted index can list any name).
+    A caller walking many names under one ``root`` passes the same ``memo``: each
+    directory is resolved once, and the file itself, known not to be a link, is that
+    directory plus its name."""
     pure = PurePosixPath(name)
     if not name or pure.is_absolute() or os.path.isabs(name) or ".." in pure.parts:
         return None
@@ -130,17 +133,30 @@ def _inside(root: Path, name: str) -> Path | None:
     try:
         if not stat.S_ISREG(full.lstat().st_mode):
             return None
-        if not full.resolve().is_relative_to(root.resolve()):
+        if memo is None:
+            real, base = full.resolve(), root.resolve()
+        else:
+            real = _resolved(memo, full.parent) / full.name
+            base = _resolved(memo, root)
+        if not real.is_relative_to(base):
             return None
     except (OSError, RuntimeError):
         return None
     return full
 
 
+def _resolved(memo: dict[Path, Path], path: Path) -> Path:
+    got = memo.get(path)
+    if got is None:
+        got = memo[path] = path.resolve()
+    return got
+
+
 def _local(root: Path, docs: list[str], ident: str, old: dict) -> dict[str, dict]:
     out: dict[str, dict] = {}
+    memo: dict[Path, Path] = {}
     for doc in docs:
-        full = _inside(root, doc)
+        full = _inside(root, doc, memo)
         if full is None:
             continue
         try:

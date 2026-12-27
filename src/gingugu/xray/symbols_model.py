@@ -12,19 +12,25 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from . import surface_catalog as cat
-from . import surface_route as sr
-from .symbols_walk import is_qual
+from .symbols_check import (
+    _count,
+    _is_def,
+    _is_edge,
+    _is_entry,
+    _is_sink,
+    _qual,
+    _use_ok,
+)
 from .validate import is_valid_path
-
-_KINDS = ("function", "method", "class")
-MAX_LINE = 10_000_000  # a line number past any real file is a crafted one
-MAX_NAME = 512  # likewise a qualified name: rendered, so bounded
 
 Def = tuple[str, int, int]  # (kind, line, end)
 Key = tuple[str, str, str, str]  # (src path, src symbol, dst path, dst symbol)
 Node = tuple[str, str]  # (path, qual)
 Sink = tuple[str, str, str, int]  # (path, caller qual, catalogue name, line)
+Param = tuple[str, str, str]  # (fn path, fn qual, parameter name)
+SqlConst = tuple[str, int, int, str, str, int]  # (const path, start, end, user path, scope, line)
+Capped = tuple[str, str, str, int]  # (path, caller qual, method, implementers)
+Flow = tuple[str, str, int, str, str]  # (site path, site qual, site line, value path, value qual)
 
 
 @dataclass(frozen=True)
@@ -50,6 +56,40 @@ class Symbols:
     unresolved: int = 0
     sinks: list[Sink] = field(default_factory=list)
     entries: list[Entry] = field(default_factory=list)
+    # Value use (see ``symbols_flow``): `edges` stay calls only.
+    refs: dict[Key, int] = field(default_factory=dict)  # scope -> the def used as a value
+    flows: dict[Param, list[Flow]] = field(default_factory=dict)  # a def bound to a parameter
+    pcalls: dict[Param, list[Node]] = field(default_factory=dict)  # who calls that parameter
+    escapes: dict[Node, tuple[str, int]] = field(default_factory=dict)  # class -> external site
+    sqlc: list[SqlConst] = field(default_factory=list)  # who names a module's SQL constant
+    # The part of ``refs`` that is no path for reach (a template func map: the library calls an
+    # entry only when a template names it). Still a use for ``unused``; ``surface_flow`` drops it.
+    mapped: dict[Key, int] = field(default_factory=dict)
+    # Interface dispatch (see ``symbols_virtual``): calls on a repo interface, kept apart from
+    # ``edges`` (which are calls the source names) and labelled "by interface" on every path.
+    virtual: dict[Key, int] = field(default_factory=dict)  # caller -> an implementer's method
+    capped: list[Capped] = field(default_factory=list)  # calls with more implementers than the cap
+    failed: tuple[str, ...] = ()  # languages whose linking raised: their call graph is missing
+
+
+def link_failed(sym: Symbols, out: dict) -> dict:
+    """``out`` marked incomplete, with the languages that failed to link, if any.
+
+    A clean graph leaves ``out`` untouched (no ``link_failed`` key); a failed one adds the
+    key, sets ``complete`` False and prefixes ``text`` with a warning, so a missing call
+    graph is never read as an empty answer.
+    """
+    if not sym.failed:
+        return out
+    langs = ", ".join(sym.failed)
+    warn = (
+        f"WARNING: the {langs} call graph failed to link; its callers, reach and "
+        "unused rows are missing (see the server log)"
+    )
+    marked = {**out, "link_failed": list(sym.failed), "complete": False}
+    if "text" in marked:
+        marked["text"] = f"{warn}\n{marked['text']}"
+    return marked
 
 
 def to_json(sym: Symbols) -> dict:
@@ -65,70 +105,16 @@ def to_json(sym: Symbols) -> dict:
             + [[list(d) for d in e.direct], e.inline, e.method, e.route]
             for e in sym.entries
         ],
+        "refs": [[*k, n] for k, n in sym.refs.items()],
+        "flows": [[*p, *f] for p, fs in sym.flows.items() for f in fs],
+        "pcalls": [[*p, *n] for p, ns in sym.pcalls.items() for n in ns],
+        "escapes": [[*n, *at] for n, at in sym.escapes.items()],
+        "sqlc": [list(r) for r in sym.sqlc],
+        "mapped": [[*k, n] for k, n in sym.mapped.items()],
+        "virtual": [[*k, n] for k, n in sym.virtual.items()],
+        "capped": [list(c) for c in sym.capped],
+        "failed": list(sym.failed),
     }
-
-
-def _count(v: object, low: int = 0) -> bool:
-    return isinstance(v, int) and not isinstance(v, bool) and low <= v <= MAX_LINE
-
-
-def _qual(v: object, module_ok: bool = False) -> bool:
-    return isinstance(v, str) and len(v) <= MAX_NAME and is_qual(v, module_ok=module_ok)
-
-
-def _is_def(d: object) -> bool:
-    return isinstance(d, list) and len(d) == 3 and d[0] in _KINDS and _count(d[1]) and _count(d[2])
-
-
-def _is_edge(e: object) -> bool:
-    return (
-        isinstance(e, list)
-        and len(e) == 5
-        and is_valid_path(e[0])
-        and is_valid_path(e[2])
-        and _qual(e[1], module_ok=True)
-        and _qual(e[3])
-        and _count(e[4], 1)
-    )
-
-
-def _is_sink(s: object) -> bool:
-    return (
-        isinstance(s, list)
-        and len(s) == 4
-        and is_valid_path(s[0])
-        and _qual(s[1], module_ok=True)
-        and cat.category(s[2]) is not None
-        and _count(s[3])
-    )
-
-
-def _is_node(n: object) -> bool:
-    return isinstance(n, list) and len(n) == 2 and is_valid_path(n[0]) and _qual(n[1], True)
-
-
-def _is_direct(d: object) -> bool:
-    return isinstance(d, list) and len(d) == 2 and cat.category(d[0]) is not None and _count(d[1])
-
-
-def _is_entry(e: object) -> bool:
-    if not (isinstance(e, list) and len(e) == 10 and isinstance(e[2], str)):
-        return False
-    path, label, kind, line, handler, nodes, direct, inline, method, route = e
-    return (
-        sr.is_method(method)
-        and sr.is_route(route)
-        and is_valid_path(path)
-        and cat.is_label(label)
-        and kind in cat.KINDS
-        and _count(line)
-        and _qual(handler, module_ok=True)
-        and isinstance(inline, bool)
-        and isinstance(nodes, list)
-        and all(_is_node(n) for n in nodes)
-        and isinstance(direct, list)
-        and all(_is_direct(d) for d in direct)
-    )
 
 
 def _entry(e: list) -> Entry:
@@ -140,8 +126,20 @@ def _entry(e: list) -> Entry:
 def from_json(data: object) -> Symbols | None:
     """The cache form back, or None for any shape ``to_json`` never writes (untrusted)."""
     keys = {"defs", "edges", "resolved", "external", "unresolved", "sinks", "entries"}
-    if not isinstance(data, dict) or set(data) != keys:
+    use = {
+        "refs",
+        "flows",
+        "pcalls",
+        "escapes",
+        "sqlc",
+        "virtual",
+        "capped",
+        "failed",
+        "mapped",
+    }  # older graphs lack these
+    if not isinstance(data, dict) or not keys <= set(data) <= keys | use:
         return None
+    data = {**{k: [] for k in use}, **data}
     defs, edges, sinks, entries = data["defs"], data["edges"], data["sinks"], data["entries"]
     if not all(isinstance(v, list) for v in (edges, sinks, entries)) or not isinstance(defs, dict):
         return None
@@ -156,6 +154,11 @@ def from_json(data: object) -> Symbols | None:
         return None
     if not all(map(_is_entry, entries)):
         return None
+    if not _use_ok(data):
+        return None
+    failed = data["failed"]
+    if not (isinstance(failed, list) and all(isinstance(f, str) and f.isalnum() for f in failed)):
+        return None
     return Symbols(
         defs={p: {q: (d[0], d[1], d[2]) for q, d in qs.items()} for p, qs in defs.items()},
         edges={(e[0], e[1], e[2], e[3]): e[4] for e in edges},
@@ -164,4 +167,20 @@ def from_json(data: object) -> Symbols | None:
         unresolved=data["unresolved"],
         sinks=[(s[0], s[1], s[2], s[3]) for s in sinks],
         entries=[_entry(e) for e in entries],
+        refs={(e[0], e[1], e[2], e[3]): e[4] for e in data["refs"]},
+        flows=_group(data["flows"], lambda f: (f[3], f[4], f[5], f[6], f[7])),
+        pcalls=_group(data["pcalls"], lambda p: (p[3], p[4])),
+        escapes={(e[0], e[1]): (e[2], e[3]) for e in data["escapes"]},
+        sqlc=[(r[0], r[1], r[2], r[3], r[4], r[5]) for r in data["sqlc"]],
+        virtual={(e[0], e[1], e[2], e[3]): e[4] for e in data["virtual"]},
+        capped=[(c[0], c[1], c[2], c[3]) for c in data["capped"]],
+        mapped={(e[0], e[1], e[2], e[3]): e[4] for e in data["mapped"]},
+        failed=tuple(failed),
     )
+
+
+def _group(rows: list, tail) -> dict:
+    out: dict = {}
+    for r in rows:
+        out.setdefault((r[0], r[1], r[2]), []).append(tail(r))
+    return out

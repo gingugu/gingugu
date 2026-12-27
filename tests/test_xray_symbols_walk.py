@@ -190,4 +190,6 @@ def test_an_empty_module_has_empty_records():
         "sql": [],
         "mounts": [],
         "vars": [],
+        "refs": [],
+        "params": [],
     }

@@ -18,15 +18,14 @@ process's reach, so nothing here limits what a compromised package can do.
 from __future__ import annotations
 
 import re
-from collections import deque
 
-from . import dep_scan, surface, surface_reach
+from . import dep_scan, surface, surface_flow
 from . import surface_route as sr
 from .brief import _safe
 from .dep_locks import Index
 from .lang import is_test
 from .symbols import Symbols, label
-from .symbols_model import Entry, Node
+from .symbols_model import Entry
 
 ECOSYSTEMS = ("python", "npm", "go")
 MAX_NAME = 214
@@ -103,34 +102,25 @@ def entries(sym: Symbols) -> list[Entry]:
 def exposed_entries(rows: list[dict], sym: Symbols, is_source) -> None:
     """Fill ``exposed_entries`` on every row: the entries touching its source importers."""
     adj = surface._adjacency(sym)
-    touched = [
-        {n[0] for n in surface_reach.reach_of(adj, e.nodes)} | {e.path} for e in entries(sym)
-    ]
+    touched = [{n[0] for n in surface_flow.reached(e, adj)} | {e.path} for e in entries(sym)]
     for r in rows:
         files = {f for f in r["_files"] if is_source(f)}
         r["exposed_entries"] = sum(not t.isdisjoint(files) for t in touched)
 
 
-def _first_hit(e: Entry, adj: dict, files: set[str]) -> dict | None:
+def _first_hit(e: Entry, adj, files: set[str]) -> dict | None:
     """Where ``e``'s reach first meets one of ``files``, hops as ``surface.reach``."""
     if e.path in files:
         return {"file": e.path, "hops": 0, "via": [label(e.handler)], "via_cut": False}
     start = int(e.inline)
-    hops = {n: start for n in e.nodes}
-    via: dict[Node, tuple[str, ...]] = {n: (n[1],) for n in e.nodes}
-    queue = deque(e.nodes)
-    while queue:
-        node = queue.popleft()
+    for node, (hops, via, by_value, by_iface) in surface_flow.reached(
+        e, adj, surface.MAX_VIA
+    ).items():
         if node[0] in files:
-            cut = hops[node] + 1 - start > len(via[node])
-            names = [label(q) for q in via[node]]
-            return {"file": node[0], "hops": hops[node], "via": names, "via_cut": cut}
-        for nxt in adj.get(node, ()):
-            if nxt not in hops:
-                hops[nxt] = hops[node] + 1
-                prefix = via[node]
-                via[nxt] = prefix if len(prefix) >= surface.MAX_VIA else prefix + (nxt[1],)
-                queue.append(nxt)
+            cut = hops + 1 - start > len(via)
+            hit = {"file": node[0], "hops": hops, "via": [label(q) for q in via], "via_cut": cut}
+            hit = {**hit, "by_value": True} if by_value else hit
+            return {**hit, "by_interface": True} if by_iface else hit
     return None
 
 

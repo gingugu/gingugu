@@ -16,6 +16,7 @@ build tool, package manager or compiler of the analysed repo is ever run.
 
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import Protocol
 
 from ..model import LangResult
@@ -67,8 +68,10 @@ def for_path(path: str) -> Adapter | None:
     return None
 
 
+@lru_cache(maxsize=1 << 16)
 def is_test(path: str) -> bool:
-    """Whether ``path`` is a test file, by the rule of the language that parses it."""
+    """Whether ``path`` is a test file, by the rule of the language that parses it.
+    Memoized: a pure function of the path string, called once per edge end by unused."""
     from . import python, typescript
 
     if path.endswith(".go"):

@@ -12,9 +12,10 @@ through what static reading can prove:
 
 **A lower bound, by construction.** Every call is counted as resolved,
 external (a builtin, or a package or type from outside every in-repo module) or
-unresolved, never guessed: an interface method, a function value, a name two
-files define (build tags), a value declared twice with different types, and a
-type only an unmodelled expression names all stay unresolved.
+unresolved, never guessed: a function value, a name two files define (build tags), a value
+declared twice with different types, and a type only an unmodelled expression names
+all stay unresolved. A call on a repo interface is not an edge either: ``go_dispatch``
+links it to the implementing methods, in ``Symbols.virtual``.
 """
 
 from __future__ import annotations
@@ -24,8 +25,13 @@ from collections.abc import Callable
 
 from .. import surface_link
 from ..symbols import Symbols
+from ..symbols_virtual import record
 from ..symbols_walk import MODULE
+from . import factory_link, go_flow
+from .go_dispatch import GoDispatch
+from .go_symbols_orm import GoOrm
 from .go_symbols_value import value_resolver
+from .go_testonly import TestOnly
 
 _EXT = "external"
 _BUILTINS = frozenset(
@@ -71,6 +77,8 @@ class _Linker:
         self.local: dict[str, dict[tuple[str, str], list | None]] = {}
         self.imports: dict[str, dict[str, str]] = {}
         self._index()
+        self.orm = GoOrm(self)  # typed database-client receivers
+        self.disp = GoDispatch(self)  # calls on repo interfaces
 
     def _index(self) -> None:
         for rel, r in self.raws.items():
@@ -175,7 +183,19 @@ class _Linker:
         if not isinstance(ty, tuple):
             return ty
         found = self._find(ty[0], f"{ty[1]}.{attr}")
-        return (found[1], f"{ty[1]}.{attr}") if found else None
+        return (found[1], f"{ty[1]}.{attr}") if found else self.disp.method(ty, attr)
+
+    def _recv_type(self, rel: str, rec: list) -> Ty:
+        """The type of the bare name ``x`` in ``x.m()``: a local, parameter or package variable."""
+        caller, x = rec[0], rec[2]
+        k, local = self.key[rel], self.local[rel]
+        shadow = local.get((caller, x), 0) if caller != MODULE else 0
+        if shadow != 0:
+            return None if shadow is None else self._of(rel, k, shadow)
+        if self.imports[rel].get(x) is not None:
+            return None
+        known, ty = self._package_var(k, x)
+        return ty if known else None
 
     def _call(self, rel: str, rec: list) -> tuple[str, str] | str | None:
         caller, form, x, y = rec[0], rec[1], rec[2], rec[3]
@@ -212,28 +232,48 @@ class _Linker:
         col = surface_link.Collector("go", out.defs)
         value = value_resolver(self.local, self.key, self.pvars, self._chain)
         for rel, r in self.raws.items():
-            col.file(rel, r)
-            for rec in r["calls"]:
-                target = self._call(rel, rec)
-                node = target if isinstance(target, tuple) else None
-                col.call(rel, rec, node, self._ext_name(rel, rec) if target == _EXT else None)
-                if target == _EXT:
-                    out.external += 1
-                elif target is None:
-                    out.unresolved += 1
-                else:
-                    out.resolved += 1
-                    key = (rel, rec[0], target[0], target[1])
-                    if (key[0], key[1]) != (key[2], key[3]):
-                        out.edges[key] = out.edges.get(key, 0) + 1
 
             def resolve(c: list, rel=rel):
                 t = self._call(rel, c)
                 return t if isinstance(t, tuple) else None
 
+            file_raw, wrappers = factory_link.promote(r, resolve)
+            col.file(rel, file_raw)
+            for rec in r["calls"]:
+                target = self._call(rel, rec)
+                node = target if isinstance(target, tuple) else None
+                ext = self._ext_name(rel, rec) if target == _EXT else None
+                col.call(rel, rec, node, ext or (self.orm.name(rel, rec) if not node else None))
+                if target == _EXT:
+                    out.external += 1
+                elif target is None:
+                    out.unresolved += 1
+                    if (impls := self.disp.call(rel, rec)) is not None:
+                        record(out, rel, rec[0], rec[3], impls)
+                else:
+                    out.resolved += 1
+                    key = (rel, rec[0], target[0], target[1])
+                    if (key[0], key[1]) != (key[2], key[3]):
+                        out.edges[key] = out.edges.get(key, 0) + 1
+            for rec in r["chains"]:  # x.f.m(): a client held in a struct field
+                if (impls := self.disp.chain(rel, rec)) is not None:
+                    record(out, rel, rec[0], rec[3].partition(".")[2], impls)
+                elif (node := self.disp.concrete(rel, rec)) is not None:
+                    edge = (rel, rec[0], *node)
+                    if edge[:2] != edge[2:]:
+                        out.edges[edge] = out.edges.get(edge, 0) + 1
+                if (name := self.orm.chain(rel, rec)) is not None:
+                    col.call(rel, [rec[0], "a", rec[2], rec[3], rec[4]], None, name)
+            for rec in r.get("kcalls", ()):  # f(..).m(..).n(..): typed by each step's result
+                if (name := self.orm.kcall(rel, rec)) is not None:
+                    col.call(rel, [rec[0], "a", rec[2], rec[3], rec[4]], None, name)
+            start = len(col.entries)
             col.close(rel, resolve, value)
+            factory_link.attach(col, start, wrappers)
         col.finish()
+        go_flow.link(self, out, _EXT)
         out.sinks, out.entries = col.sinks, col.entries
+        TestOnly(self).prune(out)  # no dispatch to a double only tests build
         return out
 
 

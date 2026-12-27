@@ -14,7 +14,7 @@ from collections import defaultdict
 from . import local, route_map
 from .brief import _safe
 from .hook_common import _show
-from .route_join import caller_class
+from .route_join import caller_class, catch_all_only
 from .route_show import Group, caller_key, display, groups_of, line_of
 
 ACTIONS = ("routes",)
@@ -85,10 +85,16 @@ def render(data: dict, name: str) -> str:
         f"joined ({t['code_edges']} from code), {t['unserved']} served nowhere here, "
         f"{t['uncalled']} with no caller here."
     )
+    if t.get("catch_all_only"):
+        head += f" {t['catch_all_only']} only via catch-all."
     lines = [head + ("" if t["complete"] else " Not every file was read.")]
     for u in data["unserved"]:
         lines.append(
             f"- calls {_show(u['route'])} ({_show(u['path'])}:{u['line']}): served nowhere here"
+        )
+    for u in data["catch_all_only"]:
+        lines.append(
+            f"- calls {_show(u['route'])} ({_show(u['path'])}:{u['line']}): only via catch-all"
         )
     for r in data["routes"]:
         who = f"called from {r['files']} files" if r["files"] else "no caller here"
@@ -120,6 +126,7 @@ def _file(m: route_map.RouteMap, rel: str, cap: int) -> dict:
     calls = []
     for key, edges in by_key.items():
         seen: dict[tuple[str, int], str] = {}
+        rest = {(e.serve.path, e.serve.line) for e in edges if e.catch_all}
         for e in edges:
             seen.setdefault((e.serve.path, e.serve.line), e.methods)
         calls.append(
@@ -128,6 +135,7 @@ def _file(m: route_map.RouteMap, rel: str, cap: int) -> dict:
                 "line": min(e.call.line for e in edges),
                 "served_by": [
                     {"path": _safe(p), "line": n, "methods": mt}
+                    | ({"catch_all": True} if (p, n) in rest else {})
                     for (p, n), mt in list(seen.items())[:MAX_LOCS]
                 ],
                 "ambiguous": any(e.ambiguous for e in edges),
@@ -163,9 +171,13 @@ def _repo(m: route_map.RouteMap, limit: int) -> dict:
     rows.sort(key=lambda r: (-r["files"], -r["callers"], r["path"], r["line"]))
     cap = min(max(0, limit), MAX_LIMIT)
     miss = [{"route": u.key, "path": _safe(u.path), "line": u.line} for u in m.unserved]
+    rest = [
+        {"route": u.key, "path": _safe(u.path), "line": u.line} for u in catch_all_only(m.edges)
+    ]
     return {
         "routes": rows[:cap],
         "unserved": miss[:cap],
+        "catch_all_only": rest[:cap],
         "totals": {
             "served": len(m.serves),
             "routes": len(groups),
@@ -174,6 +186,7 @@ def _repo(m: route_map.RouteMap, limit: int) -> dict:
             "unserved": len(m.unserved),
             "uncalled": sum(1 for k in groups if k not in hits),
             "complete": m.complete,
+            "catch_all_only": len(rest),  # calls only a catch-all route serves
         },
     }
 

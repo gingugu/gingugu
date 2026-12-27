@@ -55,7 +55,7 @@ def state(tmp_path):
 
 
 def test_the_extractor_version_moves_so_every_cache_rebuilds():
-    assert extract.EXTRACTOR_VERSION == 12  # 12: bases, fields, route consts; 11: tool roots
+    assert extract.EXTRACTOR_VERSION == 22  # 22: compare refs; 21: round-2 walks; 20: precision
 
 
 def test_an_extraction_carries_the_symbol_graph(repo):
@@ -79,7 +79,7 @@ def test_the_brain_payload_never_carries_symbols(repo):
         "parse_errors",
         "skipped",
     }
-    assert sent["extractor_version"] == 12
+    assert sent["extractor_version"] == 22
 
 
 def test_a_cached_parse_gives_the_same_symbols(repo, tmp_path):

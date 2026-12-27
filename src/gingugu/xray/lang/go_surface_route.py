@@ -21,10 +21,13 @@ Pure helpers for ``go_surface_walk``; none recurses. A prefix environment is a
 - ``is_route``: a verb name (every ``_GO_LAST`` name but Handle/HandleFunc/Method/
   MethodFunc) whose first argument is a string literal that is neither empty nor
   ``/``-led, a call or a function literal registers nothing (``slog.Any("error",
-  err)``); a name or ``x.y`` first argument keeps route "".
+  err)``); a name or ``x.y`` first argument keeps route "" but needs a second argument,
+  and no context first argument or known non-router receiver (``go_surface_recv``).
 """
 
 from __future__ import annotations
+
+from collections.abc import Callable
 
 from .. import surface_route as sr
 
@@ -97,7 +100,11 @@ def entry_route(label: str, call_args: list, env: Env) -> tuple[str, str]:
     path = literal(call_args[0]) if call_args else None
     last = label.rsplit(".", 1)[-1]
     second = literal(call_args[1]) if len(call_args) > 2 else None
-    if last in ("HandleFunc", "Handle", "Method", "MethodFunc") and path and second is not None:
+    if last == "Methods":  # gitea m.Methods("HEAD,GET", path, h...): path is the 2nd argument
+        names = [m.strip() for m in path.split(",")] if path else []
+        second = literal(call_args[1]) if len(call_args) > 1 else None
+        method, route, raw = sr.methods_ordered(names) if names else "", second or "", second
+    elif last in ("HandleFunc", "Handle", "Method", "MethodFunc") and path and second is not None:
         # method first: chi Method/MethodFunc, gin Handle("GET", "/x", h)
         method, route, raw = (sr.methods([path]) if path.upper() == path else ""), second, second
     elif last in ("HandleFunc", "Handle"):
@@ -107,27 +114,41 @@ def entry_route(label: str, call_args: list, env: Env) -> tuple[str, str]:
         method, route = ("" if last == "Any" else sr.method_of(label)), path or ""
         raw = path
     recv = label.rpartition(".")[0]
+    if last in ("HandleFunc", "Handle") and (recv == "http" or env.get("%" + recv)):
+        if route.endswith("/") and route != "/" and second is None:
+            route += "{rest...}"  # a net/http ServeMux pattern ending in "/" is a subtree
     if not route and raw != "":  # not a literal route: nothing to prefix
         return method, ""
     return method, sr.join(env.get(recv, ""), route)  # "" literal: the prefix itself
 
 
-def is_route(label: str, call_args: list) -> bool:
-    """Whether a call to ``label`` can register a route (the verb gate)."""
-    if label.rsplit(".", 1)[-1] in _PATTERNS or not call_args:
+def is_route(label: str, call_args: list, barred: Callable[[], bool] | None = None) -> bool:
+    """Whether a call to ``label`` can register a route (the verb gate). A non-literal
+    path needs a handler too (two arguments) and a receiver ``barred`` does not rule out."""
+    last = label.rsplit(".", 1)[-1]
+    if last in _PATTERNS or not call_args:
         return True
+    if last == "Methods":  # gitea: Methods("GET,POST", path, handlers...)
+        return len(call_args) >= 2 and not (barred is not None and barred())
+    if last == "Combo":  # gitea: Combo(path).Get(h)...; the walk needs a chained verb
+        first = call_args[0]
+        if literal(first) is not None:
+            return literal(first) == "" or literal(first).startswith("/")  # type: ignore[union-attr]
+        return len(call_args) == 1 and first.type not in ("call_expression", "func_literal")
     first = call_args[0]
     path = literal(first)
     if path is not None:
         return path == "" or path.startswith("/")
-    return first.type not in ("call_expression", "func_literal")
+    if first.type in ("call_expression", "func_literal"):
+        return False
+    return len(call_args) >= 2 and not (barred is not None and barred())
 
 
-def _depth(env: Env) -> int:
+def depth(env: Env) -> int:
     return int(env.get("!", "0"))
 
 
-def _group_prefix(recv: str, call_args: list, env: Env) -> str:
+def group_prefix(recv: str, call_args: list, env: Env) -> str:
     path = literal(call_args[0]) if call_args else None
     return sr.join(env.get(recv, ""), sr.PREFIX if path is None else path)
 
@@ -155,14 +176,17 @@ def bind(node, env: Env) -> None:
         if nm.type != "identifier":
             continue
         name, val = txt(nm), vals[i] if len(vals) == len(names) else None
-        for key in (name, "@" + name, "^" + name):
+        for key in (name, "@" + name, "^" + name, "%" + name):
             env.pop(key, None)
         if _is_group(val):
             recv, _ = _callee(val)  # type: ignore[misc]
-            track(env, name, root_of(recv, env), _group_prefix(recv, args(val), env))
+            track(env, name, root_of(recv, env), group_prefix(recv, args(val), env))
         elif val is not None and val.type == "call_expression":
-            if chain(val.child_by_field_name("function")) in NEW_ROUTER:
+            made = chain(val.child_by_field_name("function"))
+            if made in NEW_ROUTER:
                 track(env, name, name)
+                if made == "http.NewServeMux":
+                    env["%" + name] = "1"  # a net/http mux: "/x/" is a subtree
 
 
 def literal_env(call, env: Env) -> tuple[tuple, Env] | None:
@@ -175,14 +199,23 @@ def literal_env(call, env: Env) -> tuple[tuple, Env] | None:
     lit, prefix, spare = None, env.get(c[0], ""), False
     if c[1] == "Route":
         lit = a[1] if len(a) > 1 and a[1].type == "func_literal" else None
-        prefix = _group_prefix(c[0], a, env) if lit is not None else prefix
+        prefix = group_prefix(c[0], a, env) if lit is not None else prefix
     elif _lit_arg(a) is not None:
         lit = a[0]
     elif len(a) > 1 and a[1].type == "func_literal":  # gitea m.Group("/x", func() {...})
         lit, spare = a[1], True
-        if _depth(env) < MAX_DEPTH:
-            prefix = _group_prefix(c[0], a, env)
-    if lit is None or len(env) > MAX_ENV:  # each closure copies the env: bound the copy
+        if depth(env) < MAX_DEPTH:
+            prefix = group_prefix(c[0], a, env)
+    if lit is None:
+        return None
+    inner = scoped_env(c[0], lit, prefix, spare, env)
+    return None if inner is None else ((lit.start_byte, lit.end_byte), inner)
+
+
+def scoped_env(recv: str, lit, prefix: str, spare: bool, env: Env) -> Env | None:
+    """The env the group body ``lit`` (a function literal) runs under when called as
+    ``recv.Group(...)``-style with ``prefix``; None past ``MAX_ENV`` (the copy is bounded)."""
+    if len(env) > MAX_ENV:  # each closure copies the env: bound the copy
         return None
     inner = dict(env)
     params = lit.child_by_field_name("parameters")
@@ -190,9 +223,9 @@ def literal_env(call, env: Env) -> tuple[tuple, Env] | None:
     names = list(first.children_by_field_name("name")) if first is not None else []
     if names:
         inner[txt(names[0])] = prefix or ""
-        track(inner, txt(names[0]), root_of(c[0], env))
+        track(inner, txt(names[0]), root_of(recv, env))
     elif spare:  # no parameter: the receiver itself carries the prefix inside
-        track(inner, c[0], root_of(c[0], env), prefix)
+        track(inner, recv, root_of(recv, env), prefix)
     if spare:
-        inner["!"] = str(_depth(env) + 1)
-    return (lit.start_byte, lit.end_byte), inner
+        inner["!"] = str(depth(env) + 1)
+    return inner

@@ -1,0 +1,471 @@
+{
+ "repos": {
+  "Flowise@9291856d1e": {
+   "errors": [],
+   "routes": {
+    "code_edges": 59,
+    "complete": true,
+    "edges": 61,
+    "served": 176,
+    "unserved": 109
+   },
+   "seconds": {
+    "routes": 2.37,
+    "surface": 1.09,
+    "symbols": 5.21,
+    "unused": 16.44
+   },
+   "surface": {
+    "entries": 179,
+    "reaching": 1,
+    "sinks": 753,
+    "unreached": 749,
+    "unresolved": 125
+   },
+   "symbols": {
+    "call_edges": 7419,
+    "defs": 7561,
+    "external": 33203,
+    "resolved": 13835,
+    "unresolved": 11428
+   },
+   "unused": {
+    "dead": 33,
+    "decorated": 0,
+    "maybe external": 46,
+    "referenced_by_name": 4454,
+    "tests only": 3,
+    "unchecked": 0
+   },
+   "zero_reach": 178,
+   "zero_reach_by_kind": {
+    "http": 178
+   }
+  },
+  "dify@acbaeb20c7": {
+   "errors": [
+    "unused"
+   ],
+   "routes": {
+    "code_edges": 183,
+    "complete": true,
+    "edges": 1234,
+    "served": 1695,
+    "unserved": 185
+   },
+   "seconds": {
+    "routes": 13.27,
+    "surface": 8.8,
+    "symbols": 94.79,
+    "unused": 64.91
+   },
+   "surface": {
+    "entries": 1992,
+    "reaching": 117,
+    "sinks": 585,
+    "unreached": 489,
+    "unresolved": 20
+   },
+   "symbols": {
+    "call_edges": 186795,
+    "defs": 124163,
+    "external": 457461,
+    "resolved": 261268,
+    "unresolved": 229057
+   },
+   "unused": null,
+   "zero_reach": 1875,
+   "zero_reach_by_kind": {
+    "cli": 66,
+    "http": 1663,
+    "main": 23,
+    "mcp": 6,
+    "task": 117
+   }
+  },
+  "full-stack-fastapi-template@a79cf1cd4c": {
+   "errors": [],
+   "routes": {
+    "code_edges": 3,
+    "complete": true,
+    "edges": 11,
+    "served": 9,
+    "unserved": 0
+   },
+   "seconds": {
+    "routes": 0.09,
+    "surface": 0.09,
+    "symbols": 0.07,
+    "unused": 0.14
+   },
+   "surface": {
+    "entries": 29,
+    "reaching": 1,
+    "sinks": 11,
+    "unreached": 9,
+    "unresolved": 0
+   },
+   "symbols": {
+    "call_edges": 456,
+    "defs": 461,
+    "external": 880,
+    "resolved": 582,
+    "unresolved": 785
+   },
+   "unused": {
+    "dead": 7,
+    "decorated": 5,
+    "maybe external": 6,
+    "referenced_by_name": 233,
+    "tests only": 1,
+    "unchecked": 0
+   },
+   "zero_reach": 28,
+   "zero_reach_by_kind": {
+    "cli": 3,
+    "http": 23,
+    "main": 2
+   }
+  },
+  "gitea@c74f35064b": {
+   "errors": [],
+   "routes": {
+    "code_edges": 172,
+    "complete": true,
+    "edges": 805,
+    "served": 1134,
+    "unserved": 177
+   },
+   "seconds": {
+    "routes": 4.17,
+    "surface": 1.59,
+    "symbols": 14.66,
+    "unused": 155.28
+   },
+   "surface": {
+    "entries": 1212,
+    "reaching": 342,
+    "sinks": 543,
+    "unreached": 386,
+    "unresolved": 38
+   },
+   "symbols": {
+    "call_edges": 45638,
+    "defs": 21425,
+    "external": 71280,
+    "resolved": 71141,
+    "unresolved": 22081
+   },
+   "unused": {
+    "dead": 159,
+    "decorated": 0,
+    "maybe external": 78,
+    "referenced_by_name": 7221,
+    "tests only": 77,
+    "unchecked": 0
+   },
+   "zero_reach": 870,
+   "zero_reach_by_kind": {
+    "http": 868,
+    "main": 2
+   }
+  },
+  "langflow@28adacade9": {
+   "errors": [
+    "unused"
+   ],
+   "routes": {
+    "code_edges": 116,
+    "complete": true,
+    "edges": 258,
+    "served": 454,
+    "unserved": 0
+   },
+   "seconds": {
+    "routes": 10.65,
+    "surface": 4.45,
+    "symbols": 45.72,
+    "unused": 272.87
+   },
+   "surface": {
+    "entries": 699,
+    "reaching": 37,
+    "sinks": 1741,
+    "unreached": 1675,
+    "unresolved": 1
+   },
+   "symbols": {
+    "call_edges": 49089,
+    "defs": 72271,
+    "external": 211086,
+    "resolved": 69699,
+    "unresolved": 183483
+   },
+   "unused": null,
+   "zero_reach": 662,
+   "zero_reach_by_kind": {
+    "cli": 89,
+    "http": 455,
+    "main": 61,
+    "mcp": 54,
+    "task": 3
+   }
+  },
+  "linkding@33a9c58f57": {
+   "errors": [],
+   "routes": {
+    "code_edges": 3,
+    "complete": true,
+    "edges": 15,
+    "served": 39,
+    "unserved": 0
+   },
+   "seconds": {
+    "routes": 0.13,
+    "surface": 0.17,
+    "symbols": 0.11,
+    "unused": 0.8
+   },
+   "surface": {
+    "entries": 51,
+    "reaching": 12,
+    "sinks": 28,
+    "unreached": 16,
+    "unresolved": 3
+   },
+   "symbols": {
+    "call_edges": 4357,
+    "defs": 2708,
+    "external": 3554,
+    "resolved": 6535,
+    "unresolved": 6204
+   },
+   "unused": {
+    "dead": 28,
+    "decorated": 93,
+    "maybe external": 116,
+    "referenced_by_name": 307,
+    "tests only": 8,
+    "unchecked": 0
+   },
+   "zero_reach": 39,
+   "zero_reach_by_kind": {
+    "http": 38,
+    "main": 1
+   }
+  },
+  "mealie@9d9ddb499d": {
+   "errors": [],
+   "routes": {
+    "code_edges": 22,
+    "complete": true,
+    "edges": 253,
+    "served": 288,
+    "unserved": 9
+   },
+   "seconds": {
+    "routes": 2.22,
+    "surface": 0.47,
+    "symbols": 3.73,
+    "unused": 16.3
+   },
+   "surface": {
+    "entries": 309,
+    "reaching": 25,
+    "sinks": 150,
+    "unreached": 118,
+    "unresolved": 0
+   },
+   "symbols": {
+    "call_edges": 6667,
+    "defs": 6008,
+    "external": 13626,
+    "resolved": 9640,
+    "unresolved": 10788
+   },
+   "unused": {
+    "dead": 52,
+    "decorated": 583,
+    "maybe external": 86,
+    "referenced_by_name": 1185,
+    "tests only": 41,
+    "unchecked": 0
+   },
+   "zero_reach": 284,
+   "zero_reach_by_kind": {
+    "cli": 1,
+    "http": 279,
+    "main": 4
+   }
+  },
+  "memos@ffa686698b": {
+   "errors": [],
+   "routes": {
+    "code_edges": 4,
+    "complete": true,
+    "edges": 42,
+    "served": 8,
+    "unserved": 5
+   },
+   "seconds": {
+    "routes": 2.1,
+    "surface": 0.66,
+    "symbols": 7.39,
+    "unused": 221.75
+   },
+   "surface": {
+    "entries": 218,
+    "reaching": 3,
+    "sinks": 1041,
+    "unreached": 1037,
+    "unresolved": 11
+   },
+   "symbols": {
+    "call_edges": 13975,
+    "defs": 10634,
+    "external": 53779,
+    "resolved": 21493,
+    "unresolved": 11705
+   },
+   "unused": {
+    "dead": 27,
+    "decorated": 0,
+    "maybe external": 656,
+    "referenced_by_name": 4409,
+    "tests only": 124,
+    "unchecked": 0
+   },
+   "zero_reach": 215,
+   "zero_reach_by_kind": {
+    "http": 214,
+    "main": 1
+   }
+  },
+  "outline@5d92dc3a40": {
+   "errors": [
+    "unused"
+   ],
+   "routes": {
+    "code_edges": 133,
+    "complete": true,
+    "edges": 197,
+    "served": 249,
+    "unserved": 1
+   },
+   "seconds": {
+    "routes": 2.73,
+    "surface": 1.18,
+    "symbols": 7.09,
+    "unused": 87.05
+   },
+   "surface": {
+    "entries": 258,
+    "reaching": 20,
+    "sinks": 272,
+    "unreached": 261,
+    "unresolved": 0
+   },
+   "symbols": {
+    "call_edges": 11079,
+    "defs": 7016,
+    "external": 41663,
+    "resolved": 28866,
+    "unresolved": 21920
+   },
+   "unused": null,
+   "zero_reach": 238,
+   "zero_reach_by_kind": {
+    "http": 237,
+    "mcp": 1
+   }
+  },
+  "paperless-ngx@d36a897dab": {
+   "errors": [],
+   "routes": {
+    "code_edges": 17,
+    "complete": true,
+    "edges": 53,
+    "served": 88,
+    "unserved": 0
+   },
+   "seconds": {
+    "routes": 1.22,
+    "surface": 0.51,
+    "symbols": 5.65,
+    "unused": 228.26
+   },
+   "surface": {
+    "entries": 130,
+    "reaching": 11,
+    "sinks": 61,
+    "unreached": 49,
+    "unresolved": 22
+   },
+   "symbols": {
+    "call_edges": 9189,
+    "defs": 9273,
+    "external": 30609,
+    "resolved": 13120,
+    "unresolved": 20667
+   },
+   "unused": {
+    "dead": 3,
+    "decorated": 278,
+    "maybe external": 186,
+    "referenced_by_name": 1744,
+    "tests only": 443,
+    "unchecked": 0
+   },
+   "zero_reach": 119,
+   "zero_reach_by_kind": {
+    "cli": 2,
+    "http": 98,
+    "main": 3,
+    "task": 16
+   }
+  },
+  "umami@71b7be5424": {
+   "errors": [],
+   "routes": {
+    "code_edges": 379,
+    "complete": true,
+    "edges": 671,
+    "served": 216,
+    "unserved": 6
+   },
+   "seconds": {
+    "routes": 1.66,
+    "surface": 0.68,
+    "symbols": 3.04,
+    "unused": 15.54
+   },
+   "surface": {
+    "entries": 216,
+    "reaching": 7,
+    "sinks": 302,
+    "unreached": 298,
+    "unresolved": 0
+   },
+   "symbols": {
+    "call_edges": 5430,
+    "defs": 2963,
+    "external": 13528,
+    "resolved": 8450,
+    "unresolved": 9087
+   },
+   "unused": {
+    "dead": 36,
+    "decorated": 0,
+    "maybe external": 3,
+    "referenced_by_name": 1041,
+    "tests only": 23,
+    "unchecked": 0
+   },
+   "zero_reach": 209,
+   "zero_reach_by_kind": {
+    "http": 209
+   }
+  }
+ },
+ "version": 12
+}

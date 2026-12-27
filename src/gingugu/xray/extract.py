@@ -44,7 +44,17 @@ __all__ = ["EXTRACTOR_VERSION", "Edge", "Extraction", "FileInfo", "XrayError", "
 # 11: tool-loaded configs, .d.ts and build hooks are entries.
 # 12: class bases, typed fields and member calls (inherited/field calls resolve); Python route
 # constants, route tables and http.server handlers; a script's own directory is an import root.
-EXTRACTOR_VERSION: int = 12
+# 13: value use - refs and params records, the linker's refs/flows/pcalls/escapes.
+# 14: ORM/DB-client receiver records, SQL in module constants, secret minting; old
+# raws lack the new keys yet still validate, so only a version move rebuilds them.
+# 18: Go non-literal routes need a router (receiver typing).
+# 17: Go embeds records (method promotion). 16: TS/Go round - default-export members,
+# chained returns, field types, interface dispatch (impls/iface records), catch-all edges.
+# 19: Python imports resolve against roots declared by nested pyproject.toml.
+# 21: round 2 - deeper typed chains, self-held factories, default-lambda defs + self
+# stores, TS class-field arrows as members, class-view body starts.
+# 22: a list display compared against is not a value use (refs).
+EXTRACTOR_VERSION: int = 22
 MAX_FILE_BYTES: int = 2_000_000  # real source is far smaller; read at call time
 MAX_TOTAL_BYTES: int = 256_000_000  # vite's sources are ~10MB; read at call time
 

@@ -17,6 +17,7 @@ Like the rest of the walk this reads one file's bytes alone.
 from __future__ import annotations
 
 import ast
+from collections.abc import Callable
 
 from . import surface_route as sr
 
@@ -33,6 +34,19 @@ def type_ref(expr: ast.expr | None) -> Ref | None:
     if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
         if expr.value.isidentifier():
             return "n", expr.value, ""
+    if isinstance(expr, ast.Subscript):  # Annotated[T, ...] and Optional[T] are T; G[T] is G
+        outer = (
+            expr.value.id if isinstance(expr.value, ast.Name) else getattr(expr.value, "attr", "")
+        )
+        inner = expr.slice
+        first = inner.elts[0] if isinstance(inner, ast.Tuple) and inner.elts else inner
+        return type_ref(first) if outer in ("Annotated", "Optional") else type_ref(expr.value)
+    if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.BitOr):  # T | None
+        none = [
+            s for s in (expr.left, expr.right) if isinstance(s, ast.Constant) and s.value is None
+        ]
+        other = expr.right if expr.left in none else expr.left
+        return type_ref(other) if len(none) == 1 else None
     return None
 
 
@@ -72,6 +86,42 @@ def field_types(node: ast.AST, cls: str | None) -> list[list]:
     return found
 
 
+_PROPERTY = ("property", "cached_property")
+
+
+def _is_property(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    for d in node.decorator_list:
+        name = d.id if isinstance(d, ast.Name) else getattr(d, "attr", "")
+        if name in _PROPERTY:
+            return True
+    return False
+
+
+def _returns(node: ast.AST) -> list[ast.Return]:
+    """The ``return`` statements of a function body, not those of a nested def or class."""
+    found, todo = [], list(ast.iter_child_nodes(node))
+    while todo:
+        n = todo.pop()
+        if isinstance(n, ast.Return):
+            found.append(n)
+        elif not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            todo.extend(ast.iter_child_nodes(n))
+    return found
+
+
+def property_type(node: ast.FunctionDef | ast.AsyncFunctionDef, cls: str) -> list[list]:
+    """The type record for a ``property``/``cached_property`` method ``f`` of class ``cls``:
+    its return annotation, else its single returned constructor (``G[T](...)`` included).
+    A returned bare name or call of a plain function types nothing beyond what a type does."""
+    if not _is_property(node):
+        return []
+    ref = type_ref(node.returns)
+    if ref is None:
+        rets = _returns(node)
+        ref = type_ref(ctor(rets[0].value)) if len(rets) == 1 else None
+    return [[cls, node.name, *ref]] if ref is not None else []
+
+
 def member_call(fn: ast.Attribute, scope: str, cls: str | None, line: int) -> list | None:
     """The call record for ``x.f.m()``; None when ``fn`` is not that shape."""
     inner = fn.value
@@ -81,6 +131,30 @@ def member_call(fn: ast.Attribute, scope: str, cls: str | None, line: int) -> li
     if cls is not None and base in ("self", "cls"):
         return [scope, "t", cls, tail, line]
     return [scope, "f", base, tail, line]
+
+
+def fstring(node: ast.expr, lookup: Callable[[str], str | None]) -> str | None:
+    """The text of an f-string whose every ``{}`` is a plain name ``lookup`` knows
+    (no conversion, no format spec); None for anything else."""
+    if not isinstance(node, ast.JoinedStr):
+        return None
+    out: list[str] = []
+    for part in node.values:
+        if isinstance(part, ast.Constant) and isinstance(part.value, str):
+            out.append(part.value)
+        elif (
+            isinstance(part, ast.FormattedValue)
+            and isinstance(part.value, ast.Name)
+            and part.conversion == -1
+            and part.format_spec is None
+        ):
+            text = lookup(part.value.id)
+            if text is None:
+                return None
+            out.append(text)
+        else:
+            return None
+    return "".join(out)
 
 
 def module_consts(tree: ast.Module) -> list[list]:
@@ -94,10 +168,13 @@ def module_consts(tree: ast.Module) -> list[list]:
             names, value = [node.target.id], node.value
         else:
             continue
-        if isinstance(value, ast.Constant) and isinstance(value.value, str):
+        text = value.value if isinstance(value, ast.Constant) else None
+        if isinstance(value, ast.JoinedStr):
+            text = fstring(value, found.get)
+        if isinstance(text, str):
             for n in names:
-                if sr.clean(value.value):
-                    found[n] = value.value
+                if sr.clean(text):
+                    found[n] = text
                 else:
                     found.pop(n, None)  # rebound to something unusable
         else:

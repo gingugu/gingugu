@@ -95,7 +95,9 @@ def _prefix(label: str, lookup: Lookup) -> str:
     return _own(made) or ""
 
 
-def paths(node: ast.Call, label: str, lookup: Lookup, skip: int = 0) -> list[str]:
+def paths(
+    node: ast.Call, label: str, lookup: Lookup, skip: int = 0, names: const.Names | None = None
+) -> list[str]:
     """The routes of every literal positional path argument after the first
     ``skip`` (at most ``MAX_PATHS``), the receiver's prefix joined in front."""
     out: list[str] = []
@@ -103,6 +105,8 @@ def paths(node: ast.Call, label: str, lookup: Lookup, skip: int = 0) -> list[str
         prefix = _prefix(label, lookup)
         for arg in node.args[skip:]:
             raw = _literal(arg)
+            if raw is None and names is not None:
+                raw = names.text(arg)  # a constant, an f-string of them, or ${py:NAME}
             if raw is None:
                 continue
             out.append("" if raw and not sr.clean(raw) else sr.join(prefix, raw))

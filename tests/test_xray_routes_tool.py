@@ -79,6 +79,7 @@ def test_no_files_lists_unserved_first_then_routes_by_callers(repo, env):
         "code_edges": 2,
         "unserved": 1,
         "uncalled": 0,
+        "catch_all_only": 0,  # always present, like every other count
         "complete": True,
     }
     assert [u["route"] for u in data["unserved"]] == ["/api/users/*/avatar"]

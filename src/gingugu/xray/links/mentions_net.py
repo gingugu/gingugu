@@ -5,8 +5,21 @@ from __future__ import annotations
 import functools
 import re
 
+from .mentions_expect import is_expectation
 from .mentions_sink import Sink
-from .model import CITE, HOST, NAME, ROUTE, norm_host, norm_repo, norm_route
+from .model import (
+    CITE,
+    EXAMPLE_BASE,
+    HOST,
+    NAME,
+    ROUTE,
+    RUNTIME_BASE,
+    is_example_host,
+    is_test,
+    norm_host,
+    norm_repo,
+    norm_route,
+)
 
 MAX_NAMES = 20_000
 _URL = re.compile(r"\b(?:https?|wss?|grpcs?)://([A-Za-z0-9.-]+(?::\d{1,5})?)([^\s\"'`<>)\],;]*)")
@@ -24,11 +37,12 @@ _CITE_PATH = re.compile(r"[\s(:,]+([\w./@-]+)")
 _EXT = re.compile(r"\.[A-Za-z0-9]{1,8}$")
 
 
-def literals(line: str) -> list[str]:
-    """Quoted string literals (", ', `) on one line, each at most 500 chars. A
-    doubled backtick (an RST or markdown code span in a comment) counts as one."""
+def literal_spans(line: str) -> list[tuple[str, int, int]]:
+    """Quoted string literals (", ', `) on one line, each at most 500 chars, as
+    (text, start, end): the offsets of its quotes in ``line`` with a doubled
+    backtick (an RST or markdown code span in a comment) counted as one."""
     line = line.replace("``", "`")
-    out: list[str] = []
+    out: list[tuple[str, int, int]] = []
     pos = 0
     while True:
         m = _QUOTE.search(line, pos)
@@ -39,20 +53,36 @@ def literals(line: str) -> list[str]:
         if j < 0:
             pos = i + 1
         else:
-            out.append(line[i + 1 : j])
+            out.append((line[i + 1 : j], i, j))
             pos = j + 1
 
 
+def literals(line: str) -> list[str]:
+    """Quoted string literals (", ', `) on one line, each at most 500 chars."""
+    return [lit for lit, _, _ in literal_spans(line)]
+
+
+def _is_test(path: str) -> bool:
+    from gingugu.xray import lang  # lazy: a test by its language's rule or by its folder
+
+    return lang.is_test(path) or is_test(path)
+
+
 def _route_in(lit: str) -> str | None:
+    return _route_base_in(lit)[0]
+
+
+def _route_base_in(lit: str) -> tuple[str | None, bool]:
+    """The route a literal holds, and whether a runtime base (``{base}/x``) fronts it."""
     if lit.startswith("/"):
-        return None if lit.startswith("//") else norm_route(lit)
+        return (None if lit.startswith("//") else norm_route(lit)), False
     for k, ch in enumerate(lit):
         if ch in "})`" and lit.startswith("/", k + 1):  # `{base}/x`, `(url)/x`, a `/code` span
             rest = lit[k + 1 :]
             if ch == "`":  # a code span inside prose: the path ends where the span does
                 rest = rest.split("`", 1)[0]
-            return norm_route(rest)
-    return None
+            return norm_route(rest), ch != "`"
+    return None, False
 
 
 # A NAME is kept in the links cache on disk, so a value that may be a credential is
@@ -118,6 +148,7 @@ def _add_name(sink: Sink, value: str, path: str, line: int) -> None:
 def scan_net(path: str, lines: list[str], sink: Sink, code: bool) -> None:
     # an env file is where secrets live: its hosts count, its values are never names
     env_file = path.rpartition("/")[2].lower().startswith(".env")
+    in_test = _is_test(path)
     for i, ln in enumerate(lines):
         if not ln.strip():
             continue
@@ -130,17 +161,22 @@ def scan_net(path: str, lines: list[str], sink: Sink, code: bool) -> None:
                 if rest and not re.split(r"[?#]", rest, maxsplit=1)[0].endswith(".git"):
                     route = norm_route(rest)
                     if route and route != "/":
+                        detail = host or (EXAMPLE_BASE if is_example_host(m.group(1)) else "")
                         # the host goes with it (X7b): a path on another host is not ours
-                        sink.add(ROUTE, route, path, n, detail=host or "", local_first=True)
+                        sink.add(ROUTE, route, path, n, detail=detail, local_first=True)
         kv = _KV_HOST.match(ln) if "host" in ln.lower() else None
         if kv and "host" in kv.group(1).lower() and (kv.group(2) or not code):
             sink.add(HOST, norm_host(kv.group(3)), path, n)
         quiet = env_file or secretish(ln)
         if '"' in ln or "'" in ln or "`" in ln:
-            for lit in literals(ln):
-                route = _route_in(lit)
+            norm = ln.replace("``", "`") if in_test else ""
+            for lit, i0, j0 in literal_spans(ln):
+                route, runtime = _route_base_in(lit)
+                if route and in_test and is_expectation(norm, i0, j0):
+                    route = None  # a path a test compares with, not one it requests
                 if route and route != "/":
-                    sink.add(ROUTE, route, path, n, local_first=True)
+                    detail = RUNTIME_BASE if runtime else ""
+                    sink.add(ROUTE, route, path, n, detail=detail, local_first=True)
                 if not quiet:
                     _add_name(sink, lit, path, n)
         if not code and not quiet and (":" in ln or "=" in ln):

@@ -24,11 +24,16 @@ Target = tuple  # ("sym", path, qual) or ("mod", path)
 
 class Hierarchy:
     def __init__(
-        self, raws: dict[str, dict], defs: Callable[[str], dict], cls_of: Callable
+        self,
+        raws: dict[str, dict],
+        defs: Callable[[str], dict],
+        cls_of: Callable,
+        export: Callable[[str, str], tuple | None],
     ) -> None:
         """``defs(path)`` gives a file's definitions, ``cls_of(path, scope, rec, binds)``
-        the linker's class lookup for a type-shaped record."""
-        self._defs, self._cls_of = defs, cls_of
+        the linker's class lookup for a type-shaped record, ``export(path, name)`` what
+        a module exposes as ``name`` (its own def, else a followed re-export)."""
+        self._defs, self._cls_of, self._export = defs, cls_of, export
         self.binds = {rel: {b[1]: b for b in raw["binds"]} for rel, raw in raws.items()}
         self.types = {rel: {(t[0], t[1]): t for t in raw["types"]} for rel, raw in raws.items()}
         self._bases: dict[tuple[str, str], list[list]] = {}
@@ -36,6 +41,10 @@ class Hierarchy:
             for b in raw.get("bases", ()):
                 self._bases.setdefault((rel, b[0]), []).append(b)
         self._mro: dict[tuple[str, str], list[tuple[str, str]]] = {}
+
+    def bases_of(self, path: str, qual: str) -> list[list]:
+        """The base records ``[class, form, x, y]`` the walk made for a class."""
+        return self._bases.get((path, qual), [])
 
     def _parents(self, path: str, qual: str) -> list[tuple[str, str]]:
         scope = qual.rpartition(".")[0] or MODULE  # a base is read where the class sits
@@ -45,6 +54,10 @@ class Hierarchy:
             if hit is not None:
                 found.append((hit[1], hit[2]))
         return found
+
+    def parents(self, path: str, qual: str) -> list[tuple[str, str]]:
+        """The repo classes ``qual`` names as bases, in order."""
+        return self._parents(path, qual)
 
     def mro(self, path: str, qual: str) -> list[tuple[str, str]]:
         key = (path, qual)
@@ -68,7 +81,8 @@ class Hierarchy:
         if not isinstance(target, tuple):
             return None
         if target[0] == "mod":
-            return ("sym", target[1], attr) if attr in self._defs(target[1]) else None
+            got = self._export(target[1], attr)
+            return got if got is not None and got[0] == "sym" else None
         path, qual = target[1], target[2]
         if self._defs(path).get(qual, ("",))[0] != "class":
             return None

@@ -6,8 +6,9 @@ identifier chain; a record of any other shape sends the file to be parsed again.
 
 from __future__ import annotations
 
-from .. import surface_records
+from .. import surface_records, symbols_refs
 from ..symbols_walk import is_qual
+from . import factory_records, ts_symbols_impls, ts_symbols_orm_walk
 
 _KINDS = {"function", "method", "class"}
 
@@ -46,7 +47,9 @@ def _call(r: list) -> bool:
 
 def _type(r: list) -> bool:
     ok = len(r) == 5 and _strs(r, 0, 1, 2, 3, 4) and is_qual(r[0], module_ok=True)
-    return ok and r[2] in ("n", "a", "p", "c", "d", "u")
+    if ok and r[2] == "e":
+        return ts_symbols_orm_walk.is_path(r[3], r[4])
+    return ok and r[2] in ("n", "a", "p", "c", "d", "u", "g", "v")
 
 
 def _ret(r: list) -> bool:
@@ -69,15 +72,30 @@ _CHECKS = {
     "rets": _ret,
     "exports": _export,
     "decls": _decl,
+    "bases": ts_symbols_orm_walk.is_base,
+    "chains": ts_symbols_orm_walk.is_chain,
+    "refs": symbols_refs.is_ref,
+    "params": symbols_refs.is_params,
 }
 
 
 def valid(raw: object) -> bool:
-    """Whether ``raw`` is exactly the shape ``ts_symbols_walk.walk`` returns."""
-    keys = {*_CHECKS, "other", *surface_records.KEYS}
-    if not isinstance(raw, dict) or set(raw) != keys or not _int(raw["other"]):
+    """Whether ``raw`` is exactly the shape ``ts_symbols_walk.walk`` returns (``impls``, newer
+    than the first cached walks, may be absent)."""
+    keys = {*_CHECKS, "other", "factories", *surface_records.KEYS}
+    if not isinstance(raw, dict) or not keys <= set(raw) <= keys | {"impls"}:
         return False
-    return surface_records.valid(raw, "typescript") and all(
+    if not _int(raw["other"]):
+        return False
+    impls = raw.get("impls", [])
+    if not (
+        isinstance(impls, list)
+        and all(isinstance(r, list) and ts_symbols_impls.is_impl(r) for r in impls)
+    ):
+        return False
+    ok = surface_records.valid(raw, "typescript") and factory_records.valid(raw, "typescript")
+    ok = ok and all(
         isinstance(raw[k], list) and all(isinstance(r, list) and f(r) for r in raw[k])
         for k, f in _CHECKS.items()
     )
+    return ok and symbols_refs.sites_in_range(raw)

@@ -140,7 +140,8 @@ has cost before) arrive with it, top three by weight. In a Python, TypeScript/Ja
 functions, not just files: the edit tripwire names the definitions an edit lands in
 and who calls them, a file read names its most-called definitions, and `code_xray`
 with `action: "callers"` lists one function's callers and everything that reaches it
-by call. Call counts are a lower bound - a call it cannot prove is counted, never
+by call. A function handed around as a value counts its user as a caller, and a call on a repo interface
+counts for each implementer (marked `by_interface`). Call counts are a lower bound - a call it cannot prove is counted, never
 guessed. A method inherited from a base class in another file, and a call through a field whose
 type the code states (`self.store.save()` with `store: Store`), are followed. The X-ray also reads the repo's git history as a second graph: `code_xray`
 with `action: "history"` (or `gingugu xray history`) names the hotspots - load-bearing
@@ -197,17 +198,20 @@ or changes a version constraint names who imports it. Each file's imports are ca
 repeat `deps` call re-scans only what changed.
 `action: "surface"` (or `gingugu xray surface`) is the attack-surface map: every entry point (an
 MCP tool, an HTTP route, a CLI command, a queued task, a script's `main`, an AWS Lambda handler) with the dangerous calls
-it reaches through the call graph - command execution, code evaluation, deserialisation, SQL built
+it may reach through the call graph - command execution, code evaluation, deserialisation, SQL built
 at runtime, file writes, secrets, network calls and database tables - most dangerous and nearest
-first, each with the shortest path, then the sinks no entry reaches. Python, TypeScript/JavaScript
+first, each with the shortest path (branch conditions are not evaluated, and an entry with none reads `no path to a sink found (reach may be incomplete)`), then the sinks no entry reaches. Python, TypeScript/JavaScript
 and Go; test files left out; `files` narrows it to the entries in them or reaching into them. The
 call graph is a lower bound and a listed path says the code can get there, not that outside input
 does. Entries are named by what they answer to (`http POST /users`, an MCP tool name, a CLI command), including router prefixes mounted in other files. A Python route may be a string constant (same file or imported), a constant plus a literal, or a key of a route-table dict a function returns; a stdlib `http.server` `do_GET` handler is an entry. A file's first read adds a `Surface:` line, and an edit says when it makes a sink reachable from an entry point; `MEMORY_XRAY_SURFACE=off` silences both. Sinks come from a fixed list per language, and nothing else is stored.
 `action: "unused"` (or `gingugu xray unused`) lists definitions outside tests that nothing calls and no
-code mentions by name, each labelled `dead`, `tests only` or `maybe external` (a public method a library
-may call, or a class subclassing a library class) with the text references found; names mentioned in
-code and decorated definitions are counted, not listed. The call graph is a lower bound, so these are
-candidates to inspect, not verdicts. On a repo whose `git grep` output passes a cap, the names it
+code mentions by name, each labelled `dead`, `tests only` or `maybe external` (a public or decorated
+method a library may call, a method of a class handed to external code, or a class subclassing a
+library class) with the text references found; names mentioned in code and decorated definitions are
+counted, not listed. A public TS method in a private package whose class has only in-repo bases is
+`dead`; TS constructors, framework conventions, generated files and docs snapshots are skipped, and a
+test's comments are not a use. The call graph is a lower bound, so these are candidates to inspect,
+not verdicts. On a repo whose code passes the text scan's size or time limit, the names it
 could not check are `unchecked` (never called dead) and the answer says `complete: false`.
 `action: "importers"` gives a file's direct importers and direct imports from the snapshot, paged by
 `limit`/`offset`, and `overview` also lists `test_only`: code that tests reach and no entry

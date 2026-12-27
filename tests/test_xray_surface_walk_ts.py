@@ -81,9 +81,17 @@ def test_calls_that_are_not_routes() -> None:
         "app.get(name, h);\n"  # the path is not a literal
         'client.get("/x", cfg);\n'  # not a server receiver
         'app.use("/x", h);\n'  # not a verb
-        'app.get("/x", wrap(h));\n'  # the last argument is a call
     )
     assert _walk(src)["entries"] == []
+
+
+def test_a_wrapped_handler_is_an_entry_on_the_inner_function() -> None:
+    # Was "not a route" until the 2026-12-18 value-flow round: a call as the last
+    # argument (asyncHandler(h), wrap(h)) is unwrapped to its handler, and the
+    # wrapper is kept as a factory record so reach can start at it too.
+    w = _walk('app.get("/x", wrap(h));\n')
+    assert w["entries"] == [["<module>", "app.get", "n", "h", "", 1, 0, 0, "GET", "/x", "app"]]
+    assert w["factories"] == [["<module>", "app.get", "n", "wrap", "", 1, "GET", "/x", "app"]]
 
 
 def test_a_nest_decorator_is_an_entry() -> None:

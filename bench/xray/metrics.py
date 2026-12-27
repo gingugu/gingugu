@@ -120,7 +120,8 @@ def deps(root: str) -> dict:
 def routes(root: str) -> dict:
     a = route_tool.answer(root, None, BIG)
     served = sorted({f"{r.get('method', '')} {r.get('route', '')}".strip() for r in a["routes"]})
-    return {"totals": a["totals"], "served": served, "bytes": _size(a)}
+    unserved = sorted(f"{u['route']} {u['path']}:{u['line']}" for u in a.get("unserved", []))
+    return {"totals": a["totals"], "served": served, "unserved": unserved, "bytes": _size(a)}
 
 
 def surface(root: str) -> dict:
@@ -128,10 +129,17 @@ def surface(root: str) -> dict:
     zero = sorted(
         f"{e['kind']} {e['name']} {e['path']}" for e in a["entries"] if not e.get("reach_total")
     )
+    reach = {
+        f"{e['kind']} {e['name']} {e['path']}": [
+            [r["sink"], r["via"], bool(r.get("by_value"))] for r in e["reach"]
+        ]
+        for e in a["entries"]
+    }
     out = {
         "totals": a["totals"],
         "entries": len(a["entries"]),
         "zero_reach": zero,
+        "reach": reach,
         "unresolved": sorted(f"{e['path']}:{e['line']}" for e in a["entries"] if not e["resolved"]),
         "bytes_all": _size(a),
         "bytes_default": _size(surface_tool.answer(root, None, 50)),

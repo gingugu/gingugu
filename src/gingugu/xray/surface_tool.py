@@ -1,7 +1,7 @@
 """``code_xray`` action ``surface`` (X7d), answered locally: the attack-surface map.
 
 Every entry point (an HTTP route, an MCP tool, a CLI command, a queued task, a
-Go ``main``) with the sinks it reaches through the call graph - command
+Go ``main``) with the sinks it may reach through the call graph - command
 execution, code evaluation, deserialisation, built SQL, file writes, secrets,
 network, database tables - most dangerous and nearest first, each with the
 shortest path. Then the sinks no entry reaches. With files: only the entries in
@@ -15,11 +15,13 @@ handler, the proxy and ``gingugu xray``, like ``table_tool``.
 from __future__ import annotations
 
 from . import hook_common, local, surface, table_map
+from . import surface_orm as orm
 from . import surface_route as sr
 from .brief import _safe
 from .hook_common import _show
 from .lang import is_test
 from .symbols import label
+from .symbols_model import link_failed
 
 ACTIONS = ("surface",)
 MAX_LIMIT = 200
@@ -38,12 +40,19 @@ CAVEAT = (
     "several places is listed once per URL (at most 8). '{prefix}' stands for a prefix "
     "set at runtime; a mount through a value the call graph does not track (a struct "
     "field) is not followed; a route the source does not spell as a literal is shown as "
-    "not literal. Test files are left out."
+    "not literal. A path marked 'by value' goes through a function or class used as a "
+    "value - a callback, a returned closure, a bound parameter, a class a library "
+    "instantiates: it can run, not that it must. A path marked 'by interface' goes through "
+    "a call on an interface the repo declares (Go, TypeScript, Python), linked to every "
+    "repo type that implements the method (at most 16; past that the call is listed in "
+    "the symbol graph's capped calls and none are linked): one of them runs, not "
+    "necessarily this one. An interface from outside the repo (a library's, like an ORM "
+    "engine) is not followed yet. Test files are left out."
 )
 
 
 def _reach(r: surface.Reach) -> dict:
-    return {
+    row = {
         "sink": r.sink,
         "category": r.category,
         "path": _safe(r.path),
@@ -53,6 +62,10 @@ def _reach(r: surface.Reach) -> dict:
         "via": [label(q) for q in r.via],
         "via_cut": r.cut,
     }
+    row = {**row, "by_value": True} if r.by_value else row
+    row = {**row, "by_interface": True} if r.by_interface else row
+    row = {**row, "mode": r.mode} if r.mode else row
+    return {**row, "certain": False} if orm.by_pattern(r.sink) else row
 
 
 def _entry(e, found: list[surface.Reach]) -> dict:
@@ -74,11 +87,15 @@ def _entry(e, found: list[surface.Reach]) -> dict:
 
 def _reach_line(r: dict) -> str:
     where = f"{_show(r['path'])}:{r['line']}"
+    kind = f"{r['category']} {r['mode']} " if r.get("mode") else f"{r['category']} "
+    tail = " (by pattern)" if r.get("certain") is False else ""
     if r["hops"] == 0:
-        return f"{r['category']} {r['sink']} at {where} (in the handler)"
+        return f"{kind}{r['sink']} at {where} (in the handler){tail}"
     path = " > ".join(r["via"]) + (" > ..." if r["via_cut"] else "")
+    path += ", by value" if r.get("by_value") else ""
+    path += ", by interface" if r.get("by_interface") else ""
     hops = f"{r['hops']} hop" + ("s" if r["hops"] > 1 else "")
-    return f"{r['category']} {r['sink']} at {where} ({hops}: {path})"
+    return f"{kind}{r['sink']} at {where} ({hops}: {path}){tail}"
 
 
 def _fit(lines: list[str]) -> str:
@@ -94,14 +111,15 @@ def render(data: dict, name: str) -> str:
     t = data["totals"]
     lines = [
         f"GINGUGU X-RAY SURFACE: {_show(name)} - {t['entries']} entry points "
-        f"({t['reaching']} reach a sink, {t['unresolved']} with a handler not resolved), "
-        f"{t['sinks']} sinks ({t['unreached']} no entry reaches). Most dangerous first:"
+        f"({t['reaching']} may reach a sink, {t['unresolved']} with a handler not resolved), "
+        f"{t['sinks']} sinks ({t['unreached']} no entry reaches). Paths are possible routes: "
+        "branch conditions are not evaluated. Most dangerous first:"
     ]
     for e in data["entries"]:
         how = "inline in " if e["inline"] else ("" if e["resolved"] else "unresolved ")
         head = f"- {e['kind']} {e['name']} {_show(e['path'])}:{e['line']} -> {how}{e['handler']}"
         if not e["reach"]:
-            lines.append(head + ": no sink reached")
+            lines.append(head + ": no path to a sink found (reach may be incomplete)")
             continue
         more = e["reach_total"] - SHOWN
         lines.append(head + (f" ({more} more sink{'s' if more > 1 else ''})" if more > 0 else ""))
@@ -152,4 +170,5 @@ def answer(
             "unreached": len(data["unreached"]),
         },
     }
-    return {"ok": True, **out, "text": render(out, repo.name), "caveat": CAVEAT}
+    done = {"ok": True, **out, "complete": True, "text": render(out, repo.name), "caveat": CAVEAT}
+    return link_failed(sym, done)

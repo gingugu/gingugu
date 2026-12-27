@@ -78,7 +78,7 @@ def _loose(f: Fact) -> bool:
     return (
         (f.kind == model.RESOURCE and "*" in f.key)
         or (f.kind == model.HOST and f.key.startswith("*."))
-        or (f.kind == model.ROUTE and f.key.endswith("/" + model.WILD))
+        or (f.kind == model.ROUTE and f.key.endswith(("/" + model.WILD, "/" + model.REST)))
     )
 
 

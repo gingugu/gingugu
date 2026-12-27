@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import re
 
+from . import surface_orm as orm
+
 # Most dangerous first: the order the map is read in.
 CATEGORIES = ("exec", "eval", "deserialize", "sql", "fs", "secret", "net", "db")
 KINDS = ("http", "mcp", "cli", "task", "main", "lambda")
@@ -44,9 +46,11 @@ _PY: dict[str, str] = {
     **_names("deserialize", "shelve", "open"),
     **_names("fs", "", "open"),
     **_names("fs", "os", "remove unlink rmdir removedirs rename replace chmod chown"),
+    **_names("fs", orm.PATH, " ".join(sorted(orm.PATH_ACTS))),
     **_names("fs", "shutil", "rmtree move copy copy2 copyfile copytree"),
     **_names("fs", "tempfile", "mktemp"),
     **_names("secret", "keyring", "get_password set_password delete_password"),
+    **_names("secret", "secrets", "token_urlsafe token_hex token_bytes"),
     **_names("net", "urllib.request", "urlopen urlretrieve"),
     **_names("net", "requests", "get post put patch delete head request"),
     **_names("net", "httpx", "get post put patch delete head request stream"),
@@ -80,6 +84,10 @@ _GO: dict[str, str] = {
     **_names("net", "net", "Dial DialTimeout"),
 }
 
+_PY.update(dict.fromkeys(orm.PY, "db"))
+_TS.update(dict.fromkeys(orm.TS, "db"))
+_GO.update(dict.fromkeys(orm.GO, "db"))
+_GO.update(dict.fromkeys(orm.GO_NET, "net"))
 SINKS: dict[str, dict[str, str]] = {"python": _PY, "typescript": _TS, "go": _GO}
 _ALL: dict[str, str] = {SQL_BUILT: "sql", **_PY, **_TS, **_GO}
 
@@ -87,6 +95,9 @@ _ALL: dict[str, str] = {SQL_BUILT: "sql", **_PY, **_TS, **_GO}
 def sink(lang: str, dotted: str) -> str | None:
     """The category of the external call ``dotted`` in ``lang``; None: not a sink."""
     return SINKS.get(lang, {}).get(dotted)
+
+
+mode = orm.mode  # a db or secret sink's mode ("write", "mint"...), "" for any other
 
 
 def category(name: str) -> str | None:
@@ -119,6 +130,19 @@ PY_CALL_ONLY = frozenset({"add_resource", "register"})
 # The methods a class-based view answers by defining them (flask-restx `Resource`,
 # Flask `MethodView`, Django `View`).
 PY_VIEW_METHODS = ("get", "post", "put", "patch", "delete", "head", "options")
+DRF_LIST_ACTIONS = ("list", "create")
+DRF_DETAIL_ACTIONS = ("retrieve", "update", "partial_update", "destroy")
+
+
+def view_actions(label: str, route: str) -> tuple[str, ...]:
+    """The methods a class-valued Python entry starts at: a DRF ``register`` route's actions
+    (the detail route ends in ``{pk}``), else the HTTP verbs of ``as_view``."""
+    if label.rpartition(".")[2] != "register":
+        return PY_VIEW_METHODS
+    detail = route.rstrip("/").endswith("{pk}")
+    return DRF_DETAIL_ACTIONS if detail else DRF_LIST_ACTIONS
+
+
 # Single names that mean something with no receiver: a decorator, or the walk's own
 # label for a script's `if __name__ == "__main__":` block.
 _PY_BARE = {"shared_task": "task", "__main__": "main", "route_table": "http"}
@@ -134,7 +158,7 @@ TS_DECOS = frozenset("Get Post Put Patch Delete All Head Options".split())  # Ne
 NEXT_VERBS = frozenset("GET POST PUT PATCH DELETE HEAD OPTIONS".split())
 _GO_LAST = frozenset(
     "HandleFunc Handle Method MethodFunc GET POST PUT PATCH DELETE Get Post Put Patch Delete "
-    "Any".split()
+    "Any Combo Methods".split()
 )
 # Method names that run a query: a built string handed to one is flagged.
 SQL_METHODS: dict[str, frozenset[str]] = {

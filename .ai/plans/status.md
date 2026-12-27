@@ -1,8 +1,20 @@
 # Project Status
 
-_Last updated: 2026-12-24 (CI retries jobs GitHub never placed, `fix/macos-ci-retry`; X-ray records cleared at compaction, #261, unreleased; hook fixes for subfolder sessions and compaction, #260, unreleased; 0.68.0 released; claims close themselves, `feature/claims-self-close`, unreleased; 0.67.0 released: `memory_store(resume=True)` + half-tagged resume warning; 0.66.0 released; prompt hook recalls through search() with a 0.836 score bar and retrieval rebuild #4 (phrase promotion, question words, bm25 weights), both in 0.66.0; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
+_Last updated: 2026-12-27 (X-ray precision rounds, `feature/xray-precision`, unreleased; CI retries jobs GitHub never placed, `fix/macos-ci-retry`; X-ray records cleared at compaction, #261, unreleased; hook fixes for subfolder sessions and compaction, #260, unreleased; 0.68.0 released; claims close themselves, `feature/claims-self-close`, unreleased; 0.67.0 released: `memory_store(resume=True)` + half-tagged resume warning; 0.66.0 released; prompt hook recalls through search() with a 0.836 score bar and retrieval rebuild #4 (phrase promotion, question words, bm25 weights), both in 0.66.0; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
 
 ## In Flight
+
+**X-ray precision rounds: TS/Go reach, surface map and unused labels (2026-12-18..19, `feature/xray-precision`, unreleased).**
+Three rounds, built 2026-12-17..19 and landed 2026-12-27: the fix round (`.ai/plans/xray-fix-round-2026-12-18.md`),
+the TS/Go round (`.ai/plans/xray-tsgo-round-2026-12-18.md`) and two precision rounds scored by blind
+reviewers on eleven public repos X-ray was never tuned on, 20 claims per class. Six of eleven claim
+classes reach precision >= 0.90 with a Wilson lower bound >= 0.70 (tests only 0.95, route edge 0.95,
+catch-all 1.00, first path 0.95, interface paths 0.95, typed ORM first calls 1.00). Below the bar:
+by-value paths 0.84, unserved routes 0.84, maybe external 0.75. Surface paths read "may reach"; an
+entry with no path reads "no path to a sink found (reach may be incomplete)" and is scored as recall,
+not gated. `EXTRACTOR_VERSION` 22 (caches re-extract once). Specs first, a minion per unit, a blind
+check per unit before merge. Further X-ray work is parked (board, 2026-12-19) until use of
+`surface` and `unused` is measured.
 
 **CI retries a job GitHub never gave a machine (2026-12-24, `fix/macos-ci-retry`).**
 17 of the last 30 CI runs were cancelled at 15 minutes with no macOS runner: GitHub is short
@@ -2850,6 +2862,7 @@ every row moved up one.
 | 4 | **Paraphrase question set + lexical/semantic arbitration** - labels now recorded at write time (`query_acts`, migration 022, released in 0.43.0); the hook/MCP session-id mismatch that left the user's own prompts unlabelled is fixed (2026-12-03), so collect, then measure. **Measured 2026-12-07:** 23 more queries labelled in four days (18 recall/search, 3 context, 1 hook), still far short of the ~100 non-verbatim needed (projection about 2027-01 to 2027-03). The prompt hook barely contributes: since 0.61, 7 of 62 hook queries returned any memory and none was acted on - whether that hit rate is right is an open question | 9, 5 | Built from the queries `query_log` has been recording since #89; arbitration needs this set to be measured on |
 | 5 | **A referee for rival memory tools** | 17 | Only a fair comparison once 4 exists |
 | 6 | **X4 drift** - architectural drift across commits (per-commit X-ray diffs). Design approved 2026-12-03: client-only, past trees read through `git ls-tree` + `git cat-file` and fed to the existing parsers. Slice 1 (two snapshots: `code_xray` `drift`, `gingugu xray drift`) released in 0.63.0 (#238); next, a series over many commits | 19 | Moved down from row 1, not dropped (2026-11-09), when extraction read only the working tree; slice 1 now reads past trees from git objects, and the series over many commits is what remains |
+| - | **X-ray "reaches" vs "may reach" - PARKED 2026-12-19** (no more x-ray work without evidence it is used; first measure whether sessions call surface/unused). Entered 2026-12-19. Every surface path now reads "may reach": a static call graph never evaluates a branch condition. Split them: each call edge carries a `guarded` bit (its call site sits inside an `if`/loop/`try`/`switch` or after an early return in its own function), and a path with no guarded hop prints "reaches". Constant propagation across calls and runtime tracing were weighed and not chosen | - | After the x-ray precision round 2; small, per-language-adapter work, and it makes "reaches" a claim the tool can keep |
 | - | **Retrieval rebuild (rebuild #4)** - 0.65.0 shipped RRF k=10/0.75, filler-word FTS and vectorized cosine; phrase promotion, question words and bm25 weights shipped in 0.66.0 (#255), with the prompt hook recalling through search() (#256). Left: LongMemEval multi-session | - | Measured on bench v2; shipped across 0.65.0 and 0.66.0 |
 | - | **Template/sibling noise in retrieval - PARKED** | 1 | Ten dead fixes and no live hypothesis; see below |
 

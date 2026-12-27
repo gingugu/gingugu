@@ -25,12 +25,12 @@ from . import surface_class_py as klass
 from . import surface_const_py as const
 from . import surface_lambda_py as aws_lambda
 from . import surface_route_py as route
+from . import surface_sql_py as sqlpy
 from . import surface_table_py as table
 from .surface_mount_py import Mounts
 
 MODULE = "<module>"
 _DEFS = (ast.FunctionDef, ast.AsyncFunctionDef)
-_DEPTH = 2  # how many names deep a local's assignments are followed
 Assigns = dict[str, dict[str, list[ast.expr | None]]]
 
 
@@ -44,70 +44,6 @@ def dotted(expr: ast.expr) -> str | None:
         return None
     names.append(expr.id)
     return ".".join(reversed(names))
-
-
-def _is_str(expr: ast.expr) -> bool:
-    return isinstance(expr, ast.Constant) and isinstance(expr.value, str)
-
-
-def built_parts(expr: ast.expr) -> list[ast.expr] | None:
-    """The interpolated parts of a string built at runtime; None: not built."""
-    if isinstance(expr, ast.JoinedStr):
-        parts = [v.value for v in expr.values if isinstance(v, ast.FormattedValue)]
-        return parts or None
-    if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Add):
-        leaves: list[ast.expr] = []
-        todo: list[ast.expr] = [expr]
-        while todo:
-            n = todo.pop()
-            if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Add):
-                todo.extend((n.right, n.left))
-            else:
-                leaves.append(n)
-        return leaves
-    if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Mod):
-        if isinstance(expr.left, ast.Constant) and not _is_str(expr.left):
-            return None
-        right = expr.right
-        if isinstance(right, ast.Tuple):
-            return [expr.left, *right.elts]
-        if isinstance(right, ast.Dict):
-            return [expr.left, *(v for v in right.values if v is not None)]
-        return [expr.left, right]
-    if isinstance(expr, ast.Call) and isinstance(expr.func, ast.Attribute):
-        if expr.func.attr == "format" and _is_str(expr.func.value):
-            args = [a.value if isinstance(a, ast.Starred) else a for a in expr.args]
-            return [*args, *(k.value for k in expr.keywords)]
-    return None
-
-
-def _has_placeholder(expr: ast.expr) -> bool:
-    return any(_is_str(n) and "?" in n.value for n in ast.walk(expr))  # type: ignore[attr-defined]
-
-
-def _safe(expr: ast.expr, assigns: dict[str, list[ast.expr | None]], depth: int) -> bool:
-    parts = built_parts(expr)
-    if parts is not None:
-        return all(_safe(p, assigns, depth) for p in parts)
-    if isinstance(expr, ast.Constant):
-        return True
-    if isinstance(expr, ast.Name) and expr.id.isupper():
-        return True
-    if isinstance(expr, ast.Attribute) and expr.attr.isupper():
-        return True
-    if _has_placeholder(expr):
-        return True
-    if isinstance(expr, ast.IfExp):
-        return _safe(expr.body, assigns, depth) and _safe(expr.orelse, assigns, depth)
-    if isinstance(expr, ast.Name) and depth < _DEPTH:
-        values = assigns.get(expr.id)
-        return bool(values) and all(v is not None and _safe(v, assigns, depth + 1) for v in values)
-    return False
-
-
-def _unsafe_built(expr: ast.expr, assigns: dict[str, list[ast.expr | None]]) -> bool:
-    parts = built_parts(expr)
-    return parts is not None and not all(_safe(p, assigns, 0) for p in parts)
 
 
 def collect_assigns(tree: ast.Module) -> Assigns:
@@ -168,6 +104,11 @@ class Surface:
         self.sql: list[list] = []
         self._assigns = collect_assigns(tree)
         self._m = Mounts(self._assigns)
+        self._m.own()
+        mod = self._assigns.get(MODULE, {})  # module-level names only ever assigned a string
+        self._strs = frozenset(
+            n for n, vs in mod.items() if vs and all(v is not None and sqlpy.is_str(v) for v in vs)
+        )
         self._decorators: set[int] = set()
         self._names = const.Names(tree)
         self._skip = table.loop_skips(tree, dotted)
@@ -196,7 +137,9 @@ class Surface:
                 if kind == "http":
                     look = self._lookup(scope)
                     self._entries.extend(
-                        self._views.decorated(node, scope, name, deco, label, look, recv)
+                        self._views.decorated(
+                            node, scope, name, deco, label, look, recv, self._names
+                        )
                     )
             elif isinstance(node, _DEFS):
                 m, r = route.resolve(
@@ -223,7 +166,9 @@ class Surface:
             if last == "register":
                 self._entries.extend(klass.register(node, label, scope, look, recv))
             else:
-                self._entries.extend(self._views.resource(node, label, scope, look, recv))
+                self._entries.extend(
+                    self._views.resource(node, label, scope, look, recv, self._names)
+                )
             return
         args = list(node.args)
         if cat.entry_kind("python", label) == "http":  # the path comes first, never the handler
@@ -259,7 +204,11 @@ class Surface:
 
     @property
     def mounts(self) -> list[list]:
-        return self._m.mounts
+        return self._m.mounted
+
+    @property
+    def own(self) -> list[list]:
+        return self._m.owns
 
     @property
     def vars(self) -> list[list]:
@@ -277,13 +226,13 @@ class Surface:
 
         return find
 
-    @staticmethod
-    def _flagged(first: ast.expr, assigns: dict[str, list[ast.expr | None]]) -> bool:
+    def _flagged(self, first: ast.expr, assigns: dict[str, list[ast.expr | None]]) -> bool:
+        strs, bad = self._strs, sqlpy.unsafe_built
         try:
             if isinstance(first, ast.Name):
                 return any(
-                    v is not None and _unsafe_built(v, assigns) for v in assigns.get(first.id, [])
+                    v is not None and bad(v, assigns, strs) for v in assigns.get(first.id, [])
                 )
-            return _unsafe_built(first, assigns)
+            return bad(first, assigns, strs)
         except RecursionError:
             return True

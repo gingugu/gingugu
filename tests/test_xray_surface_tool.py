@@ -89,7 +89,8 @@ def test_every_entry_with_its_reach_most_dangerous_first(repo, env):
         "unreached": 1,
     }
     text = out["text"]
-    assert text.startswith("GINGUGU X-RAY SURFACE: repo - 2 entry points (2 reach a sink")
+    assert text.startswith("GINGUGU X-RAY SURFACE: repo - 2 entry points (2 may reach a sink")
+    assert "branch conditions are not evaluated" in text
     assert "exec subprocess.run at app/server.py:9 (1 hop: run > _go)" in text
     assert "- http GET /run app/server.py:4 -> run" in text
     assert "deserialize pickle.loads at app/server.py:18 in internal" in text
@@ -200,3 +201,17 @@ def test_cli_surface_outside_a_repo_exits_1(tmp_path, env):
 
     (tmp_path / "plain").mkdir()
     assert xray_cli.main(["surface", "--path", str(tmp_path / "plain")]) == 1
+
+
+def test_an_entry_with_no_path_says_reach_may_be_incomplete():
+    """The graph under-reaches (unresolved types, decorators): no path is not no sink."""
+    data = {
+        "totals": {"entries": 1, "reaching": 0, "unresolved": 0, "sinks": 0, "unreached": 0},
+        "entries": [
+            {"kind": "http", "name": "GET /x", "path": "a.py", "line": 1, "inline": False}
+            | {"resolved": True, "handler": "x", "reach": [], "reach_total": 0}
+        ],
+        "unreached": [],
+    }
+    text = surface_tool.render(data, "repo")
+    assert "GET /x a.py:1 -> x: no path to a sink found (reach may be incomplete)" in text
