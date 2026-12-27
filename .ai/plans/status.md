@@ -1,10 +1,10 @@
 # Project Status
 
-_Last updated: 2026-12-27 (X-ray precision rounds, `feature/xray-precision`, unreleased; CI retries jobs GitHub never placed, `fix/macos-ci-retry`; X-ray records cleared at compaction, #261, unreleased; hook fixes for subfolder sessions and compaction, #260, unreleased; 0.68.0 released; claims close themselves, `feature/claims-self-close`, unreleased; 0.67.0 released: `memory_store(resume=True)` + half-tagged resume warning; 0.66.0 released; prompt hook recalls through search() with a 0.836 score bar and retrieval rebuild #4 (phrase promotion, question words, bm25 weights), both in 0.66.0; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
+_Last updated: 2026-12-27 (0.69.0 released; X-ray precision rounds, `feature/xray-precision`, unreleased; CI retries jobs GitHub never placed, `fix/macos-ci-retry`; X-ray records cleared at compaction, #261, unreleased; hook fixes for subfolder sessions and compaction, #260, unreleased; 0.68.0 released; claims close themselves, `feature/claims-self-close`, unreleased; 0.67.0 released: `memory_store(resume=True)` + half-tagged resume warning; 0.66.0 released; prompt hook recalls through search() with a 0.836 score bar and retrieval rebuild #4 (phrase promotion, question words, bm25 weights), both in 0.66.0; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
 
 ## In Flight
 
-**X-ray precision rounds: TS/Go reach, surface map and unused labels (2026-12-18..19, `feature/xray-precision`, unreleased).**
+**X-ray precision rounds: TS/Go reach, surface map and unused labels (2026-12-18..19, `feature/xray-precision`, unreleased; RELEASED in 0.69.0).**
 Three rounds, built 2026-12-17..19 and landed 2026-12-27: the fix round (`.ai/plans/xray-fix-round-2026-12-18.md`),
 the TS/Go round (`.ai/plans/xray-tsgo-round-2026-12-18.md`) and two precision rounds scored by blind
 reviewers on eleven public repos X-ray was never tuned on, 20 claims per class. Six of eleven claim
@@ -16,7 +16,7 @@ not gated. `EXTRACTOR_VERSION` 22 (caches re-extract once). Specs first, a minio
 check per unit before merge. Further X-ray work is parked (board, 2026-12-19) until use of
 `surface` and `unused` is measured.
 
-**CI retries a job GitHub never gave a machine (2026-12-24, `fix/macos-ci-retry`).**
+**CI retries a job GitHub never gave a machine (2026-12-24, `fix/macos-ci-retry`; RELEASED in 0.69.0).**
 17 of the last 30 CI runs were cancelled at 15 minutes with no macOS runner: GitHub is short
 of arm64 Macs (actions/runner-images#15291, open, no ETA). Pinning `macos-15` draws on the
 same short supply, and the Intel images are out because `onnxruntime` and `cryptography`
@@ -25,14 +25,14 @@ ship no x86_64 macOS wheels at our versions. `rerun-unstarted.yml` runs
 failures, hand-cancelled runs and fork PRs alone. It only acts once it is on `main`; delete both when
 the shortage ends. Tests: `test_rerun_unstarted.py`.
 
-**X-ray speaks again after compaction (2026-12-24, `fix/xray-compaction`, merged in #261, unreleased).**
+**X-ray speaks again after compaction (2026-12-24, `fix/xray-compaction`, merged in #261, unreleased; RELEASED in 0.69.0).**
 X-ray's per-session claims outlived compaction like the recall and tripwire lists did, so a
 file read before one counted as seen and a blind edit of it passed in silence.
 `gingugu hook compact` now also calls `xray/shown.forget`: 14 told-once kinds cleared, 3
 working-state kinds kept (`xray-repos`, `xray-bash`, `xray-build`). A test fails when a new
 claim prefix is in neither list. No template change. Tests: `test_xray_compaction.py`.
 
-**Hooks: subfolder sessions and compaction (2026-12-23, `fix/hook-context-fixes`, merged in #260, unreleased).**
+**Hooks: subfolder sessions and compaction (2026-12-23, `fix/hook-context-fixes`, merged in #260, unreleased; RELEASED in 0.69.0).**
 A session started below the repo root used the subfolder as its project namespace
 (`ui/` -> `ui`); `project_name` and its stdlib copy in `session_start.py.tmpl` now walk up
 to the nearest `.git`, stopping at home. And the recall and tripwire "already shown" lists

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [0.69.0] - 2026-12-27
+
 ### Fixed
 
 - **A session started in a subfolder loads its repo's memory.** The project namespace came
