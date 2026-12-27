@@ -210,9 +210,7 @@ def render(data: dict, repo: str) -> str:
         f"name, {t['decorated']} decorated, not listed):"
     ]
     if t["unchecked"]:
-        lines.insert(
-            1, f"{t['unchecked']} unchecked: the text scan hit a limit, none called dead"
-        )
+        lines.insert(1, f"{t['unchecked']} unchecked: the text scan hit a limit, none called dead")
     for r in data["unused"]:
         lines.append(
             f"- {r['label']} {r['kind']} {r['symbol']} {_show(r['path'])}:{r['line']}"
