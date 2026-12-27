@@ -211,7 +211,7 @@ def render(data: dict, repo: str) -> str:
     ]
     if t["unchecked"]:
         lines.insert(
-            1, f"{t['unchecked']} unchecked: git grep output passed its cap, none called dead"
+            1, f"{t['unchecked']} unchecked: the text scan hit its size or time limit, none called dead"
         )
     for r in data["unused"]:
         lines.append(

@@ -888,18 +888,24 @@ code_xray variants (stdio handler, or the proxy; serve refuses) | the xray CLI
 ```
 code_xray unused (stdio handler, or the proxy; serve refuses) | the xray CLI
   → unused_tool.answer(path, files, limit, offset): hook_common.symbols(repo, state)
-  → candidates: every definition outside test files, minus dunder names, entry-point handlers
-    and decorated ones (counted), with no non-test caller (a self call does not count);
-    `files` keeps only definitions in them
-  → unused_refs.count: per batch (500 short names or 24,000 argument chars), one streamed
-    `git grep -I -o -w -F` over tracked code files (60 s, 64 MB output cap), occurrences as
-    [code, tests]; each definition's own occurrence is subtracted; past the cap, names with no
-    code occurrence beyond their definitions are unchecked (never labelled; totals.unchecked,
-    complete: false)
-  → label: code mention left -> dropped, counted in referenced_by_name; else test caller or
-    test mention -> 'tests only'; else public method or library subclass (a Python class with a
-    base no repo class is named) -> 'maybe external'; else 'dead'
-  → rows {path, symbol, kind, line, test_callers, label, text_refs{code, tests}} sorted by label,
+  → candidates: every definition outside test files, minus dunder names, entry-point handlers,
+    decorated ones (counted), default-argument lambdas, TS constructors, framework conventions
+    (e.g. Django management commands), generated files and versioned_docs snapshots, with no
+    non-test caller (a self call does not count); a test_*.py module that production code imports
+    counts as production; `files` keeps only definitions in them
+  → unused_refs.count: `git ls-files -z` (the only git call) lists tracked code, templates and
+    pyproject.toml / setup.cfg (entry-point targets only); each file read once (symlink, binary or
+    over 8 MB skipped), occurrences as [code, tests]; each definition's own occurrence is
+    subtracted; past 1 GiB read or 30 s, names with no code occurrence beyond their definitions are
+    unchecked (never labelled; totals.unchecked, complete: false)
+  → label: code mention left -> dropped, counted in referenced_by_name; else class escapes into
+    external code -> 'maybe external' (row carries escapes_at); else test caller or test mention ->
+    'tests only' (not from a comment or docstring in a Python test, nor a text hit on a name
+    shared by several definitions); else public method, decorated TS method or library subclass (a
+    Python class with a foreign base; typing / enum / exception bases do not count) ->
+    'maybe external'; else 'dead', as is a public TS method in a "private": true package whose
+    class has only in-repo bases
+  → rows {path, symbol, kind, line, test_callers, label, text_refs{code, tests}, escapes_at?} sorted by label,
     path, line; paged by limit (cap 200) / offset; totals {dead, tests only, maybe external,
     referenced_by_name, decorated, unchecked} are whole; complete; text <= 8800 chars
 summary=True (any action, handler or proxy) -> summary.shrink: scalars + totals/text/caveat/
@@ -1155,17 +1161,22 @@ link (per language): every call verdict -> surface_link.Collector
 mounts (cross-file): `mounts` record -> surface_mounts -> prefixes per router; entry
     method/route/name from surface_route*, one entry per URL (max 8, {prefix} when runtime)
 answer: surface.build(sym, db_sinks(sym, table_map.uses), skip=is_test)
-    db sink = X7c use joined to the innermost definition enclosing its line
+    db sink = X7c use joined to the innermost definition enclosing its line; plus typed ORM /
+        DB-client calls (surface_orm, mode read/write/query; `<x>.getRepository(E).m()` in a
+        file importing typeorm is a by-pattern tier)
     per entry: BFS forward over call edges -> shortest path to each sink node; hops =
         calls from the handler (inline callback's callees = 1); sorted by category order
         exec, eval, deserialize, sql, fs, secret, net, db, then hops
     entries sorted by worst reach then path; then sinks no entry reaches
 files given -> entries in them or whose reach lands in them; unreached sinks in them
 output      -> entries [{path, line, label, method, route, name, kind, handler, inline, resolved, reach: [{sink,
-               category, path, symbol, line, hops, via (<= 6 names), via_cut}] (20 at most),
+               category, path, symbol, line, hops, via (<= 6 names), via_cut, by_value?, by_interface?,
+               mode?, certain? (false = found by pattern)}] (20 at most),
                reach_total}],
                unreached, totals {entries, reaching, unresolved, sinks, unreached}; limit
-               capped at 200; text <= 8800 chars, 3 sinks shown per entry; caveat
+               capped at 200; text <= 8800 chars, 3 sinks shown per entry; caveat; text says sinks an
+               entry "may reach", and an entry with none reads "no path to a sink found (reach may be
+               incomplete)"
 MEMORY_XRAY_TABLES=off -> no db sinks; gingugu serve -> refused (the brain never reads a path)
 ```
 
@@ -1205,7 +1216,8 @@ route_map.read: serves = X7d http entries (mounted to full URLs; lang.is_test fi
     -> route_join.join: shape index; a complete route matches only its exact shape, a {prefix}
        route matches on head + tail (>= 2 names); the most specific route wins, then the server
        nearest the caller by directory, a tie is flagged ambiguous; a foreign host never joins;
-       a call never joins a route in its own file
+       a call never joins a route in its own file; a catch-all route claims only what no fixed
+       route matches, its edge is catch_all (never exact) and listed in catch_all_only
     -> route_join.unserved: no edge, but >= 2 leading names shared with a route and not a base URL
     hook budget: BUDGET_S 1.0 for the mention scan + JOIN_GRACE_S 1.0 for the join; join or
        unserved raising Overrun -> a partial map (no edges, complete False), silent

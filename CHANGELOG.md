@@ -47,8 +47,12 @@ entry's first path 0.95, interface paths 0.95, typed ORM first calls 1.00.
   `self`, `C().m()`, Django/DRF class views (their methods and class body), Protocol,
   ABC, TS and Go interface dispatch (implementers matched by parameter names and
   types; test doubles never), TS class-field arrows, typed ORM sinks (SQLAlchemy,
-  SQLModel, Django, Prisma, Sequelize, TypeORM, xorm), file reads. A function only
+  SQLModel, Django, Prisma, Sequelize, TypeORM, knex, database/sql, GORM, sqlx, xorm),
+  file reads. A function only
   compared against (`method in [a, b]`) is no longer walked into.
+- **`callers` sees more than direct calls.** A function used as a value counts its user
+  as a caller, and a call on a repo interface counts for each implementer (marked
+  `by_interface`).
 - **Routes join what serves them.** Paths built from constants and f-strings,
   class-decorated resources, mounts made through a helper, TS `const`/`static` paths
   and `use(path, handler)`, router prefixes through package re-exports; a call is no
