@@ -184,14 +184,14 @@ def answer(
     session_id: str | None = None,
 ) -> dict:
     """The tables the named files define, drop and use, or (no files) every table."""
-    from ..config import load_config
+    from . import host
 
     if not table_map.enabled():
         raise ValueError("the table map is off (MEMORY_XRAY_TABLES)")
     repo = local.root(path)
     named = local.file_list(files)
     rel = [p for p in local.seeds(named, repo) if p] if named else None
-    m = table_map.read(repo, load_config().db_path.parent / "hook-sessions")
+    m = table_map.read(repo, host.state_dir())
     data = {"files": [_file(m, p) for p in rel]} if rel else _tables(m, limit)
     data["unread"] = [_safe(p) for p in m.unread[:MAX_LOCS]]
     return {"ok": True, **data, "text": render(data, repo.name), "caveat": CAVEAT}

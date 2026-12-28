@@ -74,14 +74,14 @@ def answer(
     session_id: str | None = None,
 ) -> dict:
     """The docs citing the named files, or (no files) the most cited files."""
-    from ..config import load_config
+    from . import host
 
     if not docs_map.enabled():
         raise ValueError("the docs map is off (MEMORY_XRAY_DOCS)")
     repo = local.root(path)
     named = local.file_list(files)
     rel = [p for p in local.seeds(named, repo) if p] if named else None
-    m = docs_map.read(repo, load_config().db_path.parent / "hook-sessions")
+    m = docs_map.read(repo, host.state_dir())
     if rel:
         data = {
             "files": [{"path": _safe(p), "docs": _rows(docs_map.citing(m, p))} for p in rel],

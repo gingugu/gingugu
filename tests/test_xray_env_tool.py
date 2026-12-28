@@ -156,7 +156,7 @@ def test_the_proxy_claims_env():
 
 
 def test_cli_env(repo, env, capsys):
-    from gingugu import xray_cli
+    from gingugu.xray import cli as xray_cli
 
     assert xray_cli.main(["env", "--path", str(repo)]) == 0
     assert capsys.readouterr().out.startswith("GINGUGU X-RAY ENV:")
@@ -165,7 +165,7 @@ def test_cli_env(repo, env, capsys):
 
 
 def test_cli_env_outside_a_repo_exits_1(tmp_path, env):
-    from gingugu import xray_cli
+    from gingugu.xray import cli as xray_cli
 
     (tmp_path / "plain").mkdir()
     assert xray_cli.main(["env", "--path", str(tmp_path / "plain")]) == 1

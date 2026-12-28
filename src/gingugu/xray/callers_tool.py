@@ -35,7 +35,7 @@ def answer(
     session_id: str | None = None,
 ) -> dict:
     """Direct callers and transitive reach of ``symbol`` in the one file named."""
-    from ..config import load_config
+    from . import host
 
     repo = local.root(path)
     named = local.file_list(files)
@@ -45,7 +45,7 @@ def answer(
     if not isinstance(symbol, str) or not symbol.strip():
         raise ValueError("symbol is required for action 'callers'")
     symbol = symbol.strip()
-    sym = hook_common.symbols(repo, load_config().db_path.parent / "hook-sessions", session_id)
+    sym = hook_common.symbols(repo, host.state_dir(), session_id)
     out = symbols.callers(
         sym, rel, symbol, limit=min(max(0, limit), MAX_LIMIT), offset=max(0, offset)
     )

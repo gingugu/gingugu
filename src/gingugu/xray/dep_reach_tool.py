@@ -15,9 +15,9 @@ from .dep_reach_render import render
 
 
 def symbols_of(repo: Path, session_id: str | None):
-    from ..config import load_config
+    from . import host
 
-    state = load_config().db_path.parent / "hook-sessions"
+    state = host.state_dir()
     return state, hook_common.symbols(repo, state, session_id)
 
 

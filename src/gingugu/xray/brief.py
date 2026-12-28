@@ -266,7 +266,7 @@ def answer(
 ) -> dict:
     """The whole brief for one checkout; shared by the handler, the proxy, the CLI and
     the board. With a session, a graph build that was killed is not retried in it."""
-    from ..config import load_config
+    from . import host
 
     repo = local.root(path)
     named = local.file_list(files)
@@ -274,7 +274,7 @@ def answer(
         raise ValueError("pass a range or files, not both")
     rel = [p for p in local.seeds(named, repo) if p] if named else None  # "." is no file
     found = changes(repo, rev_range, rel)  # a ref git rejects fails before any build
-    state = load_config().db_path.parent / "hook-sessions"
+    state = host.state_dir()
     g = hook_common.graph(repo, state, session_id)
     from .links import tool as links_tool  # links' renderer imports this module
 

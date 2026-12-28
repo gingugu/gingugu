@@ -141,12 +141,12 @@ def answer(
     session_id: str | None = None,
 ) -> dict:
     """Every entry point and the sinks it reaches, or only those touching ``files``."""
-    from ..config import load_config
+    from . import host
 
     repo = local.root(path)
     named = local.file_list(files)
     rel = {p for p in local.seeds(named, repo) if p} if named else None
-    state = load_config().db_path.parent / "hook-sessions"
+    state = host.state_dir()
     sym = hook_common.symbols(repo, state, session_id)
     extra = surface.db_sinks(sym, table_map.read(repo, state).uses) if table_map.enabled() else []
     data = surface.build(sym, extra, skip=is_test)

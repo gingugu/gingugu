@@ -146,14 +146,14 @@ def answer(
     session_id: str | None = None,
 ) -> dict:
     """Hotspots and coupling (``history``) or blind spots (``blindspots``)."""
-    from ..config import load_config
+    from . import host
 
     if action not in ACTIONS:
         raise ValueError(f"action must be one of {', '.join(ACTIONS)}")
     repo = local.root(path)
     named = local.file_list(files)
     rel = [p for p in local.seeds(named, repo) if p] if named else None
-    state = load_config().db_path.parent / "hook-sessions"
+    state = host.state_dir()
     g = hook_common.graph(repo, state, session_id)
     h = history.read(repo, state)
     n = min(max(0, limit), MAX_LIMIT)

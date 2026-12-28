@@ -9,8 +9,7 @@ the checkout is, like ``table_tool``; switch ``MEMORY_XRAY_DEPS``.
 
 from __future__ import annotations
 
-from ..config import load_config
-from . import dep_locks, dep_map, dep_reach, dep_reach_tool, dep_scan, dep_usage, local
+from . import dep_locks, dep_map, dep_reach, dep_reach_tool, dep_scan, dep_usage, host, local
 from .brief import _safe
 from .dep_facts import (  # noqa: F401 - re-exported
     MAX_FILE_BYTES,
@@ -164,7 +163,7 @@ def answer(
     named = local.file_list(files)
     rel = [p for p in local.seeds(named, repo) if p] if named else None
     manifests, lockfiles = _read(repo)
-    imap = dep_map.read(repo, load_config().db_path.parent / "hook-sessions")
+    imap = dep_map.read(repo, host.state_dir())
     decls = dep_scan.declared(manifests)
     rows, per_file = _rows(decls, dep_map.third_party(imap, manifests))
     _mark_used(repo, manifests, decls, rows)

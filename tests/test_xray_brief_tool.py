@@ -153,8 +153,8 @@ def test_limit_is_clamped(repo, tmp_path, monkeypatch):
 
 
 def test_cli_turns_any_failure_into_exit_1(repo, tmp_path, monkeypatch, capsys):
-    from gingugu import xray_cli
     from gingugu.xray import brief
+    from gingugu.xray import cli as xray_cli
 
     monkeypatch.setenv("MEMORY_DB_PATH", str(tmp_path / "x.db"))
 

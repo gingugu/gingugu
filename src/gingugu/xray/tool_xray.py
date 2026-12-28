@@ -20,9 +20,9 @@ def reason(payload: dict, tool_name: str) -> str | None:
             return None
         if not nudge and not edit_hook.enabled():
             return None
-        from ..config import load_config
+        from . import host
 
-        state = load_config().db_path.parent / "hook-sessions"
+        state = host.state_dir()
         if snap:
             bash_hook.before(payload, state)
             return None

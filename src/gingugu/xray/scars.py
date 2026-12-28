@@ -21,6 +21,7 @@ import re
 from pathlib import Path
 from typing import NamedTuple
 
+from . import host
 from .scar_query import path_tokens
 
 TOP_N = 3
@@ -51,9 +52,7 @@ def enabled() -> bool:
 def project_namespace(root: Path) -> str:
     """The checkout's project namespace, named as every hook names it: its
     folder, or for a worktree its main checkout's (``project_name``)."""
-    from ..project_name import project_name
-
-    return project_name(str(root))
+    return host.namespace(root)
 
 
 def _resolve(token: str, files: set[str]) -> str | None:
@@ -122,31 +121,7 @@ def fetch(root: Path, rel: str) -> list[dict]:
     namespace = project_namespace(root)
     if not _NAME.fullmatch(namespace):
         return []  # a checkout can name its own folder anything; ask for no odd name
-    from .. import hook_grant, hook_remote
-
-    try:
-        grant = hook_grant.client_grant()
-    except ValueError:
-        return []  # a grant that cannot be honoured reads nothing
-    if grant is not None and not grant.can_read(namespace):
-        return []
-    target = hook_remote.target()
-    if target is not None:
-        from ..hook_remote_flows import remote_scars
-
-        return remote_scars(target, namespace, basename) or []
-    from ..config import load_config
-    from ..recall_sweep import connect_readonly
-    from .scar_query import scars
-
-    db_path = load_config().db_path
-    if not db_path.exists():
-        return []
-    conn = connect_readonly(db_path)
-    try:
-        return scars(conn, namespace, basename)
-    finally:
-        conn.close()
+    return host.scar_hits(root, namespace, basename)
 
 
 def for_file(root: Path, rel: str, files: set[str]) -> list[str]:

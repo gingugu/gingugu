@@ -194,7 +194,7 @@ def test_render_quotes_a_hostile_name_it_shows(repo, state):
 @pytest.fixture
 def cli_env(tmp_path, monkeypatch):
     monkeypatch.setenv("MEMORY_DB_PATH", str(tmp_path / "x.db"))
-    from gingugu import xray_cli
+    from gingugu.xray import cli as xray_cli
 
     return xray_cli
 

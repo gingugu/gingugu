@@ -23,7 +23,7 @@ from contextlib import redirect_stdout
 
 import pytest
 
-from gingugu.xray import ledger
+from gingugu.xray import host, ledger
 from tests.test_xray_edit_after import CALLS, _after, _edit, _read
 from tests.test_xray_edit_hook import _repo
 
@@ -225,9 +225,9 @@ def test_the_score_renders_as_one_short_text(calls, state):
 
 
 def test_the_cli_prints_the_score(calls, state, monkeypatch, tmp_path):
-    from gingugu import xray_cli
+    from gingugu.xray import cli as xray_cli
 
-    monkeypatch.setenv("MEMORY_DB_PATH", str(state.parent / "memories.db"))
+    monkeypatch.setattr(host, "state_dir", lambda: state)
     _session(calls, state, "FAILED tests/test_svc.py::test_serve - x\n")
     out = io.StringIO()
     with redirect_stdout(out):

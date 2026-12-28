@@ -15,7 +15,7 @@ import json
 
 import pytest
 
-from gingugu.xray import drift_tool
+from gingugu.xray import drift_tool, host
 from tests.drift_fixtures import (  # noqa: F401 - no_git_env is an autouse fixture
     commit,
     git,
@@ -126,7 +126,8 @@ def test_caches_go_to_the_state_dir_and_never_into_the_checkout(branched, env, t
     status = git(repo, "status", "--porcelain", "--ignored")
     drift_tool.answer(str(repo), "main..feature")
     assert git(repo, "status", "--porcelain", "--ignored") == status
-    state = tmp_path / "db" / "hook-sessions"
+    state = host.state_dir()
+    assert repo not in state.parents
     assert list(state.glob("xray-drift-parse-*.json"))
 
 
@@ -153,7 +154,7 @@ def test_limit_pages_the_lists_but_not_the_totals(tmp_path, env):
 
 
 def test_cli_drift_text_and_json(branched, env, capsys):
-    from gingugu import xray_cli
+    from gingugu.xray import cli as xray_cli
 
     repo = str(branched[0])
     assert xray_cli.main(["drift", "--range", "main..feature", "--path", repo]) == 0
@@ -163,7 +164,7 @@ def test_cli_drift_text_and_json(branched, env, capsys):
 
 
 def test_cli_a_bad_ref_or_no_repo_exits_1(branched, env, tmp_path, capsys):
-    from gingugu import xray_cli
+    from gingugu.xray import cli as xray_cli
 
     repo = str(branched[0])
     assert xray_cli.main(["drift", "--range=-oops", "--path", repo]) == 1
