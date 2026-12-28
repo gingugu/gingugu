@@ -36,11 +36,6 @@ dependencies = [
     "gingugu-xray>=0.1,<0.2",
 ]
 
-# Until gingugu-xray 0.1.0 is on PyPI, resolve it from its repository at a pinned
-# commit. Development only: the published wheel's metadata names the PyPI range above.
-[tool.uv.sources]
-gingugu-xray = { git = "https://github.com/gingugu/gingugu-xray", rev = "36cc66576d5109f4b0798f566a1f0b70e4cd35ea" }
-
 [project.scripts]
 gingugu = "gingugu.server:main"
 
