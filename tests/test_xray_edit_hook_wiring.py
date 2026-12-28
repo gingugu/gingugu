@@ -1,6 +1,6 @@
 """X2 wired into ``gingugu hook tool``: one deny, its own switch, never a crash.
 
-The X-ray itself is specified in ``test_xray_edit_hook``; this is how the
+The X-ray itself is specified in ``test_xray_edit_hook`` (gingugu-xray); this is how the
 PreToolUse entry point combines it with memory tripwires.
 """
 
@@ -11,10 +11,10 @@ import os
 from pathlib import Path
 
 import pytest
+from gingugu_xray import edit_hook
 
 from gingugu import tool_hook
-from gingugu.xray import edit_hook
-from tests.test_xray_edit_hook import BASIC, _payload, _repo
+from tests.xray_helpers_hooks import BASIC, _payload, _repo
 
 
 @pytest.fixture

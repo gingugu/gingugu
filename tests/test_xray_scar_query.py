@@ -12,10 +12,10 @@ name files in passing.
 from __future__ import annotations
 
 import pytest
+from gingugu_xray import scar_query
 
 from gingugu.models import Confidence, MemoryType
 from gingugu.namespaces import NamespaceManager
-from gingugu.xray import scar_query
 
 # --- path_tokens ----------------------------------------------------------------
 

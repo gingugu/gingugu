@@ -14,9 +14,9 @@ import json
 import sys
 
 import pytest
+from gingugu_xray import board_brief
 
 from gingugu import board_watch_emit, prompt_hook
-from gingugu.xray import board_brief
 from tests.test_board_hook import _post, local  # noqa: F401 - fixture
 from tests.test_xray_brief import branched, repo  # noqa: F401 - fixtures
 

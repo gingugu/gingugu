@@ -19,7 +19,7 @@ no prefix adds none; a receiver that is not a router class adds none.
 
 from __future__ import annotations
 
-from tests.test_xray_edit_hook import _repo
+from tests.xray_helpers_hooks import _repo
 
 INIT = (
     "from flask import Blueprint\n"
@@ -43,8 +43,9 @@ CLIENT = (
 
 
 def _map(tmp_path, monkeypatch, files):
+    from gingugu_xray import local, route_map
+
     from gingugu.config import load_config
-    from gingugu.xray import local, route_map
 
     monkeypatch.setenv("MEMORY_DB_PATH", str(tmp_path / "x.db"))
     repo = local.root(str(_repo(tmp_path, files)))

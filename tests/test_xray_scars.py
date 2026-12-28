@@ -14,8 +14,7 @@ from __future__ import annotations
 import subprocess
 
 import pytest
-
-from gingugu.xray import scars
+from gingugu_xray import scars
 
 
 @pytest.fixture(autouse=True)
@@ -208,7 +207,7 @@ def local_brain(tmp_path, monkeypatch):
 
 @pytest.fixture
 def repo(tmp_path):
-    from tests.test_xray_edit_hook import BASIC, _repo
+    from tests.xray_helpers_hooks import BASIC, _repo
 
     return _repo(tmp_path, BASIC)  # folder name "repo"
 
@@ -285,7 +284,7 @@ def test_an_id_or_date_cannot_start_a_line_either():
 
 
 def test_a_checkout_folder_no_namespace_could_have_asks_nothing(tmp_path, local_brain):
-    from tests.test_xray_edit_hook import BASIC, _repo
+    from tests.xray_helpers_hooks import BASIC, _repo
 
     odd = _repo(tmp_path / "x y", BASIC).rename(tmp_path / "my repo")
     assert scars.fetch(odd, "pkg/core.py") == []

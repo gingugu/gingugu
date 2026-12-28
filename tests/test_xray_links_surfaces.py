@@ -1,6 +1,6 @@
 """X23 ``links`` on every surface: stdio, serve (refused), the proxy, the CLI, the brief.
 
-The ecosystem is ``test_xray_links_tool``'s: a gateway, a client that calls it,
+The ecosystem (``xray_helpers_links``) is: a gateway, a client that calls it,
 a sidecar citing it, a portal pinning the client.
 """
 
@@ -9,12 +9,12 @@ from __future__ import annotations
 import json
 
 import pytest
+from gingugu_xray import brief
+from gingugu_xray.links import render, tool
 
-from gingugu.xray import brief
-from gingugu.xray.links import render, tool
 from tests.proxy_fixtures import make_brain, payload, serving, through_proxy
-from tests.test_xray_edit_hook import _git
-from tests.test_xray_links_tool import eco  # noqa: F401 - the fixture
+from tests.xray_helpers_hooks import _git
+from tests.xray_helpers_links import eco  # noqa: F401 - the fixture
 
 # --- stdio, serve, proxy -----------------------------------------------------------
 
@@ -86,7 +86,7 @@ def test_the_proxy_claims_links():
 
 
 def test_cli_links(eco, capsys):  # noqa: F811
-    from gingugu.xray import cli as xray_cli
+    from gingugu_xray import cli as xray_cli
 
     assert xray_cli.main(["links", "--path", str(eco)]) == 0
     assert capsys.readouterr().out.startswith("GINGUGU X-RAY LINKS: acme/gateway")
@@ -96,8 +96,8 @@ def test_cli_links(eco, capsys):  # noqa: F811
 
 
 def test_cli_links_warm_fills_every_cache_and_summary(eco, tmp_path, capsys):  # noqa: F811
-    from gingugu.xray import cli as xray_cli
-    from gingugu.xray.links import inbound
+    from gingugu_xray import cli as xray_cli
+    from gingugu_xray.links import inbound
 
     assert xray_cli.main(["links", "--warm"]) == 0  # no path: the first checkout under the roots
     assert capsys.readouterr().out.startswith("warmed 4 checkouts")
@@ -105,7 +105,7 @@ def test_cli_links_warm_fills_every_cache_and_summary(eco, tmp_path, capsys):  #
 
 
 def test_cli_links_outside_a_repo_exits_1(tmp_path, eco):  # noqa: F811
-    from gingugu.xray import cli as xray_cli
+    from gingugu_xray import cli as xray_cli
 
     (tmp_path / "plain").mkdir()
     assert xray_cli.main(["links", "--path", str(tmp_path / "plain")]) == 1
@@ -131,7 +131,7 @@ def test_a_brief_over_a_range_names_them_too(eco):  # noqa: F811
 
 
 def test_links_never_cost_the_brief(eco, monkeypatch):  # noqa: F811
-    from gingugu.xray.links import index
+    from gingugu_xray.links import index
 
     def boom(*a, **k):
         raise RuntimeError("index down")

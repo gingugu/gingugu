@@ -710,6 +710,8 @@ and a harmless one can read alike to an embedding. `memory_tripwire` manages
 the rows (`add` / `list` / `remove`) and `test` is a dry run of the same
 matching that never denies and never logs.
 
+> Every `xray/<module>` in this document names a module of the `gingugu-xray` package (`gingugu_xray/`, repository `gingugu/gingugu-xray`), which gingugu depends on. The hook entry points, `code_xray` and the snapshot store's tables stay in this repository.
+
 ## X-ray map on arrival (PostToolUse)
 
 ```

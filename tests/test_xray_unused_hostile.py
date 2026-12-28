@@ -16,9 +16,9 @@
 from __future__ import annotations
 
 import pytest
+from gingugu_xray import unused_refs, unused_tool
 
-from gingugu.xray import unused_refs, unused_tool
-from tests.test_xray_edit_hook import _repo
+from tests.xray_helpers_hooks import _repo
 
 
 def test_a_scan_budget_leaves_names_unchecked_never_dead(tmp_path, monkeypatch):
@@ -58,7 +58,7 @@ def test_importers_pages_its_lists():
     files = [("hub.py", False, False)] + [(f"m{i}.py", False, False) for i in range(30)]
     edges = [(f"m{i}.py", "hub.py", False) for i in range(30)]
     conn, sid = _brain(files, edges)
-    from gingugu.xray import store
+    from gingugu_xray import store
 
     out = store.importers(conn, sid, ["hub.py"], limit=10, offset=5)
     f = out["files"][0]
@@ -68,7 +68,8 @@ def test_importers_pages_its_lists():
 
 @pytest.mark.parametrize("limit", [0, -1])
 def test_importers_never_returns_a_negative_or_unbounded_page(limit):
-    from gingugu.xray import store
+    from gingugu_xray import store
+
     from tests.test_xray_new_actions import _brain
 
     conn, sid = _brain([("a.py", False, False), ("b.py", False, False)], [("b.py", "a.py", False)])

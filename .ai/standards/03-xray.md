@@ -1,5 +1,7 @@
 # X-ray standard
 
+> X-ray's code lives in the `gingugu-xray` package (`gingugu_xray/`, repository `gingugu/gingugu-xray`), which gingugu depends on. Every `xray/<module>` in this document names a module of that package. These rules bind a change there; a change to X-ray is a pull request in that repository, and this repository holds only the host side (`xray_host.py`, `handlers/xray.py`, `proxy_xray.py`, `migrations/xray.py`, the hook entry points, `bench/xray`).
+
 ## The law: every language X-ray parses
 
 An X-ray surface covers every language X-ray parses - today Python, TypeScript/

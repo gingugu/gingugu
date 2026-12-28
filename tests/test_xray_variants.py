@@ -25,10 +25,10 @@ import time
 from pathlib import Path
 
 import pytest
+from gingugu_xray import variants, variants_tool
 
-from gingugu.xray import variants, variants_tool
 from tests.proxy_fixtures import make_brain, payload, serving, through_proxy
-from tests.test_xray_edit_hook import _git
+from tests.xray_helpers_hooks import _git
 
 # --- pure: names ------------------------------------------------------------------------
 
@@ -250,7 +250,7 @@ async def test_the_proxy_answers_variants_locally(brain, family, monkeypatch):
 
 
 def test_cli_variants(family, capsys):
-    from gingugu.xray import cli as xray_cli
+    from gingugu_xray import cli as xray_cli
 
     assert xray_cli.main(["variants", "--path", str(family)]) == 0
     assert capsys.readouterr().out.startswith("GINGUGU X-RAY VARIANTS:")

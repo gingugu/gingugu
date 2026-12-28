@@ -9,7 +9,7 @@ script refuses to run without both), and the commit body (``--body-file``).
 Everything else is mechanical and done here, in this order:
 
 1. Preflight: on ``main``, clean, level with ``origin/main``, a newer version,
-   no tag yet.
+   no tag yet, no ``[tool.uv.sources]`` override in ``pyproject.toml``.
 2. Gates, the same ones ``release.yml`` runs - tests, lint, the Memory Explorer
    UI build, a wheel that bundles the UI. CI never builds the UI, so a broken UI
    would otherwise surface only after the tag is pushed.
@@ -146,6 +146,15 @@ def check_release_state(memory_md: str, version: str) -> None:
         )
 
 
+def check_sources(pyproject: str) -> None:
+    """A source override means the tests ran against something PyPI will not serve."""
+    if "[tool.uv.sources]" in pyproject:
+        raise ReleaseError(
+            "pyproject.toml has a [tool.uv.sources] override: publish that dependency "
+            "to PyPI and remove the block before releasing"
+        )
+
+
 def run(cmd: list[str], *, cwd: Path = ROOT, capture: bool = False) -> str:
     print(f"$ {' '.join(cmd)}", flush=True)
     done = subprocess.run(cmd, cwd=cwd, text=True, capture_output=capture)
@@ -172,6 +181,7 @@ def preflight(version: str) -> str:
     old = current_version((ROOT / "pyproject.toml").read_text())
     if parse_version(version) <= parse_version(old):
         raise ReleaseError(f"{version} is not newer than the current {old}")
+    check_sources((ROOT / "pyproject.toml").read_text())
     roll_changelog((ROOT / "CHANGELOG.md").read_text(), version, "check")
     check_release_state((ROOT / ".ai" / "memory.md").read_text(), version)
     return old

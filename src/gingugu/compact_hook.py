@@ -21,8 +21,9 @@ from pathlib import Path
 
 def forget_shown(db_path: Path, session_id: str) -> None:
     """Drop the session's recall, tripwire and X-ray records; the next hook starts afresh."""
+    from gingugu_xray import shown
+
     from . import prompt_hook, tool_hook
-    from .xray import shown
 
     for path in (
         prompt_hook.state_path(db_path, session_id),

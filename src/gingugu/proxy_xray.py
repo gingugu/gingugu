@@ -32,16 +32,7 @@ import json
 
 import anyio
 from anyio.abc import ObjectSendStream, TaskGroup
-from mcp import Client
-from mcp.client.streamable_http import streamable_http_client
-from mcp.shared.message import SessionMessage
-from mcp.types import CallToolResult, JSONRPCNotification, JSONRPCRequest, TextContent
-
-from . import stale
-from .proxy_auth import SessionTokens, brain_client
-from .proxy_session import CLIENT_GONE
-from .proxy_vault import _refused, _reply
-from .xray import (
+from gingugu_xray import (
     brief,
     callers_tool,
     dep_tool,
@@ -58,7 +49,16 @@ from .xray import (
     unused_tool,
     variants_tool,
 )
-from .xray.links import tool as links_tool
+from gingugu_xray.links import tool as links_tool
+from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
+from mcp.shared.message import SessionMessage
+from mcp.types import CallToolResult, JSONRPCNotification, JSONRPCRequest, TextContent
+
+from . import stale
+from .proxy_auth import SessionTokens, brain_client
+from .proxy_session import CLIENT_GONE
+from .proxy_vault import _refused, _reply
 
 NAME = "code_xray"
 _LOCAL = ("blast", "overview", "refresh", "importers")

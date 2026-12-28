@@ -7,8 +7,8 @@ rank across its files, but is never listed as a dependent.
 from __future__ import annotations
 
 import pytest
+from gingugu_xray import extract, rank, store, validate
 
-from gingugu.xray import extract, rank, store, validate
 from tests.xray_lang_fixtures import MIXED, _repo
 
 # --- validate -----------------------------------------------------------------------

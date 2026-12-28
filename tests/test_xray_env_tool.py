@@ -9,11 +9,11 @@ from __future__ import annotations
 import json
 
 import pytest
+from gingugu_xray import env_tool
 
-from gingugu.xray import env_tool
 from tests.proxy_fixtures import make_brain, payload, serving, through_proxy
-from tests.test_xray_edit_hook import _repo
-from tests.test_xray_env_map import FILES
+from tests.xray_helpers_env import FILES
+from tests.xray_helpers_hooks import _repo
 
 
 @pytest.fixture
@@ -156,7 +156,7 @@ def test_the_proxy_claims_env():
 
 
 def test_cli_env(repo, env, capsys):
-    from gingugu.xray import cli as xray_cli
+    from gingugu_xray import cli as xray_cli
 
     assert xray_cli.main(["env", "--path", str(repo)]) == 0
     assert capsys.readouterr().out.startswith("GINGUGU X-RAY ENV:")
@@ -165,7 +165,7 @@ def test_cli_env(repo, env, capsys):
 
 
 def test_cli_env_outside_a_repo_exits_1(tmp_path, env):
-    from gingugu.xray import cli as xray_cli
+    from gingugu_xray import cli as xray_cli
 
     (tmp_path / "plain").mkdir()
     assert xray_cli.main(["env", "--path", str(tmp_path / "plain")]) == 1

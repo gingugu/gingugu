@@ -13,7 +13,7 @@ import pytest
 
 from tests.proxy_fixtures import make_brain, payload, serving, through_proxy
 from tests.test_xray_brief import branched  # noqa: F401 - fixture
-from tests.test_xray_edit_hook import BASIC, _repo
+from tests.xray_helpers_hooks import BASIC, _repo
 
 
 @pytest.fixture
@@ -116,9 +116,8 @@ async def test_brief_through_the_proxy_never_asks_the_brain(
 
 def test_a_non_utf8_name_still_serialises_on_stdio(repo, tmp_path, monkeypatch):
     """git hands back raw bytes; a lone surrogate must not reach the JSON encoder."""
+    from gingugu_xray import brief, hook_common
     from pydantic_core import to_json
-
-    from gingugu.xray import brief, hook_common
 
     monkeypatch.setenv("MEMORY_DB_PATH", str(tmp_path / "x.db"))
     g = hook_common.graph(repo, tmp_path / "hook-sessions")
@@ -129,7 +128,7 @@ def test_a_non_utf8_name_still_serialises_on_stdio(repo, tmp_path, monkeypatch):
 
 
 def test_a_dot_file_name_is_not_a_change(repo, tmp_path, monkeypatch):
-    from gingugu.xray import brief
+    from gingugu_xray import brief
 
     monkeypatch.setenv("MEMORY_DB_PATH", str(tmp_path / "x.db"))
     out = brief.answer(str(repo), None, ".,pkg/a.py")
@@ -137,7 +136,7 @@ def test_a_dot_file_name_is_not_a_change(repo, tmp_path, monkeypatch):
 
 
 def test_limit_is_clamped(repo, tmp_path, monkeypatch):
-    from gingugu.xray import brief
+    from gingugu_xray import brief
 
     monkeypatch.setenv("MEMORY_DB_PATH", str(tmp_path / "x.db"))
     seen = {}
@@ -153,8 +152,8 @@ def test_limit_is_clamped(repo, tmp_path, monkeypatch):
 
 
 def test_cli_turns_any_failure_into_exit_1(repo, tmp_path, monkeypatch, capsys):
-    from gingugu.xray import brief
-    from gingugu.xray import cli as xray_cli
+    from gingugu_xray import brief
+    from gingugu_xray import cli as xray_cli
 
     monkeypatch.setenv("MEMORY_DB_PATH", str(tmp_path / "x.db"))
 

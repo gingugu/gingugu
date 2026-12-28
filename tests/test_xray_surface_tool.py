@@ -9,10 +9,10 @@ from __future__ import annotations
 import json
 
 import pytest
+from gingugu_xray import surface_tool
 
-from gingugu.xray import surface_tool
 from tests.proxy_fixtures import make_brain, payload, serving, through_proxy
-from tests.test_xray_edit_hook import _repo
+from tests.xray_helpers_hooks import _repo
 
 FILES = {
     "app/__init__.py": "",
@@ -187,7 +187,7 @@ async def test_the_proxy_answers_surface_locally(brain, repo, monkeypatch):
 
 
 def test_cli_surface(repo, env, capsys):
-    from gingugu.xray import cli as xray_cli
+    from gingugu_xray import cli as xray_cli
 
     assert xray_cli.main(["surface", "--path", str(repo)]) == 0
     assert capsys.readouterr().out.startswith("GINGUGU X-RAY SURFACE:")
@@ -197,7 +197,7 @@ def test_cli_surface(repo, env, capsys):
 
 
 def test_cli_surface_outside_a_repo_exits_1(tmp_path, env):
-    from gingugu.xray import cli as xray_cli
+    from gingugu_xray import cli as xray_cli
 
     (tmp_path / "plain").mkdir()
     assert xray_cli.main(["surface", "--path", str(tmp_path / "plain")]) == 1

@@ -11,10 +11,10 @@ from __future__ import annotations
 import json
 
 import pytest
+from gingugu_xray import brief, hook_common
+from gingugu_xray.scan import XrayError
 
-from gingugu.xray import brief, hook_common
-from gingugu.xray.scan import XrayError
-from tests.test_xray_edit_hook import BASIC, _git, _repo
+from tests.xray_helpers_hooks import BASIC, _git, _repo
 
 
 @pytest.fixture
@@ -194,7 +194,7 @@ def test_render_quotes_a_hostile_name_it_shows(repo, state):
 @pytest.fixture
 def cli_env(tmp_path, monkeypatch):
     monkeypatch.setenv("MEMORY_DB_PATH", str(tmp_path / "x.db"))
-    from gingugu.xray import cli as xray_cli
+    from gingugu_xray import cli as xray_cli
 
     return xray_cli
 

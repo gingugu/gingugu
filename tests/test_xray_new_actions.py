@@ -27,10 +27,10 @@ import sqlite3
 import uuid
 
 import pytest
+from gingugu_xray import store, summary
 
 from gingugu.migrations import migrate
 from gingugu.models import utcnow_iso
-from gingugu.xray import store, summary
 from tests.test_xray_tool import _payload, _repo
 
 

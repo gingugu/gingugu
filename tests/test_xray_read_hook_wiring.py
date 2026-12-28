@@ -1,6 +1,6 @@
 """X14 wired in: ``gingugu hook read``, its PostToolUse entry and its doorway.
 
-The map itself is specified in ``test_xray_read_hook``; this is how it reaches
+The map itself is specified in ``test_xray_read_hook`` (gingugu-xray); this is how it reaches
 Claude Code - as ``additionalContext`` next to the tool result, never a block,
 never a crash, and never a process spawned for a tool it does not watch.
 """
@@ -13,13 +13,12 @@ import subprocess
 import sys
 
 import pytest
+from gingugu_xray import read_hook
 
 from gingugu import post_tool_hook
 from gingugu.bootstrap import main as init_main
 from gingugu.bootstrap.settings import merge_settings
-from gingugu.xray import read_hook
-from tests.test_xray_edit_hook import BASIC, _repo
-from tests.test_xray_read_hook import _read
+from tests.xray_helpers_hooks import BASIC, _read, _repo
 
 posix_only = pytest.mark.skipif(os.name == "nt", reason="fake gingugu is a shell script")
 

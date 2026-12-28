@@ -13,8 +13,8 @@ import json
 import pytest
 
 from tests.proxy_fixtures import make_brain, payload, serving, through_proxy
-from tests.test_xray_edit_hook import _repo
-from tests.test_xray_symbols_wiring import SYM
+from tests.xray_helpers_hooks import _repo
+from tests.xray_helpers_symbols import SYM
 
 
 @pytest.fixture

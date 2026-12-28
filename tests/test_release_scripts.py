@@ -87,6 +87,15 @@ def test_versions_compare_numerically_not_as_text():
     assert release.parse_version("0.10.0") > release.parse_version("0.9.9")
 
 
+def test_a_release_refuses_a_dependency_resolved_from_somewhere_other_than_pypi():
+    release.check_sources('[project]\nname = "gingugu"\n')
+    pinned = (
+        '[tool.uv.sources]\ngingugu-xray = { git = "https://example.invalid/x", rev = "abc" }\n'
+    )
+    with pytest.raises(release.ReleaseError, match="uv.sources"):
+        release.check_sources(pinned)
+
+
 def test_the_release_state_must_name_the_new_version():
     release.check_release_state("- Current version: **0.24.0** (PyPI)", "0.24.0")
     with pytest.raises(release.ReleaseError, match="Release State"):

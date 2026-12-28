@@ -229,7 +229,7 @@ class Emitter:
             text = None
             if briefs < MAX_BRIEFS_PER_BATCH:
                 try:
-                    from .xray import board_brief
+                    from gingugu_xray import board_brief
 
                     text = board_brief.attach(post["body"], self.cwd, BRIEF_CHARS)
                 except Exception:  # noqa: BLE001 - a brief must never stop the emit loop

@@ -41,15 +41,17 @@ fixed route; ``localhost`` stays local.
 
 from __future__ import annotations
 
-from gingugu.xray import route_join as rj
-from gingugu.xray.links import model
-from gingugu.xray.route_join import Call
-from tests.test_xray_edit_hook import _repo
+from gingugu_xray import route_join as rj
+from gingugu_xray.links import model
+from gingugu_xray.route_join import Call
+
+from tests.xray_helpers_hooks import _repo
 
 
 def _map(tmp_path, monkeypatch, files):
+    from gingugu_xray import local, route_map
+
     from gingugu.config import load_config
-    from gingugu.xray import local, route_map
 
     monkeypatch.setenv("MEMORY_DB_PATH", str(tmp_path / "x.db"))
     repo = local.root(str(_repo(tmp_path, files)))

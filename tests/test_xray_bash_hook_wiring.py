@@ -1,7 +1,7 @@
 """X15 wired in: the snapshot in ``gingugu hook tool``, the diff in ``gingugu hook
 bash``, its PostToolUse entry and its doorway.
 
-The behaviour is specified in ``test_xray_bash_hook``; this is how it reaches
+The behaviour is specified in ``test_xray_bash_hook`` (gingugu-xray); this is how it reaches
 Claude Code. The snapshot rides the PreToolUse doorway that already passes every
 Bash call and never denies; the report is ``additionalContext`` from a NEW
 doorway matched to ``Bash`` (a changed matcher on an existing entry would never
@@ -20,8 +20,7 @@ import pytest
 from gingugu import post_tool_hook, tool_hook
 from gingugu.bootstrap import main as init_main
 from gingugu.bootstrap.settings import merge_settings
-from tests.test_xray_bash_hook import _bash
-from tests.test_xray_edit_hook import BASIC, _repo
+from tests.xray_helpers_hooks import BASIC, _bash, _repo
 
 posix_only = pytest.mark.skipif(os.name == "nt", reason="fake gingugu is a shell script")
 
@@ -59,14 +58,14 @@ def test_nothing_changed_prints_nothing(repo, hook_env, capsys):
 
 
 def test_the_read_tools_still_get_the_map(repo, hook_env, capsys):
-    from tests.test_xray_read_hook import _read
+    from tests.xray_helpers_hooks import _read
 
     post_tool_hook.run(_read(repo, "pkg/core.py"))
     assert "X-RAY MAP" in capsys.readouterr().out
 
 
 def test_a_crashing_snapshot_never_breaks_the_tool_hook(repo, hook_env, capsys, monkeypatch):
-    from gingugu.xray import bash_hook
+    from gingugu_xray import bash_hook
 
     def boom(*a, **k):
         raise RuntimeError("bug")

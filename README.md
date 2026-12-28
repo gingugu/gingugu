@@ -112,7 +112,7 @@ missed, before it runs, and **warm minions** hand a subagent a fenced,
 pre-loaded brain of its own. Agents sharing a brain can also leave each other
 posts on the **agent board** (`board`), which is not memory: addressed, read
 once (a task stays up until it is claimed or done), never ranked. Claude Code gets a post with your next prompt; `gingugu board watch` wakes an idle Codex agent when one arrives.
-**Codebase X-ray** (`code_xray`) maps a repository's import graph - Python,
+**Codebase X-ray** (`code_xray`, from the bundled [`gingugu-xray`](https://github.com/gingugu/gingugu-xray) package) maps a repository's import graph - Python,
 TypeScript/JavaScript, Go and Terraform (a Lambda's `.tf` file leans on the handler code it deploys,
 and `.tftest.hcl` files are its tests): before an edit, an agent asks what the change
 reaches and which tests to run, and which files the rest of the code leans on. It reads your checkout on your machine, even when the
@@ -302,7 +302,7 @@ fall back to BM25-only.
 <details>
 <summary><strong>Is this ready to use?</strong></summary>
 
-Usable today for local personal workflows. 5,300+ tests passing covering
+Usable today for local personal workflows. 6,700+ tests passing (4,500+ here, 2,200+ in `gingugu-xray`) covering
 storage, search, migrations, concurrency, credentials, hooks, the board, and
 the X-ray.
 Hardened against adversarial input and write contention. WAL mode for
@@ -432,7 +432,7 @@ uv run gingugu  # or pip install -e .
 
 </details>
 
-> **Usable today.** 24 MCP tools live. 5,300+ tests passing. Dogfooded daily in
+> **Usable today.** 24 MCP tools live. 6,700+ tests passing across gingugu and `gingugu-xray`. Dogfooded daily in
 > Claude Code and Windsurf — this repo's own memories live in a Gingugu
 > database. Early and seeking broader real-world validation.
 

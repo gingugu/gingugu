@@ -9,11 +9,11 @@ from __future__ import annotations
 import json
 
 import pytest
+from gingugu_xray import route_tool
 
-from gingugu.xray import route_tool
 from tests.proxy_fixtures import make_brain, payload, serving, through_proxy
-from tests.test_xray_edit_hook import _repo
-from tests.test_xray_routes_map import FILES
+from tests.xray_helpers_hooks import _repo
+from tests.xray_helpers_routes import FILES
 
 
 @pytest.fixture
@@ -185,7 +185,7 @@ def test_the_proxy_claims_routes():
 
 
 def test_cli_routes(repo, env, capsys):
-    from gingugu.xray import cli as xray_cli
+    from gingugu_xray import cli as xray_cli
 
     assert xray_cli.main(["routes", "--path", str(repo)]) == 0
     assert capsys.readouterr().out.startswith("GINGUGU X-RAY ROUTES:")
@@ -195,7 +195,7 @@ def test_cli_routes(repo, env, capsys):
 
 
 def test_cli_routes_outside_a_repo_exits_1(tmp_path, env):
-    from gingugu.xray import cli as xray_cli
+    from gingugu_xray import cli as xray_cli
 
     (tmp_path / "plain").mkdir()
     assert xray_cli.main(["routes", "--path", str(tmp_path / "plain")]) == 1

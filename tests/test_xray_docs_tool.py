@@ -9,10 +9,10 @@ from __future__ import annotations
 import json
 
 import pytest
+from gingugu_xray import docs_tool
 
-from gingugu.xray import docs_tool
 from tests.proxy_fixtures import make_brain, payload, serving, through_proxy
-from tests.test_xray_edit_hook import BASIC, _repo
+from tests.xray_helpers_hooks import BASIC, _repo
 
 DOCS = {
     **BASIC,
@@ -75,7 +75,7 @@ def test_a_hostile_doc_name_is_quoted(repo, env):
 
 
 def test_a_non_utf8_name_stays_json_safe(repo, env, monkeypatch):
-    from gingugu.xray import docs_map
+    from gingugu_xray import docs_map
 
     bad = "docs/x\udcff.md"
     real = docs_map.read
@@ -174,7 +174,7 @@ def test_the_proxy_claims_docs():
 
 
 def test_cli_docs(repo, env, capsys):
-    from gingugu.xray import cli as xray_cli
+    from gingugu_xray import cli as xray_cli
 
     assert xray_cli.main(["docs", "--path", str(repo)]) == 0
     assert capsys.readouterr().out.startswith("GINGUGU X-RAY DOCS:")
@@ -183,7 +183,7 @@ def test_cli_docs(repo, env, capsys):
 
 
 def test_cli_docs_outside_a_repo_exits_1(tmp_path, env):
-    from gingugu.xray import cli as xray_cli
+    from gingugu_xray import cli as xray_cli
 
     (tmp_path / "plain").mkdir()
     assert xray_cli.main(["docs", "--path", str(tmp_path / "plain")]) == 1

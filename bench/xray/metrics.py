@@ -8,7 +8,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from gingugu.xray import (
+from gingugu_xray import (
     callers_tool,
     dep_tool,
     env_tool,
@@ -18,7 +18,7 @@ from gingugu.xray import (
     surface_tool,
     table_tool,
 )
-from gingugu.xray.scan import toplevel
+from gingugu_xray.scan import toplevel
 
 BIG = 100_000  # "every row": the answers page, the harness wants all of them
 
@@ -144,8 +144,8 @@ def surface(root: str) -> dict:
         "bytes_all": _size(a),
         "bytes_default": _size(surface_tool.answer(root, None, 50)),
     }
-    if importlib.util.find_spec("gingugu.xray.summary") is not None:
-        from gingugu.xray import summary  # the handler's summary=True
+    if importlib.util.find_spec("gingugu_xray.summary") is not None:
+        from gingugu_xray import summary  # the handler's summary=True
 
         out["bytes_summary"] = _size(summary.shrink(a))
     return out

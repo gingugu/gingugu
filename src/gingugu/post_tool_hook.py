@@ -20,8 +20,9 @@ def run(payload: dict) -> int:
         tool = payload.get("tool_name")
         if tool not in _READ_TOOLS and tool not in _EDIT_TOOLS and tool != "Bash":
             return 0
+        from gingugu_xray import bash_hook, edit_note, ledger, read_hook
+
         from .config import load_config
-        from .xray import bash_hook, edit_note, ledger, read_hook
 
         state = load_config().db_path.parent / "hook-sessions"
         if tool == "Bash":

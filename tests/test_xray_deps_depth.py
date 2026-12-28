@@ -13,11 +13,12 @@ from __future__ import annotations
 
 import json
 
-from gingugu.xray import dep_locks, dep_tool
+from gingugu_xray import dep_locks, dep_tool
+
 from tests.test_xray_deps_lock_tool import FILES
-from tests.test_xray_deps_locks import GO_SUM, PACKAGE_LOCK, UV_LOCK
 from tests.test_xray_deps_tool import FILES as X8A_FILES
-from tests.test_xray_edit_hook import _repo
+from tests.xray_helpers_deps import GO_SUM, PACKAGE_LOCK, UV_LOCK
+from tests.xray_helpers_hooks import _repo
 
 
 def _uv():
