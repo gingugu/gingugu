@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from gingugu.xray import dep_imports, dep_tool
+from gingugu.xray import dep_imports, dep_tool, host
 from tests.test_xray_deps_hooks import FILES
 from tests.test_xray_edit_hook import _repo
 
@@ -66,7 +66,7 @@ def test_a_poisoned_cache_entry_is_dropped_and_rescanned(repo, env, scans, tmp_p
     import json
 
     dep_tool.answer(str(repo))
-    caches = list((tmp_path / "hook-sessions").glob("xray-deps-*.json"))
+    caches = list(host.state_dir().glob("xray-deps-*.json"))
     assert len(caches) == 1, caches
     data = json.loads(caches[0].read_text())
     for entry in data["files"].values():
@@ -92,7 +92,7 @@ def test_a_poisoned_name_with_a_control_character_is_dropped(repo, env, tmp_path
     import json
 
     dep_tool.answer(str(repo))
-    (cache,) = (tmp_path / "hook-sessions").glob("xray-deps-*.json")
+    (cache,) = host.state_dir().glob("xray-deps-*.json")
     data = json.loads(cache.read_text())
     for entry in data["files"].values():
         if entry.get("imports"):

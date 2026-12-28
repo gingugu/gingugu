@@ -13,7 +13,7 @@ import time
 
 import pytest
 
-from gingugu.xray import edit_note, read_hook
+from gingugu.xray import edit_note, host, read_hook
 from gingugu.xray.links import inbound, tool
 from tests.test_xray_edit_hook import _payload
 from tests.test_xray_links_tool import eco  # noqa: F401 - the fixture
@@ -21,7 +21,7 @@ from tests.test_xray_links_tool import eco  # noqa: F401 - the fixture
 
 @pytest.fixture
 def state(eco, tmp_path):  # noqa: F811
-    return tmp_path / "hook-sessions"  # where tool.answer writes (MEMORY_DB_PATH's folder)
+    return host.state_dir()  # where tool.answer writes
 
 
 def _read(repo, rel, session="cc-1"):

@@ -15,7 +15,7 @@ import json
 
 import pytest
 
-from gingugu.xray import drift_tool
+from gingugu.xray import drift_tool, host
 from tests.drift_fixtures import (  # noqa: F401 - no_git_env is an autouse fixture
     commit,
     git,
@@ -126,7 +126,8 @@ def test_caches_go_to_the_state_dir_and_never_into_the_checkout(branched, env, t
     status = git(repo, "status", "--porcelain", "--ignored")
     drift_tool.answer(str(repo), "main..feature")
     assert git(repo, "status", "--porcelain", "--ignored") == status
-    state = tmp_path / "db" / "hook-sessions"
+    state = host.state_dir()
+    assert repo not in state.parents
     assert list(state.glob("xray-drift-parse-*.json"))
 
 
