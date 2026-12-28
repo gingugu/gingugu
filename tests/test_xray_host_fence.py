@@ -59,23 +59,53 @@ def test_the_host_names_the_running_gingugu():
 
 def test_without_a_host_xray_keeps_its_own_state_and_asks_no_brain(tmp_path, monkeypatch):
     monkeypatch.setattr(host, "_load", lambda: None)
-    monkeypatch.setenv("GINGUGU_XRAY_STATE", str(tmp_path / "state"))
-    assert host.state_dir() == tmp_path / "state"
+    monkeypatch.setenv("GINGUGU_XRAY_STATE", str(tmp_path))
+    assert host.state_dir() == tmp_path / "xray-state"  # never the folder it was given
     assert host.namespace(tmp_path) == tmp_path.name
     assert host.scar_hits(tmp_path, "x", "core.py") == []
     assert host.can_read("any") is True
     host.require_write("any", "this namespace's X-ray")  # nobody to refuse it
 
 
-def test_a_host_that_fails_to_load_is_no_host(monkeypatch):
-    def boom():
-        raise ImportError("no gingugu here")
+def test_a_relative_state_path_is_ignored(tmp_path, monkeypatch):
+    monkeypatch.setattr(host, "_load", lambda: None)
+    monkeypatch.setenv("GINGUGU_XRAY_STATE", "state")
+    monkeypatch.chdir(tmp_path)
+    got = host.state_dir()
+    assert got.is_absolute() and tmp_path not in got.parents and got.name == "xray-state"
 
-    monkeypatch.setattr(host, "_import", boom)
+
+def test_no_gingugu_installed_is_no_host(monkeypatch):
+    def absent():
+        raise ModuleNotFoundError("No module named 'gingugu'", name="gingugu")
+
+    monkeypatch.setattr(host, "_import", absent)
     assert host._load() is None
 
 
-@pytest.mark.parametrize("name", ["state_dir", "version", "namespace", "scar_hits"])
+@pytest.mark.parametrize(
+    "exc",
+    [
+        ImportError("cannot import name 'xray_host' from 'gingugu'"),
+        ModuleNotFoundError("No module named 'gingugu.xray_host'", name="gingugu.xray_host"),
+    ],
+)
+def test_a_gingugu_that_cannot_supply_its_host_fails_closed(monkeypatch, exc):
+    """A broken install must not read as "nobody to refuse": the fence stays shut."""
+
+    def broken():
+        raise exc
+
+    monkeypatch.setattr(host, "_import", broken)
+    with pytest.raises(ImportError):
+        host.can_read("any")
+    with pytest.raises(ImportError):
+        host.require_write("any", "this namespace's X-ray")
+
+
+@pytest.mark.parametrize(
+    "name", ["state_dir", "version", "namespace", "scar_hits", "can_read", "require_write"]
+)
 def test_the_gingugu_side_answers_every_question_the_door_asks(name):
     from gingugu import xray_host
 

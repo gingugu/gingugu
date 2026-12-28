@@ -6,14 +6,16 @@ tissue from the memories. Every one of those questions is asked here and answere
 by ``gingugu.xray_host``, so no other X-ray module imports anything from outside
 the package (``tests/test_xray_host_fence.py`` holds that line).
 
-Without a host X-ray still works on a checkout: its own state directory, no
-scars, and nobody to refuse a snapshot.
+Without gingugu installed X-ray still works on a checkout: its own state
+directory, no scars, and nobody to refuse a snapshot.
 """
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
+
+_OWN = "xray-state"
 
 __all__ = ["can_read", "namespace", "require_write", "scar_hits", "state_dir", "version"]
 
@@ -26,11 +28,17 @@ def _import():
 
 def _load():
     """The host module, or None when X-ray runs on its own. Asked on every call:
-    a hook process makes one or two, and a test swaps the answer."""
+    a hook process makes one or two, and a test swaps the answer.
+
+    Only gingugu itself being absent means "no host". A gingugu that is installed
+    but cannot supply its host module is broken, and that raises: answering for
+    ourselves there would turn a bad install into an open grant fence."""
     try:
         return _import()
-    except ImportError:
-        return None
+    except ModuleNotFoundError as exc:
+        if exc.name == "gingugu":
+            return None
+        raise
 
 
 def state_dir() -> Path:
@@ -38,12 +46,15 @@ def state_dir() -> Path:
     h = _load()
     if h is not None:
         return h.state_dir()
-    raw = os.environ.get("GINGUGU_XRAY_STATE")
-    if raw:
-        return Path(raw).expanduser()
+    # Always a directory of X-ray's own: the hooks sweep old ``xray-*`` entries out
+    # of it, so it must never be a folder that holds anything else. A relative
+    # path would land in whatever checkout the hook ran from, so it is ignored.
+    raw = Path(os.environ.get("GINGUGU_XRAY_STATE") or "").expanduser()
+    if raw.is_absolute():
+        return raw / _OWN
     from platformdirs import user_data_dir
 
-    return Path(user_data_dir("gingugu-xray")) / "state"
+    return Path(user_data_dir("gingugu-xray")) / _OWN
 
 
 def version() -> str:
