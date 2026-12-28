@@ -168,7 +168,7 @@ def test_the_proxy_claims_both():
 
 
 def test_cli_history_and_blindspots(repo, env, capsys):
-    from gingugu import xray_cli
+    from gingugu.xray import cli as xray_cli
 
     assert xray_cli.main(["history", "--path", str(repo)]) == 0
     assert capsys.readouterr().out.startswith("GINGUGU X-RAY HISTORY:")
@@ -179,7 +179,7 @@ def test_cli_history_and_blindspots(repo, env, capsys):
 
 
 def test_cli_outside_a_repo_exits_1(tmp_path, env, capsys):
-    from gingugu import xray_cli
+    from gingugu.xray import cli as xray_cli
 
     (tmp_path / "plain").mkdir()
     assert xray_cli.main(["history", "--path", str(tmp_path / "plain")]) == 1

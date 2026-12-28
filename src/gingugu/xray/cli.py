@@ -15,7 +15,7 @@ import argparse
 import json
 import sys
 
-from .xray import (
+from . import (
     brief,
     dep_tool,
     docs_tool,
@@ -28,8 +28,8 @@ from .xray import (
     unused_tool,
     variants_tool,
 )
-from .xray.links import tool as links_tool
-from .xray.scan import XrayError
+from .links import tool as links_tool
+from .scan import XrayError
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -139,10 +139,9 @@ def _drift(args: argparse.Namespace) -> int:
 
 
 def _score(as_json: bool) -> int:
-    from .config import load_config
-    from .xray import ledger
+    from . import host, ledger
 
-    result = ledger.score(load_config().db_path.parent / "hook-sessions")
+    result = ledger.score(host.state_dir())
     print(json.dumps(result, indent=2) if as_json else ledger.render(result))
     return 0
 

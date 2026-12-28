@@ -225,7 +225,7 @@ def test_the_score_renders_as_one_short_text(calls, state):
 
 
 def test_the_cli_prints_the_score(calls, state, monkeypatch, tmp_path):
-    from gingugu import xray_cli
+    from gingugu.xray import cli as xray_cli
 
     monkeypatch.setenv("MEMORY_DB_PATH", str(state.parent / "memories.db"))
     _session(calls, state, "FAILED tests/test_svc.py::test_serve - x\n")

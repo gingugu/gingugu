@@ -250,7 +250,7 @@ async def test_the_proxy_answers_variants_locally(brain, family, monkeypatch):
 
 
 def test_cli_variants(family, capsys):
-    from gingugu import xray_cli
+    from gingugu.xray import cli as xray_cli
 
     assert xray_cli.main(["variants", "--path", str(family)]) == 0
     assert capsys.readouterr().out.startswith("GINGUGU X-RAY VARIANTS:")

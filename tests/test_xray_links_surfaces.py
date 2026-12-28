@@ -86,7 +86,7 @@ def test_the_proxy_claims_links():
 
 
 def test_cli_links(eco, capsys):  # noqa: F811
-    from gingugu import xray_cli
+    from gingugu.xray import cli as xray_cli
 
     assert xray_cli.main(["links", "--path", str(eco)]) == 0
     assert capsys.readouterr().out.startswith("GINGUGU X-RAY LINKS: acme/gateway")
@@ -96,7 +96,7 @@ def test_cli_links(eco, capsys):  # noqa: F811
 
 
 def test_cli_links_warm_fills_every_cache_and_summary(eco, tmp_path, capsys):  # noqa: F811
-    from gingugu import xray_cli
+    from gingugu.xray import cli as xray_cli
     from gingugu.xray.links import inbound
 
     assert xray_cli.main(["links", "--warm"]) == 0  # no path: the first checkout under the roots
@@ -105,7 +105,7 @@ def test_cli_links_warm_fills_every_cache_and_summary(eco, tmp_path, capsys):  #
 
 
 def test_cli_links_outside_a_repo_exits_1(tmp_path, eco):  # noqa: F811
-    from gingugu import xray_cli
+    from gingugu.xray import cli as xray_cli
 
     (tmp_path / "plain").mkdir()
     assert xray_cli.main(["links", "--path", str(tmp_path / "plain")]) == 1

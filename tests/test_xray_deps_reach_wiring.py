@@ -88,7 +88,7 @@ async def test_the_proxy_answers_reach_locally(brain, repo, monkeypatch):
 
 
 def test_cli_reach(repo, env, capsys):
-    from gingugu import xray_cli
+    from gingugu.xray import cli as xray_cli
 
     assert xray_cli.main(["deps", "--package", "requests", "--path", str(repo)]) == 0
     assert capsys.readouterr().out.startswith("GINGUGU X-RAY DEPS REACH:")
@@ -98,14 +98,14 @@ def test_cli_reach(repo, env, capsys):
 
 
 def test_cli_a_bad_package_name_exits_1(repo, env, capsys):
-    from gingugu import xray_cli
+    from gingugu.xray import cli as xray_cli
 
     assert xray_cli.main(["deps", "--package", "../etc", "--path", str(repo)]) == 1
     assert "gingugu xray deps" in capsys.readouterr().err
 
 
 def test_cli_package_and_files_together_is_a_usage_error(repo, env):
-    from gingugu import xray_cli
+    from gingugu.xray import cli as xray_cli
 
     argv = ["deps", "--package", "requests", "--files", "app/client.py", "--path", str(repo)]
     assert xray_cli.main(argv) == 2

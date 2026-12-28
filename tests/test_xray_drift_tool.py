@@ -153,7 +153,7 @@ def test_limit_pages_the_lists_but_not_the_totals(tmp_path, env):
 
 
 def test_cli_drift_text_and_json(branched, env, capsys):
-    from gingugu import xray_cli
+    from gingugu.xray import cli as xray_cli
 
     repo = str(branched[0])
     assert xray_cli.main(["drift", "--range", "main..feature", "--path", repo]) == 0
@@ -163,7 +163,7 @@ def test_cli_drift_text_and_json(branched, env, capsys):
 
 
 def test_cli_a_bad_ref_or_no_repo_exits_1(branched, env, tmp_path, capsys):
-    from gingugu import xray_cli
+    from gingugu.xray import cli as xray_cli
 
     repo = str(branched[0])
     assert xray_cli.main(["drift", "--range=-oops", "--path", repo]) == 1

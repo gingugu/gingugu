@@ -194,7 +194,7 @@ def main() -> None:
 
         raise SystemExit(ui_main(sys.argv[2:]))
     if cmd == ["xray"]:
-        from .xray_cli import main as xray_main
+        from .xray.cli import main as xray_main
 
         raise SystemExit(xray_main(sys.argv[2:]))
     if cmd == ["dream"]:

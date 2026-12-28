@@ -104,8 +104,9 @@ def test_files_and_paging(tmp_path, monkeypatch):
 
 
 def test_the_action_is_wired_everywhere():
-    from gingugu import proxy_xray, xray_cli
+    from gingugu import proxy_xray
     from gingugu.handlers import xray as handler
+    from gingugu.xray import cli as xray_cli
 
     assert "unused" in handler._ACTIONS and "importers" in handler._ACTIONS
     assert "unused" in unused_tool.ACTIONS

@@ -187,7 +187,7 @@ async def test_the_proxy_answers_surface_locally(brain, repo, monkeypatch):
 
 
 def test_cli_surface(repo, env, capsys):
-    from gingugu import xray_cli
+    from gingugu.xray import cli as xray_cli
 
     assert xray_cli.main(["surface", "--path", str(repo)]) == 0
     assert capsys.readouterr().out.startswith("GINGUGU X-RAY SURFACE:")
@@ -197,7 +197,7 @@ def test_cli_surface(repo, env, capsys):
 
 
 def test_cli_surface_outside_a_repo_exits_1(tmp_path, env):
-    from gingugu import xray_cli
+    from gingugu.xray import cli as xray_cli
 
     (tmp_path / "plain").mkdir()
     assert xray_cli.main(["surface", "--path", str(tmp_path / "plain")]) == 1
