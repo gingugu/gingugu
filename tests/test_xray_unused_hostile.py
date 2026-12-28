@@ -18,7 +18,7 @@ from __future__ import annotations
 import pytest
 from gingugu_xray import unused_refs, unused_tool
 
-from tests.test_xray_edit_hook import _repo
+from tests.xray_helpers_hooks import _repo
 
 
 def test_a_scan_budget_leaves_names_unchecked_never_dead(tmp_path, monkeypatch):

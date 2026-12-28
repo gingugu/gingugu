@@ -28,7 +28,7 @@ import pytest
 from gingugu_xray import variants, variants_tool
 
 from tests.proxy_fixtures import make_brain, payload, serving, through_proxy
-from tests.test_xray_edit_hook import _git
+from tests.xray_helpers_hooks import _git
 
 # --- pure: names ------------------------------------------------------------------------
 

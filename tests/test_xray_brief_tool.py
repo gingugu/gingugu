@@ -13,7 +13,7 @@ import pytest
 
 from tests.proxy_fixtures import make_brain, payload, serving, through_proxy
 from tests.test_xray_brief import branched  # noqa: F401 - fixture
-from tests.test_xray_edit_hook import BASIC, _repo
+from tests.xray_helpers_hooks import BASIC, _repo
 
 
 @pytest.fixture

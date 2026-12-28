@@ -11,8 +11,8 @@ import json
 import pytest
 
 from tests.proxy_fixtures import make_brain, payload, serving, through_proxy
-from tests.test_xray_deps_reach import FILES
-from tests.test_xray_edit_hook import _repo
+from tests.xray_helpers_deps_reach import FILES
+from tests.xray_helpers_hooks import _repo
 
 
 @pytest.fixture

@@ -33,7 +33,7 @@ from __future__ import annotations
 import pytest
 from gingugu_xray import unused_tool
 
-from tests.test_xray_edit_hook import _repo
+from tests.xray_helpers_hooks import _repo
 
 FILES = {
     "app/__init__.py": "",

@@ -12,8 +12,8 @@ import pytest
 from gingugu_xray import route_tool
 
 from tests.proxy_fixtures import make_brain, payload, serving, through_proxy
-from tests.test_xray_edit_hook import _repo
-from tests.test_xray_routes_map import FILES
+from tests.xray_helpers_hooks import _repo
+from tests.xray_helpers_routes import FILES
 
 
 @pytest.fixture

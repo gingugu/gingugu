@@ -1,6 +1,6 @@
 """X23 ``links`` on every surface: stdio, serve (refused), the proxy, the CLI, the brief.
 
-The ecosystem is ``test_xray_links_tool``'s: a gateway, a client that calls it,
+The ecosystem (``xray_helpers_links``) is: a gateway, a client that calls it,
 a sidecar citing it, a portal pinning the client.
 """
 
@@ -13,8 +13,8 @@ from gingugu_xray import brief
 from gingugu_xray.links import render, tool
 
 from tests.proxy_fixtures import make_brain, payload, serving, through_proxy
-from tests.test_xray_edit_hook import _git
-from tests.test_xray_links_tool import eco  # noqa: F401 - the fixture
+from tests.xray_helpers_hooks import _git
+from tests.xray_helpers_links import eco  # noqa: F401 - the fixture
 
 # --- stdio, serve, proxy -----------------------------------------------------------
 

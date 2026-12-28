@@ -39,7 +39,7 @@ from gingugu_xray import route_join as rj
 from gingugu_xray.links import model
 from gingugu_xray.route_join import Call
 
-from tests.test_xray_edit_hook import _repo
+from tests.xray_helpers_hooks import _repo
 
 
 def _s(route, path="srv/app.py", line=1, method="GET"):

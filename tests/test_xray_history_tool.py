@@ -15,8 +15,7 @@ import pytest
 from gingugu_xray import history_tool, read_hook
 
 from tests.proxy_fixtures import make_brain, payload, serving, through_proxy
-from tests.test_xray_edit_hook import BASIC, _git, _repo
-from tests.test_xray_read_hook import _read
+from tests.xray_helpers_hooks import BASIC, _git, _read, _repo
 
 
 @pytest.fixture

@@ -16,7 +16,7 @@ import pytest
 from gingugu_xray import board_brief, repo_id
 
 from tests.test_xray_brief import branched, repo  # noqa: F401 - fixtures
-from tests.test_xray_edit_hook import _git
+from tests.xray_helpers_hooks import _git
 
 # --- parse ---------------------------------------------------------------------
 

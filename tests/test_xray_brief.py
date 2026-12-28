@@ -14,7 +14,7 @@ import pytest
 from gingugu_xray import brief, hook_common
 from gingugu_xray.scan import XrayError
 
-from tests.test_xray_edit_hook import BASIC, _git, _repo
+from tests.xray_helpers_hooks import BASIC, _git, _repo
 
 
 @pytest.fixture

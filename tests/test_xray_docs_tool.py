@@ -12,7 +12,7 @@ import pytest
 from gingugu_xray import docs_tool
 
 from tests.proxy_fixtures import make_brain, payload, serving, through_proxy
-from tests.test_xray_edit_hook import BASIC, _repo
+from tests.xray_helpers_hooks import BASIC, _repo
 
 DOCS = {
     **BASIC,

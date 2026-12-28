@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Codebase X-ray lives in its own package, `gingugu-xray`.** Installing or
+  upgrading gingugu installs it, and nothing changes in how you use it: the
+  `code_xray` tool, `gingugu xray`, the hooks and the snapshots in the gingugu
+  database all work as before. The code and its history moved to
+  [gingugu/gingugu-xray](https://github.com/gingugu/gingugu-xray), where X-ray
+  can also run without gingugu as the `gingugu-xray` command (no scar tissue and
+  no snapshots there, since both need a brain). The tree-sitter grammars now
+  arrive through that package. No migration.
+
 ---
 
 ## [0.69.0] - 2026-12-27

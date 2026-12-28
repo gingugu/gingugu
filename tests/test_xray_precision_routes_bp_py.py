@@ -19,7 +19,7 @@ no prefix adds none; a receiver that is not a router class adds none.
 
 from __future__ import annotations
 
-from tests.test_xray_edit_hook import _repo
+from tests.xray_helpers_hooks import _repo
 
 INIT = (
     "from flask import Blueprint\n"
