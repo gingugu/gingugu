@@ -100,8 +100,10 @@ The design calls behind it, each a property of the code:
 - **No AI decides what is true.** Ranking is arithmetic you can read, with a
   per-hit score breakdown on request. The dream pass is PageRank and label
   propagation, and it only proposes — you accept or reject.
-- **Dormant, never deleted.** Untouched memories rest; recall wakes them. Only
-  an explicit forget removes anything, and a hard delete asks you first.
+- **Dormant, never deleted.** Untouched memories rest; recall wakes them.
+  Nothing is removed on its own: it takes an explicit call you confirm — a hard
+  forget, a merge that drops the originals, a namespace delete, or an import
+  that overwrites.
 - **Memory comes to the agent.** Hooks do the remembering: a session-start
   contract, involuntary recall, tripwires, and a stop hook that checks real
   work got written down.
@@ -380,7 +382,7 @@ or Rust toolchain required to use it. The MCP SDK is first-class in Python.
 | 📊 **Health Metrics** | Memory stats, dormancy reports, review sweep, namespace overviews |
 | 🔐 **Credential Vault** | Secure service-bundle storage for API keys/tokens via OS Keychain |
 | 📌 **Pinned Tier** | The handful of rules that must never be missed load first at every session start, exempt from ranking |
-| 🪝 **Hooks** | Session-start contract, involuntary recall on a prompt, tripwires that stop a tool call a memory forbids, an X-ray map when an agent first reads into a repo, warm minions for subagents, and a save-discipline stop hook — wired by `gingugu init` |
+| 🪝 **Hooks** | Session-start contract, involuntary recall on a prompt, tripwires that halt a tool call a memory warns about until the agent has seen the warning, an X-ray map when an agent first reads into a repo, warm minions for subagents, and a save-discipline stop hook — wired by `gingugu init` |
 | 🌙 **Dream Pass** | Deterministic consolidation over the relation graph (PageRank, label propagation, orphan reconnection), staged to a proposal queue you accept or reject - safe on a cron |
 | 📬 **Agent Board** | Agents sharing a brain leave each other addressed posts and claimable tasks; Claude Code gets them with the next prompt and `gingugu board watch` wakes an idle Codex agent; a reply goes back to the session that asked |
 | 🩻 **Codebase X-ray** | `code_xray` maps a repo's import graph (Python, TypeScript/JavaScript, Go, Terraform; parsed, never run; Terraform reaches the Lambda code it deploys): blast radius before an edit (dependents by hop, candidate tests) and the files the code leans on, ranked by directed PageRank. The tool hook says it before a blind edit of an imported file and names the callers right after any other edit, and a read hook brings a repo map on the first read and each file's neighbourhood the first time it is read. Both also name the repo's memories that mention the file (scar tissue). `gingugu xray brief` gives the same map of a change to an agent that fires no hooks |

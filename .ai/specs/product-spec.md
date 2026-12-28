@@ -146,7 +146,7 @@ Gingugu instance serves Windsurf and Claude Code against one DB.
 ## Principles
 
 - **Local-first, private.** No cloud, no telemetry, no accounts. One SQLite file.
-- **Never forget.** Dormancy is rest, not deletion. Only explicit forget removes.
+- **Never forget.** Dormancy is rest, not deletion. Nothing is removed on its own; only a confirmed destructive call removes (hard forget, consolidate without originals, namespace delete, overwriting import).
 - **Three layers.** `crow` (the user's rules and cross-project lessons, shared by every persona), an optional persona namespace (`MEMORY_PERSONA`: the agent's own self), and project namespaces (repo facts).
 - **Graph over list.** Memories connect; recall spreads through the connections.
 - **Hints, not gates.** Surface merge/link candidates; suggestions are hints, never gates. Irreversible deletes are the user's own call, asked through the client - the gate is on the model, not the user.

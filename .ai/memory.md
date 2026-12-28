@@ -19,8 +19,10 @@
   repo. Loaded in that order.
 - Models memory as a **graph** — memories link via typed relations, and recall
   uses spreading activation to wake related context.
-- **Never forgets**: dormancy is a resting signal, not deletion. Only explicit
-  `memory_forget` removes anything.
+- **Never forgets**: dormancy is a resting signal, not deletion. Nothing is removed
+  on its own: only a confirmed destructive call does (`memory_forget` hard delete,
+  `memory_consolidate(keep_originals=False)`, a cascading `memory_namespaces` delete,
+  a `memory_import` that overwrites).
 - Ships a **Memory Explorer** web UI (`ui/`) for browsing the graph and stats,
   backed by a read-only observer API (`ui_api/`) that serves either the local DB
   (`gingugu ui`) or a remote brain (`/ui/api/*` on `gingugu serve`, owner tokens only).
