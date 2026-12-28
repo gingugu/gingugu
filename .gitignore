@@ -114,3 +114,6 @@ for-later/
 CLAUDE.md.bak
 AGENTS.md.bak
 .claude/worktrees/
+
+# Editor workspace files are personal
+*.code-workspace

@@ -148,3 +148,4 @@ not declare it unusable until a restart either.
 - **Storage:** schema changes are migrations keyed off `PRAGMA user_version`; FTS5 sync triggers stay in lockstep with the `memories` table; WAL mode always
 - **Tests:** no PR without tests for the changed surface; `pytest` + `pytest-asyncio` (handlers are async)
 - **Docs:** keep `docs/architecture.md` mermaids + `CHANGELOG.md` (Keep a Changelog) in sync with the tool surface
+- **README files:** a new README follows `docs/templates/readme-template.md` as is - every section, in order, filled for the project; never trimmed

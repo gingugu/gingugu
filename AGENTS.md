@@ -299,6 +299,9 @@ until `memory_update` moved to `handlers/update.py` (2026-12-22).
 - **README** — keep in sync with `pyproject.toml`, the MCP tool surface, and
   setup/config. Use absolute `https://github.com/gingugu/gingugu/blob/main/...`
   URLs for any file/asset reference (relative links 404 on PyPI).
+- **README template** — a new README (a new repo, package or module) follows
+  `docs/templates/readme-template.md` as is: every section, in order, filled for
+  the project, never trimmed.
 - **CHANGELOG.md** — Keep a Changelog format; add an `[Unreleased]` entry for
   every user-visible change.
 - **docs/architecture.md** — the mermaid diagrams are the source of truth for
