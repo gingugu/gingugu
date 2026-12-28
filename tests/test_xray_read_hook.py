@@ -13,8 +13,8 @@ from __future__ import annotations
 import sys
 
 import pytest
+from gingugu_xray import read_hook
 
-from gingugu.xray import read_hook
 from tests.test_xray_edit_hook import BASIC, _payload, _repo
 
 
@@ -163,14 +163,14 @@ def test_a_neighbourhood_is_short(tmp_path, state):
 
 def test_a_read_stands_in_for_the_edit_deny(repo, state):
     """The neighbourhood already showed what the deny would; the edit is not blind."""
-    from gingugu.xray import edit_hook
+    from gingugu_xray import edit_hook
 
     read_hook.check(_read(repo, "pkg/core.py"), state)
     assert edit_hook.check(_payload(repo, "pkg/core.py"), state) is None
 
 
 def test_an_edit_does_not_silence_the_read_neighbourhood(repo, state):
-    from gingugu.xray import edit_hook
+    from gingugu_xray import edit_hook
 
     edit_hook.check(_payload(repo, "pkg/core.py"), state)
     text = read_hook.check(_read(repo, "pkg/core.py"), state)
@@ -264,7 +264,7 @@ def test_a_control_character_path_cannot_start_a_line(tmp_path, state):
 
 
 def test_the_graph_cache_is_shared_with_the_edit_hook(repo, state):
-    from gingugu.xray import edit_hook
+    from gingugu_xray import edit_hook
 
     read_hook.check(_read(repo, "pkg/core.py"), state)
     caches = list(state.glob("xray-graph-*.json"))
@@ -277,7 +277,7 @@ def test_the_graph_cache_is_shared_with_the_edit_hook(repo, state):
 
 @pytest.fixture
 def graph_calls(monkeypatch):
-    from gingugu.xray import hook_common
+    from gingugu_xray import hook_common
 
     calls = []
     real = hook_common.graph
@@ -320,7 +320,7 @@ def _build_marker(repo, state, age: float, session="cc-1"):
     import os
     import time
 
-    from gingugu.xray import hook_common
+    from gingugu_xray import hook_common
 
     root = hook_common.local.root(str(repo))
     marker = hook_common.claim_path(state, "xray-build", session, root)
@@ -332,7 +332,7 @@ def _build_marker(repo, state, age: float, session="cc-1"):
 
 
 def _no_rebuild(monkeypatch):
-    from gingugu.xray import extract
+    from gingugu_xray import extract
 
     def boom(path):
         raise AssertionError("rebuilt a graph this session already gave up on")
@@ -360,7 +360,7 @@ def test_a_dangling_symlink_does_not_stop_the_sweep(state):
     import os
     import time
 
-    from gingugu.xray import hook_common
+    from gingugu_xray import hook_common
 
     state.mkdir(parents=True)
     week_ago = time.time() - 8 * 24 * 3600
@@ -377,7 +377,7 @@ def test_a_dangling_symlink_does_not_stop_the_sweep(state):
 
 
 def test_the_edit_hook_also_skips_a_build_that_never_finished(repo, state, monkeypatch):
-    from gingugu.xray import edit_hook
+    from gingugu_xray import edit_hook
 
     _build_marker(repo, state, age=120)
     _no_rebuild(monkeypatch)

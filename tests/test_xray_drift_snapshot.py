@@ -13,8 +13,8 @@ touch each other.
 from __future__ import annotations
 
 import pytest
+from gingugu_xray import drift, extract, parse_cache
 
-from gingugu.xray import drift, extract, parse_cache
 from tests.drift_fixtures import (  # noqa: F401 - no_git_env is an autouse fixture
     commit,
     git,

@@ -20,9 +20,9 @@ import sys
 from pathlib import Path
 
 import pytest
+from gingugu_xray import extract, hook_common, lang
 
 import gingugu
-from gingugu.xray import extract, hook_common, lang
 from tests.xray_incremental_fixtures import FILES, MUTATIONS, make_repo, write
 
 

@@ -17,8 +17,8 @@ in a repo with a hub (``server.py`` imports everything) it says little else.
 from __future__ import annotations
 
 import pytest
+from gingugu_xray import edit_hook, edit_note, read_hook
 
-from gingugu.xray import edit_hook, edit_note, read_hook
 from tests.test_xray_edit_hook import BASIC, _payload, _repo
 
 
@@ -199,7 +199,7 @@ def test_a_multi_edit_names_each_definition(calls, state):
 
 
 def test_the_note_needs_no_rebuild_after_the_edit(calls, state, monkeypatch):
-    from gingugu.xray import extract
+    from gingugu_xray import extract
 
     read_hook.check(_read(calls, "pkg/core.py"), state)  # the hooks built the caches
     monkeypatch.setattr(extract, "extract", lambda *a, **k: (_ for _ in ()).throw(AssertionError))

@@ -104,7 +104,7 @@ def remote_warmup(
 
 def remote_scars(target: RemoteTarget, namespace: str, basename: str) -> list[dict] | None:
     """X3: the brain's memories in ``namespace`` naming ``basename``, or None."""
-    from .xray.scar_query import valid_basename
+    from gingugu_xray.scar_query import valid_basename
 
     if not _NAME_RE.fullmatch(namespace) or not valid_basename(basename):
         return None  # the brain would refuse it; nothing to send

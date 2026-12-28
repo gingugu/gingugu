@@ -18,8 +18,8 @@ import os
 import stat
 
 import pytest
+from gingugu_xray import bash_hook, edit_hook, hook_common, read_hook
 
-from gingugu.xray import bash_hook, edit_hook, hook_common, read_hook
 from tests.test_xray_edit_hook import BASIC, _payload, _repo
 from tests.test_xray_read_hook import _read
 
@@ -189,7 +189,7 @@ def test_a_symlink_in_the_checkout_is_never_followed(repo, tmp_path, monkeypatch
     read = []
     real = type(secret).read_bytes
     monkeypatch.setattr(type(secret), "read_bytes", lambda p: read.append(p) or real(p))
-    from gingugu.xray import bash_state
+    from gingugu_xray import bash_state
 
     bash_state.dirty(repo, 100)
     assert secret not in read and (repo / "link.py") not in read
@@ -219,7 +219,7 @@ def test_after_stops_at_its_budget(tmp_path, state, monkeypatch):
     bash_hook.before(_bash(tmp_path, " ".join(str(r / "pkg") for r in repos)), state)
     clock = iter(range(0, 1000, 5))  # every look at the clock is 5s later
     monkeypatch.setattr(bash_hook.time, "monotonic", lambda: next(clock))
-    from gingugu.xray import bash_state
+    from gingugu_xray import bash_state
 
     calls = []
     real = bash_state.dirty

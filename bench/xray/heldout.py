@@ -55,9 +55,10 @@ def _sha(repo: Path) -> str:
 def _surface(root: str) -> dict:
     """Every entry, uncapped: the tool's answer stops at its row cap (200), which
     would hide the zero-reach entries of a big repo (they sort last)."""
+    from gingugu_xray import hook_common, local, surface, surface_tool, table_map
+    from gingugu_xray.lang import is_test
+
     from gingugu.config import load_config
-    from gingugu.xray import hook_common, local, surface, surface_tool, table_map
-    from gingugu.xray.lang import is_test
 
     repo = local.root(root)
     state = load_config().db_path.parent / "hook-sessions"
@@ -93,7 +94,7 @@ def _surface(root: str) -> dict:
 
 
 def _unused(root: str) -> dict:
-    from gingugu.xray import unused_tool
+    from gingugu_xray import unused_tool
 
     rows, offset = [], 0
     while True:
@@ -106,9 +107,10 @@ def _unused(root: str) -> dict:
 
 
 def _routes(root: str) -> dict:
+    from gingugu_xray import local, route_map
+    from gingugu_xray.route_join import caller_class
+
     from gingugu.config import load_config
-    from gingugu.xray import local, route_map
-    from gingugu.xray.route_join import caller_class
 
     if not route_map.enabled():
         return {"totals": {}, "edges": [], "unserved": []}
@@ -140,8 +142,9 @@ def _routes(root: str) -> dict:
 
 
 def _symbols(root: str) -> dict:
+    from gingugu_xray import hook_common, local
+
     from gingugu.config import load_config
-    from gingugu.xray import hook_common, local
 
     sym = hook_common.symbols(local.root(root), load_config().db_path.parent / "hook-sessions")
     return {
@@ -257,7 +260,7 @@ def main(argv: list[str] | None = None) -> int:
     state = Path(args.state).resolve()
     state.mkdir(parents=True, exist_ok=True)
     os.environ["MEMORY_DB_PATH"] = str(state / "memories.db")  # caches beside a scratch brain
-    from gingugu.xray.extract import EXTRACTOR_VERSION
+    from gingugu_xray.extract import EXTRACTOR_VERSION
 
     wanted = {w for w in args.repos.split(",") if w}
     only = {w for w in args.sections.split(",") if w}

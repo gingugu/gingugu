@@ -10,8 +10,8 @@ names only - never a value, and never a real ``.env`` file. Client side only.
 from __future__ import annotations
 
 import pytest
+from gingugu_xray import env_map
 
-from gingugu.xray import env_map
 from tests.test_xray_edit_hook import _repo
 
 FILES = {
@@ -239,7 +239,7 @@ def test_past_the_budget_a_file_keeps_its_cached_entry(repo, state):
 
 
 def test_the_hooks_stay_silent_on_a_partial_map(repo, state, monkeypatch):
-    from gingugu.xray import env_hook
+    from gingugu_xray import env_hook
 
     monkeypatch.setattr(env_hook, "BUDGET_S", 0)
     assert env_hook.file_line(repo, "cmd/main.go", state) is None  # not "set nowhere"

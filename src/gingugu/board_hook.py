@@ -184,9 +184,10 @@ def mail(db_path: Path, session_id: str, cwd: str | None = None) -> tuple[str, i
 
 
 def _mail(db_path: Path, session_id: str, cwd: str | None) -> tuple[str, int] | None:
+    from gingugu_xray import board_brief
+
     from . import agent_session, hook_remote
     from .prompt_hook import load_suppressed, persona, save_suppressed
-    from .xray import board_brief
 
     me = persona()
     if not me:

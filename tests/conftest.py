@@ -270,6 +270,6 @@ def _patient_literal_grep(monkeypatch: pytest.MonkeyPatch):
     A loaded CI runner (windows-latest) can exceed that, so a wiring test would
     see no note and fail on timing, not on behaviour. The suites test what is
     found; the hook budget has its own wall-clock test."""
-    from gingugu.xray import literals
+    from gingugu_xray import literals
 
     monkeypatch.setattr(literals, "GIT_TIMEOUT_S", 30.0)

@@ -29,14 +29,17 @@ dependencies = [
     # A hook finds the client it runs under (and that client's servers) by
     # process tree, on every OS CI covers (client_grants.py).
     "psutil>=7,<8",
-    # Codebase X-ray parses non-Python sources with tree-sitter. Each grammar is
-    # a prebuilt wheel, pinned and hashed in uv.lock: nothing is downloaded or
-    # compiled at runtime (xray/lang/).
-    "tree-sitter>=0.26,<0.27",
-    "tree-sitter-javascript>=0.25,<0.26",
-    "tree-sitter-typescript>=0.23.2,<0.24",
-    "tree-sitter-go>=0.25,<0.26",
+    # Codebase X-ray, a gingugu add-on in its own repository (gingugu/gingugu-xray).
+    # gingugu supplies what it asks of its host (xray_host.py) and registers the
+    # code_xray tool, the hooks and `gingugu xray` on top of it. It brings the
+    # tree-sitter grammars: prebuilt wheels, pinned and hashed in uv.lock.
+    "gingugu-xray>=0.1,<0.2",
 ]
+
+# Until gingugu-xray 0.1.0 is on PyPI, resolve it from its repository at a pinned
+# commit. Development only: the published wheel's metadata names the PyPI range above.
+[tool.uv.sources]
+gingugu-xray = { git = "https://github.com/gingugu/gingugu-xray", rev = "36cc66576d5109f4b0798f566a1f0b70e4cd35ea" }
 
 [project.scripts]
 gingugu = "gingugu.server:main"

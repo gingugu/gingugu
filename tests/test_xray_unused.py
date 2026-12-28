@@ -31,8 +31,8 @@ Wired into the stdio handler, the proxy (answered locally) and ``gingugu xray un
 from __future__ import annotations
 
 import pytest
+from gingugu_xray import unused_tool
 
-from gingugu.xray import unused_tool
 from tests.test_xray_edit_hook import _repo
 
 FILES = {
@@ -104,9 +104,10 @@ def test_files_and_paging(tmp_path, monkeypatch):
 
 
 def test_the_action_is_wired_everywhere():
+    from gingugu_xray import cli as xray_cli
+
     from gingugu import proxy_xray
     from gingugu.handlers import xray as handler
-    from gingugu.xray import cli as xray_cli
 
     assert "unused" in handler._ACTIONS and "importers" in handler._ACTIONS
     assert "unused" in unused_tool.ACTIONS

@@ -15,11 +15,11 @@ import subprocess
 import sys
 
 import pytest
+from gingugu_xray import ledger
 
 from gingugu import post_tool_hook
 from gingugu.bootstrap import main as init_main
 from gingugu.bootstrap.settings import merge_settings
-from gingugu.xray import ledger
 from tests.test_xray_edit_after import CALLS, _after
 from tests.test_xray_edit_hook import _repo
 from tests.test_xray_ledger import PYTEST_FAIL, _bash
@@ -56,7 +56,7 @@ def test_a_test_run_lands_in_the_ledger_with_no_snapshot(calls, hook_env, capsys
 
 
 def test_a_crashing_note_never_breaks_the_hook(calls, hook_env, capsys, monkeypatch):
-    from gingugu.xray import edit_note
+    from gingugu_xray import edit_note
 
     monkeypatch.setattr(edit_note, "check", lambda *a: 1 / 0)
     p = _after(calls, "pkg/core.py", old_string="x", new_string="    return 1")

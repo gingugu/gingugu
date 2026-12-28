@@ -14,9 +14,10 @@ from bench.xray import checks, metrics
 
 def _brain(root: str, x) -> dict:
     """The snapshot-backed answers (overview, importers) on a throwaway in-memory brain."""
+    from gingugu_xray import store
+
     from gingugu.migrations import migrate
     from gingugu.models import utcnow_iso
-    from gingugu.xray import store
 
     conn = sqlite3.connect(":memory:")
     conn.row_factory = sqlite3.Row
@@ -46,7 +47,7 @@ def _brain(root: str, x) -> dict:
 
 
 def _unused(root: str, x) -> dict:
-    from gingugu.xray import unused_tool  # absent before the feature: recorded as an error
+    from gingugu_xray import unused_tool  # absent before the feature: recorded as an error
 
     rows, offset = [], 0
     while True:  # paged: the action caps a page at 200 rows

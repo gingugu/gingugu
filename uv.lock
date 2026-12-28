@@ -402,6 +402,7 @@ source = { editable = "." }
 dependencies = [
     { name = "anyio" },
     { name = "fastembed" },
+    { name = "gingugu-xray" },
     { name = "httpx2" },
     { name = "keyring" },
     { name = "mcp" },
@@ -410,10 +411,6 @@ dependencies = [
     { name = "psutil" },
     { name = "pydantic" },
     { name = "starlette" },
-    { name = "tree-sitter" },
-    { name = "tree-sitter-go" },
-    { name = "tree-sitter-javascript" },
-    { name = "tree-sitter-typescript" },
     { name = "uvicorn" },
 ]
 
@@ -431,6 +428,7 @@ dev = [
 requires-dist = [
     { name = "anyio", specifier = ">=4.9" },
     { name = "fastembed", specifier = ">=0.4,<1" },
+    { name = "gingugu-xray", git = "https://github.com/gingugu/gingugu-xray?rev=36cc66576d5109f4b0798f566a1f0b70e4cd35ea" },
     { name = "httpx2", specifier = ">=2.10,<3" },
     { name = "keyring", specifier = ">=24.0,<26" },
     { name = "mcp", specifier = ">=2.3,<3" },
@@ -439,10 +437,6 @@ requires-dist = [
     { name = "psutil", specifier = ">=7,<8" },
     { name = "pydantic", specifier = ">=2.12,<3" },
     { name = "starlette", specifier = ">=0.37" },
-    { name = "tree-sitter", specifier = ">=0.26,<0.27" },
-    { name = "tree-sitter-go", specifier = ">=0.25,<0.26" },
-    { name = "tree-sitter-javascript", specifier = ">=0.25,<0.26" },
-    { name = "tree-sitter-typescript", specifier = ">=0.23.2,<0.24" },
     { name = "uvicorn", specifier = ">=0.30" },
 ]
 
@@ -454,6 +448,18 @@ dev = [
     { name = "pytest-timeout", specifier = ">=2.4" },
     { name = "pytest-xdist", specifier = ">=3.8,<4" },
     { name = "ruff", specifier = ">=0.6" },
+]
+
+[[package]]
+name = "gingugu-xray"
+version = "0.1.0"
+source = { git = "https://github.com/gingugu/gingugu-xray?rev=36cc66576d5109f4b0798f566a1f0b70e4cd35ea#36cc66576d5109f4b0798f566a1f0b70e4cd35ea" }
+dependencies = [
+    { name = "platformdirs" },
+    { name = "tree-sitter" },
+    { name = "tree-sitter-go" },
+    { name = "tree-sitter-javascript" },
+    { name = "tree-sitter-typescript" },
 ]
 
 [[package]]

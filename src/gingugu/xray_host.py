@@ -48,9 +48,10 @@ def scar_hits(root: Path, namespace_name: str, basename: str) -> list[dict]:
         from .hook_remote_flows import remote_scars
 
         return remote_scars(target, namespace_name, basename) or []
+    from gingugu_xray.scar_query import scars
+
     from .config import load_config
     from .recall_sweep import connect_readonly
-    from .xray.scar_query import scars
 
     db_path = load_config().db_path
     if not db_path.exists():

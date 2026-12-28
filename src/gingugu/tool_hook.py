@@ -212,7 +212,7 @@ def run(payload: dict) -> int:
     """Decide and print. Returns the process exit code (always 0)."""
     if _minion_and_spawn(payload) or _checkout_guard(payload) or _destructive(payload):
         return 0
-    from .xray.tool_xray import reason as xray_reason
+    from gingugu_xray.tool_xray import reason as xray_reason
 
     xray = xray_reason(payload, payload.get("tool_name") or "")
     try:

@@ -14,10 +14,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
-
-from gingugu.xray import scan
-from gingugu.xray.extract import Extraction
-from gingugu.xray.model import Edge, FileInfo
+from gingugu_xray import scan
+from gingugu_xray.extract import Extraction
+from gingugu_xray.model import Edge, FileInfo
 
 
 @pytest.fixture(autouse=True)

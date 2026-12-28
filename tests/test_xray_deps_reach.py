@@ -18,8 +18,8 @@ bound on what P can do - the caveat says so.
 from __future__ import annotations
 
 import pytest
+from gingugu_xray import dep_tool
 
-from gingugu.xray import dep_tool
 from tests.test_xray_deps_locks import UV_LOCK
 from tests.test_xray_edit_hook import _repo
 
@@ -250,8 +250,8 @@ def test_symbol_and_files_together_are_refused(repo, env):
 
 @pytest.mark.parametrize("exc", ["xray", "oserror"])
 def test_a_symbol_graph_that_cannot_build_leaves_the_list_standing(repo, env, monkeypatch, exc):
-    from gingugu.xray import dep_reach_tool
-    from gingugu.xray.scan import XrayError
+    from gingugu_xray import dep_reach_tool
+    from gingugu_xray.scan import XrayError
 
     def boom(repo, session_id):
         if exc == "oserror":

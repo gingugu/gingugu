@@ -22,8 +22,8 @@ import sys
 from contextlib import redirect_stdout
 
 import pytest
+from gingugu_xray import host, ledger
 
-from gingugu.xray import host, ledger
 from tests.test_xray_edit_after import CALLS, _after, _edit, _read
 from tests.test_xray_edit_hook import _repo
 
@@ -95,7 +95,7 @@ def test_a_test_run_is_recognised_by_its_command(command, is_run):
 
 def test_the_post_edit_note_records_both_predictors(calls, state):
     read = _read(calls, "pkg/core.py")
-    from gingugu.xray import read_hook
+    from gingugu_xray import read_hook
 
     read_hook.check(read, state)
     _edit(calls, "pkg/core.py", "    return 1", "    return 2", state)
@@ -165,11 +165,11 @@ def test_a_damaged_ledger_line_is_skipped_by_the_score(calls, state):
 
 
 def _session(calls, state, failures: str, session="cc-1"):
-    from gingugu.xray import read_hook
+    from gingugu_xray import read_hook
 
     read_hook.check(_read(calls, "pkg/core.py", session=session), state)
     p = _after(calls, "pkg/core.py", session=session, old_string="x", new_string="    return 1")
-    from gingugu.xray import edit_note
+    from gingugu_xray import edit_note
 
     edit_note.check(p, state)
     ledger.observe(_bash(calls, "pytest", stdout=failures, session=session), state)
@@ -225,7 +225,7 @@ def test_the_score_renders_as_one_short_text(calls, state):
 
 
 def test_the_cli_prints_the_score(calls, state, monkeypatch, tmp_path):
-    from gingugu.xray import cli as xray_cli
+    from gingugu_xray import cli as xray_cli
 
     monkeypatch.setattr(host, "state_dir", lambda: state)
     _session(calls, state, "FAILED tests/test_svc.py::test_serve - x\n")

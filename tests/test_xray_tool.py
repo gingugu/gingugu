@@ -90,7 +90,7 @@ async def test_overview_ranks_and_lists_dead_file_candidates(server, tmp_path):
 
 
 async def test_refresh_and_ingest_round_trip(server, tmp_path):
-    from gingugu.xray import extract
+    from gingugu_xray import extract
 
     repo = _repo(tmp_path)
     made = await _x(server, action="refresh", path=str(repo))
@@ -126,7 +126,7 @@ async def test_errors_are_structured(server, tmp_path):
 
 
 async def test_a_supplied_fingerprint_is_exact_not_current(server, tmp_path):
-    from gingugu.xray import extract
+    from gingugu_xray import extract
 
     repo = _repo(tmp_path)
     fp = extract.fingerprint(repo)
@@ -144,7 +144,7 @@ async def test_a_file_outside_the_checkout_is_refused_not_forwarded(server, tmp_
 
 
 async def test_refresh_replaces_a_snapshot_whose_graph_differs(server, tmp_path):
-    from gingugu.xray import extract
+    from gingugu_xray import extract
 
     repo = _repo(tmp_path)
     body = extract.extract(repo).payload()

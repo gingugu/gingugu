@@ -66,7 +66,7 @@ def test_the_read_tools_still_get_the_map(repo, hook_env, capsys):
 
 
 def test_a_crashing_snapshot_never_breaks_the_tool_hook(repo, hook_env, capsys, monkeypatch):
-    from gingugu.xray import bash_hook
+    from gingugu_xray import bash_hook
 
     def boom(*a, **k):
         raise RuntimeError("bug")

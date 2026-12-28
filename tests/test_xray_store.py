@@ -10,13 +10,13 @@ import sqlite3
 import uuid
 
 import pytest
+from gingugu_xray import store
+from gingugu_xray.store import XrayStoreError
 
 from gingugu import grants
 from gingugu.grants import READ, WRITE, Grant
 from gingugu.migrations import migrate
 from gingugu.models import utcnow_iso
-from gingugu.xray import store
-from gingugu.xray.store import XrayStoreError
 
 
 @pytest.fixture
@@ -318,7 +318,7 @@ def test_review_round_rejections(conn, bad):
 
 
 def test_caps_are_enforced(conn, monkeypatch):
-    from gingugu.xray import validate
+    from gingugu_xray import validate
 
     monkeypatch.setattr(validate, "MAX_FILES", 2)
     with pytest.raises(XrayStoreError):

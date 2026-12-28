@@ -11,8 +11,8 @@ import os
 from pathlib import Path
 
 import pytest
+from gingugu_xray.links import index, model
 
-from gingugu.xray.links import index, model
 from tests.test_xray_edit_hook import _git
 
 
@@ -180,7 +180,7 @@ def test_a_hung_sibling_is_left_behind_at_the_deadline_plus_grace(monkeypatch):
     import threading
     import time as _t
 
-    from gingugu.xray.links import walk
+    from gingugu_xray.links import walk
 
     monkeypatch.setattr(walk, "GRACE_S", 0.2)
     stop = threading.Event()
@@ -256,7 +256,7 @@ def test_a_cache_row_out_of_shape_drops_its_file(eco, row):
 def test_past_the_budget_a_cached_sibling_is_served_without_asking_git(eco, monkeypatch):
     a, state = eco
     index.read(a, state, budget_s=10)
-    from gingugu.xray import scan
+    from gingugu_xray import scan
 
     asked = []
     real = scan.git
@@ -283,7 +283,7 @@ def test_loose_names_are_capped_per_repo():
 
 
 def test_the_file_reader_refuses_a_link_and_a_fifo(tmp_path):
-    from gingugu.xray import docs_map
+    from gingugu_xray import docs_map
 
     real = tmp_path / "real.md"
     real.write_text("x")

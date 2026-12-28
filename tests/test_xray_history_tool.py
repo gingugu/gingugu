@@ -12,8 +12,8 @@ from __future__ import annotations
 import json
 
 import pytest
+from gingugu_xray import history_tool, read_hook
 
-from gingugu.xray import history_tool, read_hook
 from tests.proxy_fixtures import make_brain, payload, serving, through_proxy
 from tests.test_xray_edit_hook import BASIC, _git, _repo
 from tests.test_xray_read_hook import _read
@@ -168,7 +168,7 @@ def test_the_proxy_claims_both():
 
 
 def test_cli_history_and_blindspots(repo, env, capsys):
-    from gingugu.xray import cli as xray_cli
+    from gingugu_xray import cli as xray_cli
 
     assert xray_cli.main(["history", "--path", str(repo)]) == 0
     assert capsys.readouterr().out.startswith("GINGUGU X-RAY HISTORY:")
@@ -179,7 +179,7 @@ def test_cli_history_and_blindspots(repo, env, capsys):
 
 
 def test_cli_outside_a_repo_exits_1(tmp_path, env, capsys):
-    from gingugu.xray import cli as xray_cli
+    from gingugu_xray import cli as xray_cli
 
     (tmp_path / "plain").mkdir()
     assert xray_cli.main(["history", "--path", str(tmp_path / "plain")]) == 1
@@ -206,8 +206,8 @@ def test_the_switch_turns_it_off(repo, state, monkeypatch):
 
 
 def test_a_history_failure_leaves_the_rest_of_the_read(repo, state, monkeypatch):
-    from gingugu.xray import history
-    from gingugu.xray.scan import XrayError
+    from gingugu_xray import history
+    from gingugu_xray.scan import XrayError
 
     def broken(*a, **k):
         raise XrayError("git log took over 10s")

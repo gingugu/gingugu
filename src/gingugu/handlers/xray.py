@@ -18,8 +18,7 @@ from __future__ import annotations
 
 import logging
 
-from .. import grants
-from ..xray import (
+from gingugu_xray import (
     brief,
     callers_tool,
     dep_tool,
@@ -36,10 +35,12 @@ from ..xray import (
     unused_tool,
     variants_tool,
 )
-from ..xray import (
+from gingugu_xray import (
     summary as summary_mod,
 )
-from ..xray.links import tool as links_tool
+from gingugu_xray.links import tool as links_tool
+
+from .. import grants
 from . import ServerContext
 from .helpers import _err
 from .xray_doc import DOC

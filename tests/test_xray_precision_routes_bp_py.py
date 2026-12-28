@@ -43,8 +43,9 @@ CLIENT = (
 
 
 def _map(tmp_path, monkeypatch, files):
+    from gingugu_xray import local, route_map
+
     from gingugu.config import load_config
-    from gingugu.xray import local, route_map
 
     monkeypatch.setenv("MEMORY_DB_PATH", str(tmp_path / "x.db"))
     repo = local.root(str(_repo(tmp_path, files)))

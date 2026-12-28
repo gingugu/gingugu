@@ -10,8 +10,8 @@ like ``tables``; the brain is never asked.
 from __future__ import annotations
 
 import pytest
+from gingugu_xray import dep_tool
 
-from gingugu.xray import dep_tool
 from tests.test_xray_edit_hook import _repo
 
 FILES = {

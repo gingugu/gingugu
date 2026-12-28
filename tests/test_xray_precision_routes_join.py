@@ -35,9 +35,10 @@ fixed route.
 
 from __future__ import annotations
 
-from gingugu.xray import route_join as rj
-from gingugu.xray.links import model
-from gingugu.xray.route_join import Call
+from gingugu_xray import route_join as rj
+from gingugu_xray.links import model
+from gingugu_xray.route_join import Call
+
 from tests.test_xray_edit_hook import _repo
 
 
@@ -51,8 +52,9 @@ def _c(key, path="web/api.ts", line=5):
 
 def _map(tmp_path, monkeypatch, files):
     """The route map of a small repo, read the way the held-out run reads one."""
+    from gingugu_xray import local, route_map
+
     from gingugu.config import load_config
-    from gingugu.xray import local, route_map
 
     monkeypatch.setenv("MEMORY_DB_PATH", str(tmp_path / "x.db"))
     repo = local.root(str(_repo(tmp_path, files)))
@@ -200,7 +202,7 @@ def test_a_runtime_base_call_joins_no_catch_all(tmp_path, monkeypatch):
 def test_a_symlinked_handler_file_is_never_read(tmp_path):
     # route_reject reads the handler's file from the checkout; a symlink out of it is
     # not followed, so its handler is not judged a reject (the catch-all stays served).
-    from gingugu.xray import route_reject
+    from gingugu_xray import route_reject
 
     outside = tmp_path / "outside.py"
     outside.write_text("def h():\n    raise HTTPException(status_code=404)\n")

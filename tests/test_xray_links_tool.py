@@ -18,8 +18,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from gingugu_xray.links import tool
 
-from gingugu.xray.links import tool
 from tests.test_xray_edit_hook import _git
 from tests.test_xray_links_index import _checkout
 
@@ -124,8 +124,8 @@ def test_a_cite_whose_file_changed_since_its_sha_is_flagged_drifted(eco):
 
 @pytest.mark.parametrize("sha", ["--output=/tmp/pwned", "-p", "HEAD", "abc", "g" * 40])
 def test_a_cite_sha_that_is_not_hex_never_reaches_git(eco, sha, monkeypatch):
-    from gingugu.xray import scan
-    from gingugu.xray.links import index, join, model
+    from gingugu_xray import scan
+    from gingugu_xray.links import index, join, model
 
     e = index.read(eco, eco.parent.parent / "state", budget_s=10)
     lk = model.Link("acme/sidecar", "c.json", 1, "acme/gateway", "guardrails/resolver.py",
@@ -137,8 +137,8 @@ def test_a_cite_sha_that_is_not_hex_never_reaches_git(eco, sha, monkeypatch):
 
 
 def test_a_cite_of_a_path_git_never_listed_never_reaches_git(eco, monkeypatch):
-    from gingugu.xray import scan
-    from gingugu.xray.links import index, model
+    from gingugu_xray import scan
+    from gingugu_xray.links import index, model
 
     e = index.read(eco, eco.parent.parent / "state", budget_s=10)
     lk = model.Link("acme/sidecar", "c.json", 1, "acme/gateway", "-rf/../../etc/passwd",

@@ -14,9 +14,9 @@ from __future__ import annotations
 import json
 
 import pytest
+from gingugu_xray import board_nudge
 
 from gingugu import tool_hook
-from gingugu.xray import board_nudge
 from tests.test_xray_edit_hook import BASIC, _git, _repo
 
 

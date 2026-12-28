@@ -172,7 +172,7 @@ def _run_trip(ctx, args: tuple) -> dict:
 
 
 def _parse_scars(body: dict) -> tuple:
-    from .xray.scar_query import valid_basename
+    from gingugu_xray.scar_query import valid_basename
 
     namespace, basename = body.get("namespace"), body.get("basename")
     if not isinstance(namespace, str) or not _NAME_RE.fullmatch(namespace):
@@ -183,8 +183,9 @@ def _parse_scars(body: dict) -> tuple:
 
 
 def _run_scars(ctx, args: tuple) -> dict:
+    from gingugu_xray.scar_query import scars
+
     from .recall_sweep import connect_readonly
-    from .xray.scar_query import scars
 
     conn = connect_readonly(ctx.config.db_path)
     try:

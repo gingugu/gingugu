@@ -13,8 +13,8 @@ from __future__ import annotations
 import json
 
 import pytest
+from gingugu_xray import edit_hook, extract, hook_common, read_hook, symbols
 
-from gingugu.xray import edit_hook, extract, hook_common, read_hook, symbols
 from tests.test_xray_edit_hook import _payload, _repo
 
 SYM = {

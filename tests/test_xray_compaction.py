@@ -15,11 +15,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+import gingugu_xray
 import pytest
+from gingugu_xray import bash_hook, bash_state, edit_hook, hook_common, read_hook, shown
 
-import gingugu.xray
 from gingugu import compact_hook
-from gingugu.xray import bash_hook, bash_state, edit_hook, hook_common, read_hook, shown
 
 FILES = {
     "pkg/__init__.py": "",
@@ -121,7 +121,7 @@ def test_a_link_planted_as_a_record_is_not_followed(tmp_path, state):
 
 def test_every_per_session_record_is_one_kind_or_the_other():
     """A new hook must say which: left out, its line would stay lost after compaction."""
-    package = Path(gingugu.xray.__file__).parent
+    package = Path(gingugu_xray.__file__).parent
     files = [p for p in package.rglob("*.py") if p.name != "shown.py"]  # it loops over them
     source = "\n".join(p.read_text(encoding="utf-8") for p in files)
     calls = re.findall(r"(?<!def )(?<!_)claim_path\(\s*([\w.]+),\s*([^,]+),", source)

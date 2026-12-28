@@ -14,8 +14,7 @@ from __future__ import annotations
 import subprocess
 
 import pytest
-
-from gingugu.xray import scars
+from gingugu_xray import scars
 
 
 @pytest.fixture(autouse=True)

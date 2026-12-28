@@ -13,11 +13,11 @@ import subprocess
 import sys
 
 import pytest
+from gingugu_xray import read_hook
 
 from gingugu import post_tool_hook
 from gingugu.bootstrap import main as init_main
 from gingugu.bootstrap.settings import merge_settings
-from gingugu.xray import read_hook
 from tests.test_xray_edit_hook import BASIC, _repo
 from tests.test_xray_read_hook import _read
 

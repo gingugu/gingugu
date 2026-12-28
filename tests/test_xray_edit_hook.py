@@ -14,8 +14,7 @@ import sys
 from pathlib import Path
 
 import pytest
-
-from gingugu.xray import edit_hook, extract
+from gingugu_xray import edit_hook, extract
 
 
 def _git(repo: Path, *args: str) -> None:

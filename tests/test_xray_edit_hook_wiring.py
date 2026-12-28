@@ -11,9 +11,9 @@ import os
 from pathlib import Path
 
 import pytest
+from gingugu_xray import edit_hook
 
 from gingugu import tool_hook
-from gingugu.xray import edit_hook
 from tests.test_xray_edit_hook import BASIC, _payload, _repo
 
 
