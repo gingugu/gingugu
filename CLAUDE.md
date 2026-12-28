@@ -13,8 +13,10 @@
 
 ## What This Repo Is
 
-Gingugu is a local **MCP server** that gives AI coding assistants persistent,
-structured, searchable long-term memory across sessions, repos, and projects.
+Gingugu is the brain your coding agents share: a local **MCP server** for
+persistent, structured, searchable memory, code understanding (X-ray),
+behavioural guardrails (hooks, tripwires) and agent coordination (the board, a
+central brain) across sessions, repos, and projects.
 Pure Python, one SQLite file, no cloud, no API keys, no telemetry. Published to
 PyPI (`gingugu`); public repo on GitHub (`gingugu/gingugu`). A React/Vite
 "Memory Explorer" UI ships alongside under `ui/`.

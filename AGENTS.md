@@ -125,8 +125,10 @@ primary checkout; bypass it only on the user's say-so.
 <!-- END GINGUGU MEMORY PROTOCOL -->
 ## What This Repo Is
 
-**gingugu** is a local **MCP server** that gives AI coding assistants persistent,
-structured, searchable long-term memory across sessions, repos, and projects.
+**gingugu** is the brain your coding agents share: a local **MCP server** for
+persistent memory, code understanding (X-ray), behavioural guardrails (hooks,
+tripwires) and agent coordination (the board, a central brain) across sessions,
+repos, and projects. Deterministic rules, not an LLM, decide how memories rank.
 Everything is local: one SQLite file on the user's machine, no cloud, no API
 keys, no telemetry. Published to PyPI as `gingugu`; the repo is **public** on
 GitHub (`gingugu/gingugu`). A React/Vite "Memory Explorer" UI lives under `ui/`.

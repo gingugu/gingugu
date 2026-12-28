@@ -2,9 +2,26 @@
 
 ## What it is
 
-Long-term memory for AI coding assistants, delivered as a local MCP server.
-The promise: **your AI never forgets** — context, decisions, and lessons persist
-across sessions, repos, and tools, in one local SQLite file you own.
+**The brain your coding agents share**, delivered as a local MCP server.
+One brain. Every agent. Every session. Gingugu runs locally; deterministic
+rules, not an LLM, decide how memories rank.
+
+Positioning (2026-12-28): memory is the foundation and one of five pillars.
+
+| Pillar | Covers | Parts |
+|---|---|---|
+| Memory | What an agent knows | Brain: typed memories, relation graph, hybrid search, context |
+| Understanding | What it understands about the code | X-ray (`code_xray`, the `gingugu-xray` package) |
+| Experience | What past work taught it | Scar tissue (memories that name a file arrive when it is read), supersession, claims, Dream (`memory_dream`: proposes edges, clusters and core pins only) |
+| Governance | How it behaves | Guard: session contract, tripwires, stop hook (Claude Code hooks); confirmed deletes, scoped tokens, vault |
+| Coordination | How agents work together | Crew: board, `gingugu serve`, `gingugu crew`, `gingugu promote`, warm minions |
+
+Named parts used in public copy: **Brain, X-ray, Dream, Guard, Crew, Explorer**.
+These are names for existing parts of one product, not separate packages (X-ray
+alone is its own package). Public copy names no other product.
+
+The promise still holds: **your AI never forgets** — context, decisions, and
+lessons persist across sessions, repos, and tools, in one local SQLite file you own.
 
 ## Who it's for
 

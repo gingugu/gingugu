@@ -4,12 +4,16 @@
 
 # Gingugu
 
-**Long-term memory for AI coding agents.**
+**The brain your coding agents share.**
 
-Gingugu is an open-source MCP server. One SQLite file on your machine. It keeps
-what your agent learned — decisions, bugs, gotchas, the why behind the code —
-and brings it back at the moment it matters, across sessions, repos, and
-projects. No cloud, no API keys, no telemetry.
+One brain. Every agent. Every session.
+
+Gingugu runs locally. Deterministic rules, not an LLM, decide how memories
+rank. It is an open-source MCP server and one SQLite file on your machine,
+holding what your agents know, what they understand about the code, what past
+work taught them, the rules they work under, and the messages they leave each
+other — across sessions, repos, and projects. No cloud, no API keys, no
+telemetry.
 
 🌐 **[gingugu.com](https://gingugu.com)** — the tour, with live demos of
 spreading activation and the Codebase X-ray.
@@ -53,13 +57,32 @@ Every session with an AI assistant starts from zero. The decisions you made
 yesterday, the bug you fixed last week, the reason the auth code is shaped the
 way it is — gone. You explain it again, or the agent guesses.
 
-Gingugu is a **structured long-term brain** the agent talks to over MCP:
+Gingugu is the **brain your agents share**, reached over MCP and brought to
+them by hooks. Memory is where it starts, and it is one of five things the
+brain does:
 
-- **Remembers** across sessions, repos, and projects
-- **Organizes** knowledge as typed memories in namespaces, linked by typed relations
-- **Ranks** memories by relevance, freshness, access, and confidence
-- **Surfaces** what matters at session start, on a prompt, or before a tool call
-- **Consolidates** duplicate and related knowledge on demand
+| Pillar | What it covers | In Gingugu |
+|--------|----------------|------------|
+| **Memory** | What an agent knows | Typed memories in namespaces, linked by typed relations; hybrid search; the right ones surfaced at session start, on a prompt, or before a tool call |
+| **Understanding** | What it understands about the code | Codebase X-ray: the import graph, what a change reaches, who calls a function, which files change together |
+| **Experience** | What past work taught it | Scar tissue (the bugs and decisions that name a file arrive when it is read), memories that supersede older ones, state claims that close themselves, a dream pass that proposes links, tags and pins for you to accept or reject |
+| **Governance** | How it behaves | A session-start contract, tripwires that halt a tool call a memory warns about until the agent has seen the warning, a stop hook that checks real work got written down, confirmed deletes, scoped tokens, a vault that keeps secrets out of the context |
+| **Coordination** | How agents work together | The agent board, a central brain every machine can share, crew mates with a commons of their own, warm minions for subagents |
+
+The same product, by the names its parts go by:
+
+| Part | What it is |
+|------|------------|
+| **Brain** | The memory engine: storage, the relation graph, search, scoring, context (`memory_*` tools) |
+| **X-ray** | Static code understanding (`code_xray`, from the bundled [`gingugu-xray`](https://github.com/gingugu/gingugu-xray) package) |
+| **Dream** | The dream pass over the relation graph (`memory_dream`): it proposes links, tags and pins; you accept or reject |
+| **Guard** | The hooks and gates that govern behaviour: session contract, tripwires, stop hook, confirmed deletes, and the credential vault |
+| **Crew** | Agents working together: the board, `gingugu serve`, `gingugu crew`, `gingugu promote` |
+| **Explorer** | The read-only Memory Explorer UI (`gingugu ui`) |
+
+The tools work in any MCP client. The hooks (session contract, involuntary
+recall, tripwires, stop hook, X-ray on read and edit) are wired for Claude
+Code; Windsurf, Cursor and Cline get the memory protocol as a rules file.
 
 Memory comes in three layers, loaded in this order: **crow**, shared across
 every project (your rules, preferences, lessons); an optional **persona**, one
