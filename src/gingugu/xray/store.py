@@ -19,9 +19,8 @@ import json
 import sqlite3
 import uuid
 
-from .. import grants
-from ..models import utcnow_iso
-from . import rank, validate
+from . import host, rank, validate
+from .util import utcnow_iso
 from .validate import DELIBERATE, XrayStoreError
 
 __all__ = ["KEEP", "XrayStoreError", "blast", "find", "importers", "ingest", "overview"]
@@ -89,7 +88,7 @@ def ingest(conn: sqlite3.Connection, namespace_id: str, payload, *, replace: boo
     ``replace`` (an explicit refresh) swaps a stored snapshot whose graph differs
     from this one: the fingerprint is the client's claim, the graph digest is not.
     """
-    grants.require_write_id(namespace_id, "this namespace's X-ray")
+    host.require_write(namespace_id, "this namespace's X-ray")
     v = validate.payload(payload)
     found = _row(conn, namespace_id, v["fingerprint"])
     if found is not None and not (replace and found["graph_digest"] != v["graph_digest"]):
@@ -146,7 +145,7 @@ def find(
     conn: sqlite3.Connection, namespace_id: str, fingerprint: str | None = None
 ) -> dict | None:
     """A snapshot's metadata by fingerprint, or the namespace's most recently used."""
-    if not grants.can_read_id(namespace_id):
+    if not host.can_read(namespace_id):
         return None
     row = _row(conn, namespace_id, fingerprint)
     if row is None:
@@ -157,7 +156,7 @@ def find(
 
 def _snapshot(conn, snapshot_id: str) -> sqlite3.Row:
     row = conn.execute("SELECT * FROM xray_snapshots WHERE id = ?", (snapshot_id,)).fetchone()
-    if row is None or not grants.can_read_id(row["namespace_id"]):
+    if row is None or not host.can_read(row["namespace_id"]):
         raise XrayStoreError(f"unknown snapshot {snapshot_id!r}")
     return row
 

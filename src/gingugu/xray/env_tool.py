@@ -144,14 +144,14 @@ def answer(
     session_id: str | None = None,
 ) -> dict:
     """The env vars the named files read and set, or (no files) every name."""
-    from ..config import load_config
+    from . import host
 
     if not env_map.enabled():
         raise ValueError("the env map is off (MEMORY_XRAY_ENV)")
     repo = local.root(path)
     named = local.file_list(files)
     rel = [p for p in local.seeds(named, repo) if p] if named else None
-    m = env_map.read(repo, load_config().db_path.parent / "hook-sessions")
+    m = env_map.read(repo, host.state_dir())
     data = {"files": [_file(m, p) for p in rel]} if rel else _names(m, limit)
     data["unread"] = [_safe(p) for p in m.unread[:MAX_LOCS]]
     return {"ok": True, **data, "text": render(data, repo.name), "caveat": CAVEAT}

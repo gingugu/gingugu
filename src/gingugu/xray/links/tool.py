@@ -172,14 +172,14 @@ def answer(
     session_id: str | None = None,
 ) -> dict:
     """The links of the checkout at ``path``; with ``files``, of those files."""
-    from ...config import load_config
+    from .. import host
 
     if not enabled():
         raise ValueError("cross-repo links are off (MEMORY_XRAY_LINKS)")
     repo = local.root(path)
     named = local.file_list(files)
     rel = [p for p in local.seeds(named, repo) if p] if named else None
-    state = load_config().db_path.parent / "hook-sessions"
+    state = host.state_dir()
     eco = index.read(repo, state, budget_s=LINKS_BUDGET_S)
     res = join.join(eco.repos)
     _leave_summaries(eco, res, state)
@@ -197,8 +197,7 @@ def warm(path: str | None = None) -> dict:
     them. ``path``: any checkout to start from (default: the first under the roots)."""
     import time as _time
 
-    from ...config import load_config
-    from .. import repo_id
+    from .. import host, repo_id
 
     if not enabled():
         raise ValueError("cross-repo links are off (MEMORY_XRAY_LINKS)")
@@ -211,7 +210,7 @@ def warm(path: str | None = None) -> dict:
         if not starts:
             return {"ok": True, "repos": 0, "seconds": 0.0, "text": "no checkouts under the roots"}
         repo = starts[0]
-    state = load_config().db_path.parent / "hook-sessions"
+    state = host.state_dir()
     t = _time.monotonic()
     eco = index.read(repo, state, budget_s=WARM_BUDGET_S)
     res = join.join(eco.repos)

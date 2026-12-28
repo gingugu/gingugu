@@ -19,6 +19,7 @@ from typing import NamedTuple
 from . import extract, local, rank
 from . import symbols as _sym
 from .scan import XrayError
+from .util import safe_session
 
 _STATE_TTL_SECONDS = 7 * 24 * 3600
 # Past every hook timeout (doorway 10s, settings 15s): a build marker this old was killed.
@@ -141,8 +142,6 @@ def resolve_file(raw: str, cwd: object) -> tuple[Path, str] | None:
 
 def claim_path(state_dir: Path, prefix: str, session_id: str, root: Path, key: str = "") -> Path:
     """One file per claim: ``<prefix>-<session>/<digest of repo and key>``."""
-    from ..subagent_hook import safe_session
-
     name = hashlib.sha256(f"{root}\0{key}".encode()).hexdigest()[:32]
     return state_dir / f"{prefix}-{safe_session(session_id)}" / name
 

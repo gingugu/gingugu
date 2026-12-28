@@ -82,13 +82,13 @@ def _page(data: dict, n: int) -> dict:
 def answer(path: str | None, rev_range: str | None, limit: int = 20) -> dict:
     """Drift over ``rev_range``. Raises ``ValueError`` for a missing or unsafe
     range and ``XrayError`` for an unknown ref."""
-    from ..config import load_config
+    from . import host
 
     if not rev_range:
         raise ValueError("range is required for drift, e.g. main..HEAD or HEAD")
     root = local.root(path)
     base, head = _resolve(root, rev_range)
-    state = load_config().db_path.parent / "hook-sessions"
+    state = host.state_dir()
     cache = state / f"xray-drift-parse-{hook_common._digest(root)}.json"
     old = drift.snapshot(root, base, cache)
     new = drift.snapshot(root, head, cache)

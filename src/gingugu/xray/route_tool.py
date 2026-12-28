@@ -199,14 +199,14 @@ def answer(
     session_id: str | None = None,
 ) -> dict:
     """The routes the named files serve and call, or (no files) every route."""
-    from ..config import load_config
+    from . import host
 
     if not route_map.enabled():
         raise ValueError("the route map is off (MEMORY_XRAY_ROUTES)")
     repo = local.root(path)
     named = local.file_list(files)
     rel = [p for p in local.seeds(named, repo) if p] if named else None
-    state = load_config().db_path.parent / "hook-sessions"
+    state = host.state_dir()
     m = route_map.read(repo, state, session_id=session_id)
     cap = min(max(0, limit), MAX_LIMIT)
     data = {"files": [_file(m, p, cap) for p in rel[:MAX_FILES]]} if rel else _repo(m, limit)

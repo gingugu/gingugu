@@ -23,6 +23,8 @@ import threading
 from importlib import metadata
 from pathlib import Path
 
+from . import host
+
 FORMAT = 1
 # Past this the cache costs more to read on every miss than it saves: a repo of
 # tiny import-only files serialises to more than its sources. Not written then.
@@ -41,11 +43,9 @@ def slot(ext: str, data: bytes) -> str:
 
 
 def header(extractor_version: int) -> dict:
-    import gingugu  # read at call time: an upgrade in a long-lived process must show
-
     return {
         "format": FORMAT,
-        "gingugu": gingugu.__version__,
+        "gingugu": host.version(),  # read at call time: an upgrade must show
         "python": f"{sys.version_info.major}.{sys.version_info.minor}",
         "extractor": extractor_version,
         "parsers": {name: _version(name) for name in _PARSERS},
