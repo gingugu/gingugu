@@ -17,7 +17,8 @@ from gingugu import xray_host
 
 
 def test_gingugu_keeps_no_copy_of_xray():
-    assert not (Path(gingugu.__file__).parent / "xray").exists()
+    # by source file: a stale ``__pycache__`` folder is not a copy
+    assert not list((Path(gingugu.__file__).parent / "xray").rglob("*.py"))
 
 
 @pytest.mark.parametrize("name", host.__all__)
