@@ -4,7 +4,7 @@ Every fact here was verified by hand on 2026-12-17 (git grep, reading the code),
 during the dead-code scan that found X-ray getting them wrong. A check reads only
 the collected metrics, so an old run can be re-scored against a newer key.
 
-Some code ``key.json`` names is dead on purpose and stays: the three ``dead``
+Some code ``key.json`` names is dead on purpose and stays: the two ``dead``
 entries are the fixtures ``unused`` must find. Never name them in a code file.
 """
 
@@ -26,6 +26,8 @@ _MAYBE_EXTERNAL = _KEY["maybe_external"]
 # 2026-12-18 retest (memories a88b51c0, 40cd3b69): value flow, re-exports, escape, rest routes.
 # POST /token/release is a true zero: DerivedTokens.release pops an in-memory dict under a
 # lock - no IO, no catalogued sink - so it sits in true_zero, not factory_routes.
+# /hook/scars sits there too since X-ray moved to gingugu-xray: its one query runs in
+# ``gingugu_xray.scar_query``, and X-ray does not read into an installed dependency.
 _ESCAPES_AT, _BOUND, _FACTORY = _KEY["escapes_at"], _KEY["bound_routes"], _KEY["factory_routes"]
 _TRUE_ZERO, _CLASS_VALUE, _REEXPORT = (
     _KEY["true_zero"],

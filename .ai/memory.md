@@ -301,7 +301,7 @@ bar x margin x lexical vs `search()` top-1 behind a score or lead cutoff, both t
 [--out FILE] [--compare FILE] [--rescore]` runs every `code_xray` answer in-process on a checkout
 and scores it against hand-verified facts about this repo (the facts are `key.json`, scored by `checks.py`; `metrics.py` collects
 counts, flagged names and response sizes). Baseline at d53f76d, committed in
-`bench/xray/runs/baseline-d53f76d.json`: 1/20; after the X-ray self-test fixes: 21/21.
+`bench/xray/runs/baseline-d53f76d.json`: 1/20; after the X-ray self-test fixes: 21/21. The key has since grown to 28 checks; 25/28 on 2026-12-27, before and after X-ray moved to `gingugu-xray` (V3, V5, U5 fail).
 
 ---
 

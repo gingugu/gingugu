@@ -2008,6 +2008,8 @@ expired mid-stream keeps getting pings until it reconnects. `limit` is capped
 at 200.
 
 ### `code_xray`
+> X-ray's code lives in the [`gingugu-xray`](https://github.com/gingugu/gingugu-xray) package (`gingugu_xray/`), which gingugu depends on. Every `xray/<module>` in this document names a module of that package; the `code_xray` tool, the hooks and the snapshot tables stay in gingugu.
+
 Codebase X-ray for a Python, TypeScript/JavaScript, Go or Terraform repository (one
 adapter per language in `xray/lang/`: Python on `ast`, Terraform on a small
 hand-rolled `.tf` parse (`terraform.py`, `terraform_parse.py`, `terraform_lambda.py`), the rest on tree-sitter

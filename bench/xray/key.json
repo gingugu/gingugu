@@ -68,7 +68,6 @@
  ],
  "dead": [
   "src/gingugu/serve.py::BearerAuthMiddleware._grant_for",
-  "src/gingugu/xray/resolve.py::file_edges",
   "src/gingugu/bootstrap/settings.py::_has_command"
  ],
  "test_only_defs": [
@@ -94,8 +93,7 @@
   "/hook/tripwires": "_run_tripwires",
   "/hook/trip": "_run_trip",
   "/hook/warmup": "_run_warmup",
-  "/hook/inbox": "_run_inbox",
-  "/hook/scars": "_run_scars"
+  "/hook/inbox": "_run_inbox"
  },
  "factory_routes": [
   "POST /token/derive",
@@ -104,7 +102,8 @@
  "true_zero": [
   "http OPTIONS (route not literal) src/gingugu/webui.py",
   "main __main__ .claude/hooks/session_start.py",
-  "http POST /token/release src/gingugu/serve.py"
+  "http POST /token/release src/gingugu/serve.py",
+  "http /hook/scars src/gingugu/serve_hooks.py"
  ],
  "class_value_entry": [
   "main __main__ ui/api.py",
