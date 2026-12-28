@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [0.70.0] - 2026-12-27
+
 ### Changed
 
 - **Codebase X-ray lives in its own package, `gingugu-xray`.** Installing or
