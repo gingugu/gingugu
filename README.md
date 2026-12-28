@@ -302,7 +302,7 @@ fall back to BM25-only.
 <details>
 <summary><strong>Is this ready to use?</strong></summary>
 
-Usable today for local personal workflows. 5,300+ tests passing covering
+Usable today for local personal workflows. 6,700+ tests passing (4,500+ here, 2,200+ in `gingugu-xray`) covering
 storage, search, migrations, concurrency, credentials, hooks, the board, and
 the X-ray.
 Hardened against adversarial input and write contention. WAL mode for
@@ -432,7 +432,7 @@ uv run gingugu  # or pip install -e .
 
 </details>
 
-> **Usable today.** 24 MCP tools live. 5,300+ tests passing. Dogfooded daily in
+> **Usable today.** 24 MCP tools live. 6,700+ tests passing across gingugu and `gingugu-xray`. Dogfooded daily in
 > Claude Code and Windsurf — this repo's own memories live in a Gingugu
 > database. Early and seeking broader real-world validation.
 
