@@ -1,7 +1,7 @@
 [project]
 name = "gingugu"
 version = "0.70.0"
-description = "A local, persistent memory system for AI coding assistants — an MCP server with a real long-term brain."
+description = "The brain your coding agents share — a local, deterministic MCP server for memory, code understanding, guardrails, and agent coordination."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Gingugu is a **Python MCP server** using **SQLite + FTS5** for persistent, structured, searchable long-term memory. It works with any MCP client — Windsurf, Claude Code, Claude Desktop, Cursor, Cline, and friends.
+Gingugu is the brain your coding agents share: a **Python MCP server** using **SQLite + FTS5** for persistent, structured, searchable memory, with code understanding, guardrails and agent coordination built on it. It works with any MCP client — Windsurf, Claude Code, Claude Desktop, Cursor, Cline, and friends.
 
 Two transports ship. **stdio** is the default (`gingugu`): the client spawns the
 server as a child process, and the brain stays entirely on one machine.

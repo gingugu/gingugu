@@ -1,6 +1,6 @@
 # gingugu
 
-> A local MCP server that gives AI coding assistants persistent, structured, searchable long-term memory. One SQLite file, no cloud, no telemetry.
+> The brain your coding agents share. A local MCP server: persistent memory, code understanding (X-ray), guardrails (hooks, tripwires) and agent coordination (board, central brain). One SQLite file, no cloud, no telemetry. Deterministic rules, not an LLM, decide how memories rank.
 
 ---
 
@@ -10,7 +10,7 @@
   **streamable HTTP** via `gingugu serve` (Bearer-token auth: the owner token has full
   access; per-client scoped tokens carry per-namespace read/write grants) for a
   hosted/central instance — that any MCP client (Claude Code, Claude Desktop, Cursor, Windsurf,
-  Cline, …) can use as long-term memory.
+  Cline, …) can use as the brain its agents share.
 - Stores memories in a single local **SQLite** database (FTS5 full-text +
   semantic embeddings) at the platform data dir — never inside the repo.
 - Organizes memory in **three layers**: a shared `crow` namespace (the user's
@@ -19,8 +19,10 @@
   repo. Loaded in that order.
 - Models memory as a **graph** — memories link via typed relations, and recall
   uses spreading activation to wake related context.
-- **Never forgets**: dormancy is a resting signal, not deletion. Only explicit
-  `memory_forget` removes anything.
+- **Never forgets**: dormancy is a resting signal, not deletion. Nothing is removed
+  on its own: only a confirmed destructive call does (`memory_forget` hard delete,
+  `memory_consolidate(keep_originals=False)`, a cascading `memory_namespaces` delete,
+  a `memory_import` that overwrites).
 - Ships a **Memory Explorer** web UI (`ui/`) for browsing the graph and stats,
   backed by a read-only observer API (`ui_api/`) that serves either the local DB
   (`gingugu ui`) or a remote brain (`/ui/api/*` on `gingugu serve`, owner tokens only).

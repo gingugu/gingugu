@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Gingugu is described as what it is: the brain your coding agents share.**
+  The README, package description and `gingugu --help` now open with "The brain
+  your coding agents share. One brain. Every agent. Every session." and organise
+  the product around five pillars (Memory, Understanding, Experience, Governance,
+  Coordination) and six named parts (Brain, X-ray, Dream, Guard, Crew, Explorer).
+  Wording only: no tool, command, package or behaviour changes.
+
 ---
 
 ## [0.70.0] - 2026-12-27

@@ -2,9 +2,26 @@
 
 ## What it is
 
-Long-term memory for AI coding assistants, delivered as a local MCP server.
-The promise: **your AI never forgets** — context, decisions, and lessons persist
-across sessions, repos, and tools, in one local SQLite file you own.
+**The brain your coding agents share**, delivered as a local MCP server.
+One brain. Every agent. Every session. Gingugu runs locally; deterministic
+rules, not an LLM, decide how memories rank.
+
+Positioning (2026-12-28): memory is the foundation and one of five pillars.
+
+| Pillar | Covers | Parts |
+|---|---|---|
+| Memory | What an agent knows | Brain: typed memories, relation graph, hybrid search, context |
+| Understanding | What it understands about the code | X-ray (`code_xray`, the `gingugu-xray` package) |
+| Experience | What past work taught it | Scar tissue (memories that name a file arrive when it is read), supersession, claims, Dream (`memory_dream`: proposes edges, clusters and core pins only) |
+| Governance | How it behaves | Guard: session contract, tripwires, stop hook (Claude Code hooks); confirmed deletes, scoped tokens, vault |
+| Coordination | How agents work together | Crew: board, `gingugu serve`, `gingugu crew`, `gingugu promote`, warm minions |
+
+Named parts used in public copy: **Brain, X-ray, Dream, Guard, Crew, Explorer**.
+These are names for existing parts of one product, not separate packages (X-ray
+alone is its own package). Public copy names no other product.
+
+The promise still holds: **your AI never forgets** — context, decisions, and
+lessons persist across sessions, repos, and tools, in one local SQLite file you own.
 
 ## Who it's for
 
@@ -129,7 +146,7 @@ Gingugu instance serves Windsurf and Claude Code against one DB.
 ## Principles
 
 - **Local-first, private.** No cloud, no telemetry, no accounts. One SQLite file.
-- **Never forget.** Dormancy is rest, not deletion. Only explicit forget removes.
+- **Never forget.** Dormancy is rest, not deletion. Nothing is removed on its own; only a confirmed destructive call removes (hard forget, consolidate without originals, namespace delete, overwriting import).
 - **Three layers.** `crow` (the user's rules and cross-project lessons, shared by every persona), an optional persona namespace (`MEMORY_PERSONA`: the agent's own self), and project namespaces (repo facts).
 - **Graph over list.** Memories connect; recall spreads through the connections.
 - **Hints, not gates.** Surface merge/link candidates; suggestions are hints, never gates. Irreversible deletes are the user's own call, asked through the client - the gate is on the model, not the user.

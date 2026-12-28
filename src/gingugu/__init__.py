@@ -1,7 +1,9 @@
-"""Gingugu — a local, persistent memory system for AI coding assistants.
+"""Gingugu — the brain your coding agents share.
 
-An MCP server backed by SQLite + FTS5 that gives an AI partner a real
-long-term brain: structured, searchable, namespace-scoped memory.
+A local MCP server backed by SQLite + FTS5: structured, searchable,
+namespace-scoped memory, plus the code understanding, guardrails, and
+agent coordination built on it. Deterministic rules, not an LLM, decide
+how memories rank.
 """
 
 from importlib.metadata import PackageNotFoundError

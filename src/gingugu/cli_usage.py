@@ -1,7 +1,7 @@
 """The top-level ``gingugu --help`` text, kept apart so ``server`` stays small."""
 
 USAGE = """\
-gingugu — persistent long-term memory for AI coding assistants (MCP server)
+gingugu — the brain your coding agents share (local MCP server)
 
 Usage:
   gingugu                      Run the MCP server over stdio (default transport
