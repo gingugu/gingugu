@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Token changes take turns.** `gingugu token`, `gingugu crew` and an SSH mint
+  each read the token file, change it and replace it. They now hold an OS lock
+  (`<db-dir>/serve_tokens.json.lock`) while they do, so a revoke that lands in
+  the middle of a rotation always sticks. A command that cannot get the lock
+  within 10 seconds says so and changes nothing.
+- **The Memory Explorer cannot be framed.** Every response from `gingugu ui`
+  (and the page Vite serves under `--dev`) forbids framing and content
+  sniffing; the server's own responses carry
+  `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`,
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and
+  `Cross-Origin-Resource-Policy: same-origin`.
+- **CI and release actions are pinned to commit hashes**, with Dependabot
+  proposing updates, so a moved tag cannot change what builds a release.
+
 ---
 
 ## [0.70.1] - 2026-12-28

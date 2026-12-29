@@ -1,0 +1,11 @@
+# Workflows pin every action to a commit hash, so a moved tag cannot change what
+# runs. Dependabot proposes the next hash (and keeps the version comment in step).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

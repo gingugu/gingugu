@@ -90,9 +90,27 @@ def resolve_static_path(dist: Path, url_path: str) -> Path | None:
     return index if index.is_file() else None
 
 
+# On every response. The port has no auth and is reachable by any page the
+# browser has open: none may frame it (clickjacking), load it as a subresource,
+# or have a JSON body sniffed into something else; and a link out of a memory
+# never tells the far side where it was clicked.
+_HEADERS = (
+    ("X-Frame-Options", "DENY"),
+    ("Content-Security-Policy", "frame-ancestors 'none'"),
+    ("X-Content-Type-Options", "nosniff"),
+    ("Referrer-Policy", "no-referrer"),
+    ("Cross-Origin-Resource-Policy", "same-origin"),
+)
+
+
 class Handler(BaseHTTPRequestHandler):
     dist_dir: Path | None = None
     serve_static: bool = False
+
+    def end_headers(self) -> None:
+        for name, value in _HEADERS:
+            self.send_header(name, value)
+        super().end_headers()
 
     def _send_json(self, status: int, obj: dict) -> None:
         body = json.dumps(obj).encode()
