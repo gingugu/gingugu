@@ -54,7 +54,7 @@ AI client (Claude Code / Cursor / Windsurf / …)
 3. **Core** - `storage`, `search`, `embeddings`, `embedding_text`, `chunking`,
    `context`, `relations`, `consolidation`, `decay`, `stats`, `namespaces`,
    `portability`, `capability`, `grants` (the per-call grant every chokepoint
-   consults), `serve_tokens`, `tripwire` (the memory-tripwire decision half of the `PreToolUse` hook; its other half is
+   consults), `serve_tokens`, `token_lock` (the OS lock its writers hold), `tripwire` (the memory-tripwire decision half of the `PreToolUse` hook; its other half is
    `xray/edit_hook`; see Key Decisions), `post_tool_hook` (`gingugu hook read` / `gingugu hook bash` / `gingugu hook edit`, the `PostToolUse` entry; hands off to `xray/read_hook`, `xray/edit_note`, or for Bash `xray/ledger` then `xray/bash_hook`), `checkout_guard` (denies moves of a shared primary checkout from `gingugu hook tool`), `board` + `board_events` (the agent board store and its
    `subscriptions/listen` bus; see Key Decisions), `board_delivery` (the post/reply
    delivery receipt: can the recipient persona's known clients read the namespace; a name never seen on the board gets `known: false`), `board_names` (persona names match without case: the spelling on record),
@@ -1951,7 +1951,9 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   header (403 otherwise, against DNS rebinding); unknown `/api` routes 404 from
   an allowlist *before* anything is forwarded (httpx2 resolves `..`, so a
   non-allowlisted path could otherwise make the forwarder a confused deputy);
-  no origin is granted CORS (Vite proxies `/api` in dev). Anything that can reach
+  no origin is granted CORS (Vite proxies `/api` in dev); every response forbids
+  framing and content sniffing (`webui._HEADERS`, and `ui/vite.config.ts` for the
+  dev page). Anything that can reach
   the port can read the brain, the remote one in remote mode, so this is a
   single-user-machine tool by design.
 - **Never-forget over decay.** Biological-style decay was removed because the

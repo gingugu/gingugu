@@ -1542,7 +1542,8 @@ and the view updates itself as the brain changes.
 The Explorer is a read-only observer: it opens the database read-only and does
 not count as a recall, so looking at your brain never changes it. `--host` must
 be a loopback address (anything else is refused), and the server only answers
-requests addressed to a loopback host name. Nothing on the page authenticates,
+requests addressed to a loopback host name. No other site can put the page in a
+frame. Nothing on the page authenticates,
 so anything that can reach the port can read the brain, which makes this a
 single-user-machine tool.
 

@@ -2794,7 +2794,9 @@ gingugu token revoke laptop-2                              # effective on the ne
 
 A grant maps namespace names to `read` or `write`; `*` matches any namespace
 (`*=read,scratch=write`). Only SHA-256 hashes are stored, in
-`<db-dir>/serve_tokens.json` (0600, atomic replace).
+`<db-dir>/serve_tokens.json` (0600, atomic replace). Every command that changes
+the file holds an OS lock on `serve_tokens.json.lock` while it reads, changes and
+replaces it, so two commands at once take turns.
 
 The auth middleware attaches the resolved grant to the request, the tool wrapper
 binds it for the call, and the store enforces it at its chokepoints (namespace
@@ -2893,6 +2895,7 @@ src/gingugu/
 ├── serve.py                # gingugu serve: streamable HTTP + Bearer auth + /healthz + POST /token/derive and /token/release + TLS; build_app
 ├── serve_tls.py            # serve's TLS: auto (https off loopback) / on / off, generated self-signed leaf or your own
 ├── serve_tokens.py         # Serve tokens: hashed store, scoped + per-machine owner tokens
+├── token_lock.py           # One writer at a time for serve_tokens.json: an OS lock on a sibling .lock file
 ├── serve_derive.py         # POST /token/derive: owner or scoped token -> short-lived derived token (scoped: no wider); POST /token/release: a derived token ends itself
 ├── serve_hooks.py          # POST /hook/recall|tripwires|trip|warmup|inbox|scars: the brain's side of remote-mode hooks
 ├── derived_tokens.py       # Derived tokens: in-memory, hashed, TTL-bound; never on disk

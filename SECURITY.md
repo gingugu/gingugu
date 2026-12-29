@@ -27,10 +27,15 @@ within 7 days for anything exploitable.
 - **Credentials at rest.** Stored in your OS keychain (macOS Keychain,
   Windows Credential Manager, freedesktop Secret Service on Linux) via
   the `keyring` library. Never written to disk by Gingugu in plaintext.
-- **Localhost-only UI API.** Binds to `127.0.0.1`, with CORS restricted
-  to expected dev UI origins (not `*`). Localhost binding alone is not a
-  defense against malicious in-browser content, which is why CORS is
-  also constrained.
+- **Localhost-only UI API.** `gingugu ui` binds only to a loopback
+  address. Localhost binding alone is not a defense against malicious
+  in-browser content, so every request must also carry a loopback `Host`
+  (against DNS rebinding), no origin is granted CORS, and every response
+  forbids framing and content sniffing (`X-Frame-Options: DENY`,
+  `frame-ancestors 'none'`, `nosniff`).
+- **Token changes take turns.** Commands that change the serve-token file
+  hold an OS lock while they read, change and replace it, so a revoke
+  cannot be undone by a rotation running at the same moment.
 - **Concurrency safety.** WAL mode, busy timeout, and FTS sync triggers
   prevent corruption under contention from multiple local MCP processes.
 
@@ -96,6 +101,8 @@ DB file** before running consolidation or upgrades on data you care about.
 - We pin major versions in `pyproject.toml` and use a lockfile.
 - Releases are published via PyPI Trusted Publishing (GitHub OIDC) — no
   long-lived API tokens are stored in CI.
+- Every GitHub Action in CI and the release workflow is pinned to a commit
+  hash, so a moved tag cannot change what builds a release.
 - We do not yet run automated dependency vulnerability scanning. This is
   on the near-term roadmap.
 

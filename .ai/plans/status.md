@@ -1,6 +1,6 @@
 # Project Status
 
-_Last updated: 2026-12-28 (0.70.1 released; positioning: "The brain your coding agents share", `docs/rebrand-positioning`, local, unreleased; 0.70.0 released; X-ray is the `gingugu-xray` package, `feature/xray-package`, unreleased; X-ray reaches gingugu through one module, `feature/xray-host-seam`, unreleased; 0.69.0 released; X-ray precision rounds, `feature/xray-precision`, unreleased; CI retries jobs GitHub never placed, `fix/macos-ci-retry`; X-ray records cleared at compaction, #261, unreleased; hook fixes for subfolder sessions and compaction, #260, unreleased; 0.68.0 released; claims close themselves, `feature/claims-self-close`, unreleased; RELEASED in 0.68.0; 0.67.0 released: `memory_store(resume=True)` + half-tagged resume warning; 0.66.0 released; prompt hook recalls through search() with a 0.836 score bar and retrieval rebuild #4 (phrase promotion, question words, bm25 weights), both in 0.66.0; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
+_Last updated: 2026-12-29 (security hardening: token-file lock, Explorer headers, pinned actions, `fix/security-hardening`, unreleased; 0.70.1 released; positioning: "The brain your coding agents share", `docs/rebrand-positioning`, local, unreleased; 0.70.0 released; X-ray is the `gingugu-xray` package, `feature/xray-package`, unreleased; X-ray reaches gingugu through one module, `feature/xray-host-seam`, unreleased; 0.69.0 released; X-ray precision rounds, `feature/xray-precision`, unreleased; CI retries jobs GitHub never placed, `fix/macos-ci-retry`; X-ray records cleared at compaction, #261, unreleased; hook fixes for subfolder sessions and compaction, #260, unreleased; 0.68.0 released; claims close themselves, `feature/claims-self-close`, unreleased; RELEASED in 0.68.0; 0.67.0 released: `memory_store(resume=True)` + half-tagged resume warning; 0.66.0 released; prompt hook recalls through search() with a 0.836 score bar and retrieval rebuild #4 (phrase promotion, question words, bm25 weights), both in 0.66.0; 0.65.0 released; X-ray self-test: `unused`, `importers`, `summary`, overview `test_only`; inherited and field calls, constant and table routes, script-dir imports; env, tables, deps and entry fixes + the `bench/xray` harness; FTS query drops filler words; rebuild: RRF fusion k=10 / semantic 0.75; vectorized cosine scans)_
 
 ## In Flight
 
@@ -940,6 +940,18 @@ mid-capture; `overview.top` and the payload's `skipped` are bounded but not
 paged; a git `core.fsmonitor`-style check for other config that runs code.
 
 ## Recently Completed
+
+**Security hardening: token-file lock, Explorer headers, pinned actions (2026-12-29, `fix/security-hardening`, unreleased).**
+`token_lock.py` holds an OS lock (`flock`; a byte-range lock on Windows) on `<db-dir>/serve_tokens.json.lock`
+around every `TokenStore` writer (`add`, `rotate_crew`, `add_owner`, `revoke`, via `@token_lock.exclusive`), so a
+revoke and a rotation in two processes take turns; 10s wait, then a `ValueError` the CLIs already report.
+`webui.Handler.end_headers` adds `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`,
+`Referrer-Policy: no-referrer` and `Cross-Origin-Resource-Policy: same-origin` to every response of `gingugu ui`'s own
+server; under `--dev` the page comes from Vite, which sends the framing, sniffing and referrer headers itself
+(`ui/vite.config.ts`). Lock errors name no path (an SSH mint prints them to a crew mate), and a directory that
+cannot take file locks is reported as that, at once.
+Every workflow action is pinned to a commit hash; `.github/dependabot.yml` keeps the pins current. Tests:
+`tests/test_serve_tokens_lock.py`, `tests/test_webui_headers.py`. No migration, no tool-surface change.
 
 **X7d routes, cross-file mounts and the surface hook line (2026-11-10, #195; RELEASED in 0.50.0).**
 Follow-on to the attack-surface map below. Every entry carries `method` and `route` (`xray/surface_route.py`;
