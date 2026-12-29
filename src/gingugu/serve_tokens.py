@@ -25,6 +25,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from . import token_lock
 from .config import load_config
 from .grant_spec import parse_grant_spec  # noqa: F401 - re-exported
 from .grants import WRITE, Grant
@@ -117,6 +118,7 @@ class TokenStore:
 
     # --- public API ----------------------------------------------------------
 
+    @token_lock.exclusive
     def add(self, name: str, namespaces: dict[str, str], *, crew: bool = False) -> str:
         """Create a token for ``name``; returns the plaintext, shown once.
 
@@ -153,6 +155,7 @@ class TokenStore:
         self._write(entries)
         return token
 
+    @token_lock.exclusive
     def rotate_crew(self, name: str) -> str:
         """A fresh token for the crew mate ``name``, same grant, old one dead.
         Anything but an existing crew token is refused - never an owner."""
@@ -170,6 +173,7 @@ class TokenStore:
         self._write(entries)
         return token
 
+    @token_lock.exclusive
     def add_owner(self, name: str, replace: bool = False) -> str:
         """Create a named full-access (owner) token; returns the plaintext once.
 
@@ -215,6 +219,7 @@ class TokenStore:
             for e in self._load()
         ]
 
+    @token_lock.exclusive
     def revoke(self, name: str) -> bool:
         """Delete the token called ``name``; False if there was none.
 
