@@ -1,6 +1,6 @@
 [project]
 name = "gingugu"
-version = "0.71.0"
+version = "0.71.1"
 description = "The brain your coding agents share — a local, deterministic MCP server for memory, code understanding, guardrails, and agent coordination."
 readme = "README.md"
 license = { file = "LICENSE" }
