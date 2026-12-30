@@ -53,7 +53,7 @@ def _set_idle(path, delta: timedelta) -> None:
 # --- the heartbeat, installed by wrapping the decorator ----------------------
 
 
-async def test_every_tool_call_stamps_the_heartbeat(server, db_path) -> None:
+async def test_a_tool_call_stamps_the_heartbeat(server, db_path) -> None:
     _set_idle(db_path, timedelta(hours=5))
 
     await server.call_tool("memory_stats", {})

@@ -850,7 +850,9 @@ So `--if-idle` puts that judgment in the command:
 Each tick opens the database, reads one row, and exits in well under a second
 unless the brain has actually gone quiet - by default 20 minutes untouched
 (`MEMORY_DREAM_IDLE_MINUTES`, or `--if-idle=45` for a one-off). A skip exits 0,
-so your scheduler stays silent instead of mailing you every quarter hour.
+so your scheduler stays silent instead of mailing you every quarter hour. A
+`gingugu board watch` checking for mail does not count as use, so agents left
+watching the board overnight do not keep the pass waiting.
 
 On a machine whose brain is remote (`gingugu remote`), `gingugu dream` runs the
 pass on that brain through its `memory_dream` tool, never on a local file.

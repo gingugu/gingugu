@@ -1574,6 +1574,18 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   instrumented by the act of registering it, and it is stamped in a `finally`
   because a session spent hitting errors is still a session with a person in it.
 
+  **A board inbox read is not use (2026-12-30).** `activity.counts_as_use` exempts
+  exactly one call from the stamp: the `board` tool with `action="inbox"`. A
+  remote `gingugu board watch` re-reads its inbox every `REFRESH_S` (300 s), so
+  with the stamp one live watcher capped idleness at five minutes against a
+  twenty-minute gate, and the scheduled pass skipped every run (measured on the
+  brain host: stamps from `board_` exactly 300 s apart, overnight). A local watch
+  reads the database directly and never stamped, so the exemption makes the two
+  modes agree. Chosen over a marker sent by the watcher, which would leave every
+  watcher already deployed holding the gate shut until its machine upgraded, and
+  over a longer refresh, which board routing's grace window rules out. The match
+  is exact: any other board action, an unknown one, and every other tool stamp.
+
   **Unknown activity never reads as idle.** A missing or unparseable heartbeat
   means we have no evidence the user is away, and starting unattended work on
   no evidence is the failure the table exists to prevent.

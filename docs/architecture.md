@@ -131,7 +131,7 @@ graph LR
     L -->|writes only| P
     K --> H
     K --> J
-    C -->|stamps every tool call| Q
+    C -->|stamps every tool call but a board inbox read| Q
     C -->|records each query, and each fetch · update · relate · forget| T
     C -->|add · list · remove · test| W
     C -->|post · inbox · read · claim · done| BP
@@ -663,7 +663,7 @@ carry no knowledge, are not exported, and a store that lost them would lose
 nothing a person put there - which is why their migration lives in
 `migrations/runtime.py` rather than beside the content schema.
 
-**`activity` is the heartbeat**, stamped on every MCP tool call, and it exists
+**`activity` is the heartbeat**, stamped on every MCP tool call but a board inbox read, and it exists
 because a running server is not an active user: an editor holds the process
 open for hours whether or not anyone touches a memory. Deriving the same signal
 from existing tables does not work - reads land in `access_log`, writes in
@@ -681,7 +681,7 @@ instead of reasoning about orphaned file handles. Acquisition runs inside
 
 Both tables are pinned to a single row by `CHECK (id = 1)`. That makes the
 heartbeat an `UPDATE` on a known row - the cheapest write SQLite offers, paid
-on every tool call - and makes the lock impossible to hold twice however badly
+on nearly every tool call - and makes the lock impossible to hold twice however badly
 a caller misuses it.
 
 ---
@@ -1666,7 +1666,9 @@ the dream pass spans the whole brain, and a narrowed client cannot run it.
 "Quiet" means **nobody used the brain** - not "no process is running". Your
 editor keeps the MCP server alive all day whether or not you store anything,
 which is precisely when the pass should get its turn, so a one-row `activity`
-table is stamped by every tool call and the gate reads that. Two safeguards
+table is stamped by every tool call and the gate reads that. The one call that
+does not stamp is a board inbox read: `gingugu board watch` polls it on a timer
+all night, and mail being delivered is not someone at work. Two safeguards
 follow from the same table: an unknown or unreadable heartbeat never counts as
 idle, because no evidence that you left is not evidence that you left; and if
 you come back mid-run, the pass stops between passes and keeps whatever it

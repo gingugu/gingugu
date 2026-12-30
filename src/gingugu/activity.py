@@ -1,7 +1,8 @@
 """The activity heartbeat: when was this brain last actually used.
 
-One row, stamped by the MCP server on every tool call, read by the scheduled
-dream pass to decide whether to run at all.
+One row, stamped by the MCP server on every tool call but a board inbox read
+(``counts_as_use``), read by the scheduled dream pass to decide whether to run
+at all.
 
 The distinction that makes this table worth having: **a running server is not
 an active user.** An editor holds the MCP server open for eight hours whether
@@ -23,6 +24,25 @@ from datetime import UTC, datetime
 from .models import utcnow_iso
 
 logger = logging.getLogger(__name__)
+
+
+# Tool calls that are not a person (or an agent at work) reaching for the brain,
+# as (tool function name, action). Reading board mail is delivery: a remote
+# ``gingugu board watch`` re-reads its inbox on a timer all night, and a stamp
+# for each read held the brain "active" forever (measured 2026-12-30: stamps
+# from ``board_`` every 300 s, and the scheduled dream pass skipped every run).
+# A local watch reads the database directly and never stamped; this keeps the
+# two the same. Add to this set only what a timer does unattended.
+_NOT_USE = frozenset({("board_", "inbox")})
+
+
+def counts_as_use(tool: str, arguments: dict) -> bool:
+    """Is this tool call someone using the brain? Almost always yes.
+
+    Exact match on purpose: an action the board does not know, a missing one,
+    or one in another case is not the watch's poll, so it stamps like any call.
+    """
+    return (tool, arguments.get("action")) not in _NOT_USE
 
 
 def stamp(conn: sqlite3.Connection, source: str) -> None:
