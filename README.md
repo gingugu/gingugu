@@ -331,7 +331,8 @@ Usable today for local personal workflows. 6,700+ tests passing (4,500+ here, 2,
 storage, search, migrations, concurrency, credentials, hooks, the board, and
 the X-ray.
 Hardened against adversarial input and write contention. WAL mode for
-concurrency. CI matrix across Python 3.11–3.13 on Linux/macOS/Windows.
+concurrency. CI matrix across Python 3.11–3.13 on Linux and Windows; the macOS suite runs
+locally before every push.
 Dogfooded daily in this repo (the memories you see referenced in commits
 *are* Gingugu memories).
 

@@ -59,6 +59,17 @@ not a fact), then fix every confirmed line in this PR, before step 3. Drift is
 never listed as "noticed, not touched" in a PR body or a summary: it is fixed,
 or it was not drift.
 
+**Run the suite on macOS before the push.** CI covers Linux and Windows only
+while GitHub is short of arm64 macOS runners (actions/runner-images#15291), so
+the Mac you are on is the macOS check:
+
+```bash
+uv run --python 3.13 pytest -n auto
+```
+
+Green, on the commit you are about to push, and say so in the PR body's test
+status. When `ci.yml` has its `macos-latest` cell back, delete this paragraph.
+
 ### 3. Commit the docs updates
 
 Stage every file step 2 fixed - including anything under `docs/` - not just the

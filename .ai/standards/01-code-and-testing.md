@@ -122,12 +122,13 @@
 - **Integration tests** for end-to-end MCP flows (store → recall → context;
   store → relate → recall include_related).
 - Run `uv run pytest -n auto` green before opening a PR.
-- A CI job annotated "not acquired by Runner" never got a machine, usually macOS.
-  `rerun-unstarted.yml` re-runs it, up to 5 times, when nothing else in the run
-  failed; a run with a real failure is never retried, and a fork's PR needs a
-  person to re-run it
-- CI matrix: ubuntu/macos/windows × Python 3.11–3.13 — cross-platform claims must
-  be backed by green CI on all three OSes, not just local.
+- CI matrix: ubuntu × Python 3.11–3.13 and windows × 3.11. Linux and Windows
+  claims must be backed by green CI, not just local.
+- **macOS runs locally, before every push:** `uv run --python 3.13 pytest -n auto`
+  on an Apple Silicon Mac, green, and the PR body says so. CI has no macOS cell
+  while GitHub is short of arm64 macOS runners (actions/runner-images#15291);
+  the cell goes back into `ci.yml` when that issue is closed as resolved, and
+  this bullet goes with it.
 - **A test asserting current behavior is not evidence the behavior is right.**
   `test_reforce_over_our_own_file_makes_no_backup` asserted that `--force` wrote
   no backup over our own managed file, and stayed green across every release in
