@@ -12,7 +12,7 @@ files by directed PageRank, plus files no test or entry point reaches), "refresh
 a client-extracted graph; ``replace`` as refresh does), "brief" (a handoff: the changed
 files by rank plus their combined blast, for ``range`` such as main..HEAD, the named
 files, or the working tree; computed locally, nothing stored), "callers" (files: one
-Python, TS/JS or Go file; symbol: a function, class or ``Class.method`` in it;
+Python, TS/JS, Go or Rust file; symbol: a function, class or ``Class.method`` in it;
 returns its direct callers and everything that reaches it by call, a lower bound;
 computed locally),
 "history" (from git log: hotspots by churn x rank x authors, and files that change
@@ -40,7 +40,7 @@ used but defined nowhere here or dropped but still used first; computed locally)
 "deps" (files: the third-party packages each file imports and where each is declared;
 no files: every package, the ones imported but declared nowhere, dev dependencies
 that source imports, and declared-but-never-imported first; with symbol=<package>
-(optionally python:/npm:/go: prefixed; not with files): what that package reaches if
+(optionally python:/npm:/go:/rust: prefixed; not with files): what that package reaches if
 compromised - its carriers, importing files, the entry points that reach them and the
 sinks, env reads and tables inside; computed locally),
 "routes" (files: the HTTP routes each file serves with who in this repo calls each,

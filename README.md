@@ -161,7 +161,7 @@ its checkout of it; with none, it gets one line naming the
 `gingugu xray brief --range` to run in the repo. The same hooks add **scar tissue**: when
 an agent first reads a source file, or is stopped before a blind edit of one, the
 memories of the repo that name that file (the bugs, decisions and architecture notes it
-has cost before) arrive with it, top three by weight. In a Python, TypeScript/JavaScript or Go repo the X-ray also sees
+has cost before) arrive with it, top three by weight. In a Python, TypeScript/JavaScript, Go or Rust repo the X-ray also sees
 functions, not just files: the edit tripwire names the definitions an edit lands in
 and who calls them, a file read names its most-called definitions, and `code_xray`
 with `action: "callers"` lists one function's callers and everything that reaches it
@@ -198,10 +198,10 @@ module constant or a same-file wrapper counts; names only tests touch are counte
 `orders`, so it lists the files that query a table and the migration, schema file or model that
 defines it, with the tables defined nowhere here, dropped but still used, or used nowhere first.
 Columns and ORM use through model classes are out of scope (the import graph covers the latter).
-SQL in a Python, JS or Go comment is ignored, a table used only in the file that defines it is flagged `used only
+SQL in a Python, JS, Go or Rust comment is ignored, a table used only in the file that defines it is flagged `used only
 where defined`, and test-fixture tables are counted, not listed.
 `action: "deps"` (or `gingugu xray deps`) puts third-party packages on the map: it reads
-`pyproject.toml`, `requirements*.txt`, `package.json` and `go.mod`, and lists each package with where
+`pyproject.toml`, `requirements*.txt`, `package.json`, `go.mod` and `Cargo.toml`, and lists each package with where
 it is declared and which files import it, load-bearing first, with the packages imported but not
 declared, dev dependencies that source imports, and packages declared but imported nowhere on top.
 A package used without an import (a `package.json` script, a pytest plugin, a `[tool.x]` or
@@ -1193,13 +1193,13 @@ It installs:
   table defined nowhere here, or drops one other files use, says so. A file too big to
   read is named as unread, and while one exists no table is called defined nowhere
   ("not in the files read" instead). SQL keywords must be
-  UPPERCASE in code files, and a Python, JS or Go comment is ignored; a `.sql` file is read in any case. A table used
+  UPPERCASE in code files, and a Python, JS, Go or Rust comment is ignored; a `.sql` file is read in any case. A table used
   only in the file that defines it is flagged `used only where defined`; test-fixture tables are
   counted, not listed. Columns are not covered.
   `MEMORY_XRAY_TABLES=off` disables all of it.
   `code_xray deps` (and `gingugu xray deps`) is the third-party packages: from `pyproject.toml`
   (`[project.dependencies]`, optional-dependencies, dependency-groups), `requirements*.txt`,
-  `package.json` (dependencies, dev, peer, optional) and `go.mod` (`// indirect` kept apart) and the
+  `package.json` (dependencies, dev, peer, optional) `go.mod` (`// indirect` kept apart) and `Cargo.toml` (dev and build kept apart) and the
   checkout's git file list, each package with where it is declared, its importers and its source
   importers, flagged "not declared", "dev dependency, imported by source" or "declared, imported
   nowhere" and listed one-sided first, then load-bearing first. Python names match by PEP 503
@@ -1598,9 +1598,9 @@ Environment variables (all optional):
 | `MEMORY_XRAY_MAP` | `on` | Set `off` to disable the X-ray map on arrival in `gingugu hook read` (the repo map on a session's first Read/Grep/Glob of a repo, and each Read source file's importers and imports, once per session) |
 | `MEMORY_XRAY_HISTORY` | `on` | Set `off` to drop the `Changes with (no import):` line from the X-ray read neighbourhood: up to three files the read file changes with in git history though neither imports the other. The `code_xray` `history` action is unaffected |
 | `MEMORY_XRAY_DOCS` | `on` | Set `off` to drop the docs map: the `Docs citing the changed files:` and `Docs still citing a deleted or renamed file:` sections of the X-ray brief, the `code_xray` `docs` action, which then refuses, and the hook lines `Docs cite it` (a file's first read, the edit note, the Bash X-ray) and `Docs still cite it` (a file a command deleted). A doc cites a file only by a path that resolves to exactly one file; a sibling checkout's doc only by a repo-qualified path (`name/path` or `owner/name/path`), a GitHub link to this repo, or prose placing a path in it ("lives in owner/name, as path") |
-| `MEMORY_XRAY_ENV` | `on` | Set `off` to drop the env map: the `code_xray` `env` action, which then refuses, and the hook lines `Env: reads ...; sets ...` (a file's first read) and `Env: reads NAME, set nowhere in this repo` (the edit note). The map reads literal names in known read and set forms (Python, TS/JS, Go, shell, Dockerfile, YAML `env` blocks, Terraform `environment` blocks, `.env.example`-style templates), keeps names and line numbers only, and never opens a real dotenv file (`.env`, `.env.local`, `.envrc`, ...) |
+| `MEMORY_XRAY_ENV` | `on` | Set `off` to drop the env map: the `code_xray` `env` action, which then refuses, and the hook lines `Env: reads ...; sets ...` (a file's first read) and `Env: reads NAME, set nowhere in this repo` (the edit note). The map reads literal names in known read and set forms (Python, TS/JS, Go, Rust, shell, Dockerfile, YAML `env` blocks, Terraform `environment` blocks, `.env.example`-style templates), keeps names and line numbers only, and never opens a real dotenv file (`.env`, `.env.local`, `.envrc`, ...) |
 | `MEMORY_XRAY_TABLES` | `on` | Set `off` to drop the table map: the `code_xray` `tables` action, which then refuses, and the hook lines `Tables: defines ...; uses ...` (a file's first read) and the edit note's table lines (a table defined nowhere here, a definition other files use, a drop other files still use). The map reads `CREATE`/`DROP`/`ALTER TABLE`, SQLAlchemy `__tablename__`/`Table(...)`, Alembic `op.create_table`/`op.drop_table` and `FROM`/`JOIN`/`INTO`/`UPDATE` uses (UPPERCASE keywords in code files), and keeps names and line numbers only. The `db:<table>` sinks of `action: "surface"` come from the same map, so `off` drops those too |
-| `MEMORY_XRAY_DEPS` | `on` | Set `0`, `off` or `false` to drop the dependency map: the `code_xray` `deps` action, which then refuses, and its hook lines. It reads `pyproject.toml`, `requirements*.txt`, `package.json` and `go.mod`, the lockfiles (`uv.lock`, `package-lock.json`, `pnpm-lock.yaml`, `go.sum`) and the imports of the checkout's tracked source files, and keeps names and line numbers only |
+| `MEMORY_XRAY_DEPS` | `on` | Set `0`, `off` or `false` to drop the dependency map: the `code_xray` `deps` action, which then refuses, and its hook lines. It reads `pyproject.toml`, `requirements*.txt`, `package.json`, `go.mod` and `Cargo.toml`, the lockfiles (`uv.lock`, `package-lock.json`, `pnpm-lock.yaml`, `go.sum`, `Cargo.lock`) and the imports of the checkout's tracked source files, and keeps names and line numbers only |
 | `MEMORY_XRAY_SURFACE` | `on` | Set `off` to drop the hook lines of the attack-surface map: the read hook's `Surface: entry points here ...` and `Surface: sinks here reached from entry points ...`, and the edit note's reach lines. `code_xray` `surface` itself still answers |
 | `MEMORY_XRAY_BEYOND` | `on` | Set `off` to keep the attack-surface map inside the repo: calls into dependencies are not followed. `names` follows them but prints no other package's name, version, folder, file or line, only that a sink is reached beyond the repo |
 | `MEMORY_XRAY_ROUTES` | `on` | Set `off` to drop the route map: the `code_xray` `routes` action, which then refuses, the read hook's `Routes: serves ...; calls ...` line and the edit note's route lines (a call served nowhere here, a route no longer served that other files still call); the read line also marks a call served nowhere here, but only when the map is trustworthy. The map joins the routes the surface map finds to the calls that reach them; it keeps names and line numbers only |
