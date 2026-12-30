@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Codebase X-ray keeps the call graph of JavaScript whose values are defined
+  in terms of each other** (`a = b.m(); b = a.n()`, common in bundled code).
+  Such a file used to cost its whole package the call graph, so `surface`,
+  `callers` and `unused` saw nothing in it. Comes with `gingugu-xray` 0.2.1,
+  now the minimum (`gingugu-xray>=0.2.1,<0.3`). The X-ray graph cache rebuilds
+  once after the upgrade.
+
 ---
 
 ## [0.71.0] - 2026-12-29

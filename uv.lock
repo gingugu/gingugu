@@ -428,7 +428,7 @@ dev = [
 requires-dist = [
     { name = "anyio", specifier = ">=4.9" },
     { name = "fastembed", specifier = ">=0.4,<1" },
-    { name = "gingugu-xray", specifier = ">=0.2,<0.3" },
+    { name = "gingugu-xray", specifier = ">=0.2.1,<0.3" },
     { name = "httpx2", specifier = ">=2.10,<3" },
     { name = "keyring", specifier = ">=24.0,<26" },
     { name = "mcp", specifier = ">=2.3,<3" },
@@ -452,7 +452,7 @@ dev = [
 
 [[package]]
 name = "gingugu-xray"
-version = "0.2.0"
+version = "0.2.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "platformdirs" },
@@ -462,9 +462,9 @@ dependencies = [
     { name = "tree-sitter-rust" },
     { name = "tree-sitter-typescript" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a7/bb/59c1fd49f2c728293dbf4390b5d0f6bfbc22780235fc142e51a7fbf32774/gingugu_xray-0.2.0.tar.gz", hash = "sha256:181461e5ae8e65468a4d8e455bb62fb32ce6007ff21f101100eb772a07d84cbe", size = 856177, upload-time = "2026-12-30T04:18:27.798Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3b/49/6d17f34c31f8482f4a94df0452dfe318e80b19f26018273600ae3e324bf2/gingugu_xray-0.2.1.tar.gz", hash = "sha256:4cb7f8fcdff1d958dbba09c97892fab3aaf1c3af538421e6fe1f6422a7002e01", size = 857222, upload-time = "2026-12-30T05:31:05.936Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8e/43/922ee2f9bafe3d829a57879858b2a973ee6a777cc311e7a6c0022ce6920c/gingugu_xray-0.2.0-py3-none-any.whl", hash = "sha256:9b6040d26e5909a518a6fbf17c1e9524252e16f05639477f7c455a7e15491073", size = 613777, upload-time = "2026-12-30T04:18:26.096Z" },
+    { url = "https://files.pythonhosted.org/packages/52/b6/f977ead74167a28748ec0cdcac34a3a15643407a18dc9dca66c812bb52fc/gingugu_xray-0.2.1-py3-none-any.whl", hash = "sha256:e1d34cd933d1f328fd6ba20b903da0d79892f93e581993ccc1dfe4c4037a8d32", size = 613983, upload-time = "2026-12-30T05:31:04.239Z" },
 ]
 
 [[package]]

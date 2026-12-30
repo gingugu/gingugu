@@ -33,7 +33,7 @@ dependencies = [
     # gingugu supplies what it asks of its host (xray_host.py) and registers the
     # code_xray tool, the hooks and `gingugu xray` on top of it. It brings the
     # tree-sitter grammars: prebuilt wheels, pinned and hashed in uv.lock.
-    "gingugu-xray>=0.2,<0.3",
+    "gingugu-xray>=0.2.1,<0.3",
 ]
 
 [project.scripts]
