@@ -1,7 +1,7 @@
 """The ``code_xray`` tool description: what the agent reads to pick an action."""
 
-DOC = """X-ray a repository's import graph (Python, TypeScript/JavaScript, Go): what a
-change reaches, and what the code leans on. Use before editing a file to see its
+DOC = """X-ray a repository's import graph (Python, TypeScript/JavaScript, Go, Rust,
+Terraform): what a change reaches, and what the code leans on. Use before editing a file to see its
 dependents and the tests to run.
 
 Actions: "blast" (files: the files you are changing, comma-separated or a list;
@@ -50,8 +50,9 @@ calls served nowhere here first; computed locally),
 command, task, AWS Lambda handler, Go main - with the sinks it reaches through the
 call graph, command execution, eval, deserialisation, built SQL, file writes, secrets,
 network, DB tables, most dangerous first with the shortest path, then the sinks
-no entry reaches; files: only entries in them or reaching into them; computed
-locally), "variants" (the sibling checkouts that are flavours of this one - same
+no entry reaches; a call into a dependency is followed into its installed copy
+or sibling checkout and its sinks marked beyond; files: only entries in them or
+reaching into them; computed locally), "variants" (the sibling checkouts that are flavours of this one - same
 name minus the last -segment - and how far each has drifted: changed lines over
 lines across the files both track, the files that differ most, and the files only
 one side tracks; files: restrict the comparison; computed locally),

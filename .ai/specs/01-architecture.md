@@ -830,7 +830,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   `parse`). The scan reads every source and manifest once,
   under the same symlink / containment / size checks, and an adapter never
   touches the disk. *Python stays on `ast`* (the running interpreter's exact
-  grammar); TypeScript/JavaScript and Go parse with **tree-sitter** from pinned
+  grammar); TypeScript/JavaScript, Go and Rust parse with **tree-sitter** from pinned
   grammar wheels, imported lazily so a Python-only repo never loads a parser.
   Rejected: tree-sitter-language-pack (downloads native parsers on first use,
   no documented integrity check), SCIP (needs a working build, i.e. runs the

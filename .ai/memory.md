@@ -41,7 +41,7 @@
   clients and auth) + **anyio** for the remote-mode proxy and the hooks; **psutil** for
   the hooks to find their client's servers
 - **SQLite + FTS5** (WAL mode); semantic embeddings for hybrid retrieval
-- **gingugu-xray** (`gingugu-xray>=0.1,<0.2`, repository `gingugu/gingugu-xray`): Codebase X-ray, a gingugu
+- **gingugu-xray** (`gingugu-xray>=0.2,<0.3`, repository `gingugu/gingugu-xray`): Codebase X-ray, a gingugu
   add-on in its own package. It brings **tree-sitter** (`tree-sitter` + the `-javascript`, `-typescript`,
   `-go` grammar wheels, pinned in `uv.lock`) for its non-Python adapters; Python uses `ast`
 - **platformdirs** for the cross-platform DB path
@@ -321,7 +321,7 @@ counts, flagged names and response sizes). Baseline at d53f76d, committed in
   triggers that stop a matching tool call once, with the memory as the reason.
   The `PreToolUse` hook (`gingugu hook tool`) reads them; `test` is a dry run
 - **Codebase X-ray:** `code_xray` (`blast` / `overview` / `refresh` / `ingest` / `brief` / `callers` / `history` / `blindspots` / `docs` / `links` / `env` / `tables` / `deps` / `routes` / `surface` / `variants` / `drift` / `importers` / `unused`; `summary=True` on any of them, `overview` also reports `test_only`) -
-  a repo's import graph (Python, TypeScript/JavaScript, Go, Terraform; one adapter per
+  a repo's import graph (Python, TypeScript/JavaScript, Go, Rust, Terraform; one adapter per
   language in `xray/lang/`, package nodes for Go and Terraform): transitive importers with hops and candidate
   tests, directed-PageRank ranking, dead-file candidates. Read on the client,
   stored on the brain by content fingerprint (migration 019). The

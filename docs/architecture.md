@@ -184,7 +184,7 @@ The `PreToolUse` path is the other client-side entry: Claude Code runs
 `gingugu hook tool` before every tool call, it reads `tripwires` and, on a
 match, denies the call once with the memory as the reason and logs the trip to
 `query_log`. It also denies a blind edit of a source file (Python, TypeScript/JavaScript,
-Go, Terraform) that other files import - one this session never read or wrote since its last compaction - once, with its direct
+Go, Rust, Terraform) that other files import - one this session never read or wrote since its last compaction - once, with its direct
 importers, reach and nearest tests (the X-ray), plus the scar tissue for that file
 (the repo's bug, decision and architecture memories that name it): the graph
 is built locally from the checkout and never touches the brain (only the scar lookup can,
@@ -2010,7 +2010,7 @@ at 200.
 ### `code_xray`
 > X-ray's code lives in the [`gingugu-xray`](https://github.com/gingugu/gingugu-xray) package (`gingugu_xray/`), which gingugu depends on. Every `xray/<module>` in this document names a module of that package; the `code_xray` tool, the hooks and the snapshot tables stay in gingugu.
 
-Codebase X-ray for a Python, TypeScript/JavaScript, Go or Terraform repository (one
+Codebase X-ray for a Python, TypeScript/JavaScript, Go, Rust or Terraform repository (one
 adapter per language in `xray/lang/`: Python on `ast`, Terraform on a small
 hand-rolled `.tf` parse (`terraform.py`, `terraform_parse.py`, `terraform_lambda.py`), the rest on tree-sitter
 from pinned grammar wheels; parsed, never run). A Go import names a package,
@@ -2064,7 +2064,7 @@ TS method in a `"private": true` package whose class has only in-repo bases
 (`xray/unused_ts_bases.py`). Each row has its `text_refs`. The caveat says what it is: candidates
 to inspect, not verdicts.
 
-**The symbol graph (X17, Python, TypeScript/JavaScript and Go).** The same local build records every
+**The symbol graph (X17, Python, TypeScript/JavaScript, Go and Rust).** The same local build records every
 definition (function, method, class, with its line span) and resolves call sites
 to definitions through what static reading can prove: a definition in scope, an
 import binding, a class named in scope (`s = Store()`, `s: Store`, a typed

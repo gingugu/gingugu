@@ -194,7 +194,7 @@ src/gingugu/
   cli_usage.py       → the top-level `gingugu --help` text (USAGE), kept out of server.py
   tui/               → the CLI's keygen show, music and plain fallback; human-facing
                        commands only, never imported by a machine path
-  tool_hook.py       → `gingugu hook tool` (PreToolUse): denies the first matching call per session; re-issue passes; also the X-ray deny on a blind edit of an imported source file (Python, TS/JS, Go, Terraform; one this session never read or wrote since its last compaction), the X20 board nudge (first board post of a session, or since a compaction, from a branch ahead of the default branch, naming no range), the checkout guard's deny, every time, of a git command that moves or empties the shared primary checkout, and the big-delete gate's `ask` (Claude Code's own permission prompt) for a big delete
+  tool_hook.py       → `gingugu hook tool` (PreToolUse): denies the first matching call per session; re-issue passes; also the X-ray deny on a blind edit of an imported source file (Python, TS/JS, Go, Rust, Terraform; one this session never read or wrote since its last compaction), the X20 board nudge (first board post of a session, or since a compaction, from a branch ahead of the default branch, naming no range), the checkout guard's deny, every time, of a git command that moves or empties the shared primary checkout, and the big-delete gate's `ask` (Claude Code's own permission prompt) for a big delete
   storage.py         → memory CRUD (store/update/forget)
   search.py          → hybrid BM25 (FTS5) + semantic ranking
   embeddings.py      → semantic vector generation

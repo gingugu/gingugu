@@ -643,7 +643,7 @@ PreToolUse event  →  .claude/hooks/pre_tool_tripwire.py (pure stdlib)
       → X-ray edit check (xray/edit_hook; its own switch, runs before the
         MEMORY_TRIPWIRES check and does not exit the hook)
           Edit/Write/MultiEdit of a file an X-ray adapter parses (lang.for_path:
-          Python, TS/JS, Go, Terraform), else skip
+          Python, TS/JS, Go, Rust, Terraform), else skip
           MEMORY_XRAY_TRIPWIRE=off: skip
           git root + content fingerprint of the checkout
           graph cache hook-sessions/xray-graph-<sha16(root)>.json (shared with
