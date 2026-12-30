@@ -42,13 +42,18 @@ jobs:
       fail-fast: false
       matrix:
         # Every Python on Linux, where a version difference shows up first and
-        # cheapest; one each on the slow OSes, oldest and newest between them,
-        # since an OS difference rarely depends on the interpreter version.
+        # cheapest; the oldest on Windows, since an OS difference rarely depends on
+        # the interpreter version.
         include:
           - { os: ubuntu-latest, python-version: "3.11" }
           - { os: ubuntu-latest, python-version: "3.12" }
           - { os: ubuntu-latest, python-version: "3.13" }
-          - { os: macos-latest, python-version: "3.13" }
+          # No macOS cell: GitHub is short of arm64 macOS runners
+          # (actions/runner-images#15291), so the job mostly waited 15 minutes
+          # for a machine and was cancelled unrun. The macOS suite runs locally
+          # on 3.13 before every push (.ai/standards/01-code-and-testing.md).
+          # Put the cell back when that issue is closed as resolved:
+          #   - { os: macos-latest, python-version: "3.13" }
           # Windows in two shards (tests/sharding.py): the same commit's pytest
           # step measured 311s, 326s and 581s there, so the whole suite in one
           # cell cannot keep a margin under the cap.

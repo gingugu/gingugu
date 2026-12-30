@@ -8,7 +8,7 @@
 
 > Shipped and public: **v0.15.0 on PyPI**, **18 MCP
 > tools** live, **532 tests passing** (ruff + black clean), CI green on
-> ubuntu/macos/windows × 3.11–3.13. Phases 1-4 (storage, intelligence,
+> Linux and Windows (macOS runs locally before every push). Phases 1-4 (storage, intelligence,
 > relations, integration) are done and battle-tested. Phase 5 landed the big
 > upgrades: local semantic embeddings (fastembed ONNX + Ollama backend), RRF
 > hybrid ranking, the never-forget dormancy + spreading-activation reframe,

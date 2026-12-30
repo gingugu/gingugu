@@ -140,7 +140,7 @@ your own session, on the `gingugu` namespace.
 
 ## Stack
 
-- **Python** `>=3.11` (CI matrix: ubuntu/macos/windows × 3.11–3.13)
+- **Python** `>=3.11` (CI matrix: ubuntu × 3.11–3.13, windows × 3.11; macOS runs locally on 3.13 before every push)
 - **MCP** Python SDK 2.x (`mcp>=2.3,<3`, `MCPServer`), stdio transport
 - **SQLite** + **FTS5** for full-text; semantic embeddings for hybrid retrieval
 - **platformdirs** for the cross-platform DB path
@@ -254,8 +254,7 @@ tests/               → pytest suites (unit + integration MCP flows)
 scripts/             → release.py (cut a release; stamps status.md In Flight entries), fleet.py (roll it out to every machine),
                        cli_demo.py (plays every CLI effect and the loop),
                        live_rig.py (this checkout's doorway, hook and server live in a
-                       throwaway Claude Code project on a scratch brain),
-                       rerun_unstarted.py (CI only: re-runs a job GitHub never gave a machine)
+                       throwaway Claude Code project on a scratch brain)
 ```
 
 ---
