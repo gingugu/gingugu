@@ -1585,6 +1585,7 @@ gingugu dream --if-idle[=MINUTES]        <- cron/launchd/Task Scheduler fires th
   -> activity.is_idle_for(conn, threshold)
        reads ONE row: activity.last_active_at
        stamped by every MCP tool call, in a finally  <- errors count as use too
+       (one exception: a board inbox read, which a watch polls on a timer)
        unknown (no row / unparseable) -> NOT idle    <- no evidence != absence
        future stamp (clock skew)      -> clamped 0   <- reads as busy
      not idle -> print, exit 0, ~0.42s               <- the common case

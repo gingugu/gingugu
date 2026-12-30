@@ -42,7 +42,7 @@ class ServerContext:
 
 
 class _HeartbeatMCP:
-    """Proxy that fences and stamps the activity heartbeat around every tool.
+    """Proxy that fences every tool and stamps the activity heartbeat around it.
 
     Wrapping the ``tool`` decorator once here, rather than editing thirteen
     handler modules, is what makes both impossible to forget: a tool added next
@@ -79,7 +79,7 @@ class _HeartbeatMCP:
             @functools.wraps(fn)
             async def wrapper(*args, **kwargs):
                 from .. import grants
-                from ..activity import stamp
+                from ..activity import counts_as_use, stamp
                 from .fence import refusal, request_grant
 
                 try:
@@ -105,8 +105,11 @@ class _HeartbeatMCP:
                     # In a finally, so a tool that raised still counts as the
                     # user reaching for the brain. Stamping only on success
                     # would let a session of failing calls read as idle and
-                    # invite a background pass into the middle of it.
-                    stamp(conn, fn.__name__)
+                    # invite a background pass into the middle of it. A board
+                    # inbox read is the one call that is not use: a watch polls
+                    # it on a timer, and the pass would never run.
+                    if counts_as_use(fn.__name__, kwargs):
+                        stamp(conn, fn.__name__)
 
             return inner(wrapper)
 
@@ -117,7 +120,8 @@ def register_all(mcp, ctx: ServerContext) -> None:
     """Register every handler module's tools onto the MCPServer instance.
 
     Handlers receive a ``_HeartbeatMCP`` proxy rather than the raw server, so
-    every tool they attach records that the brain was used. See ``activity``.
+    every tool they attach records that the brain was used (a board inbox read
+    excepted, ``activity.counts_as_use``). See ``activity``.
     """
     mcp = _HeartbeatMCP(mcp, ctx)
     from . import (

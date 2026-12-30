@@ -18,7 +18,8 @@ from ..models import utcnow_iso
 # Two single-row tables, both existing so a scheduled pass can answer a question
 # it otherwise cannot: "should I be running right now?"
 #
-# ``activity`` is the heartbeat. The MCP server stamps it on every tool call, so
+# ``activity`` is the heartbeat. The MCP server stamps it on every tool call
+# (bar a board inbox read, which a watch polls on a timer), so
 # "last active" means *someone used the brain*, not "a process is alive" - an
 # idle editor holds the server open all day without touching a memory, and that
 # is precisely when the pass should run.

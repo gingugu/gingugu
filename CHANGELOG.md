@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The scheduled dream pass runs while agents watch the board.** A remote
+  `gingugu board watch` re-reads its inbox every five minutes, and each read
+  counted as someone using the brain, so `gingugu dream --if-idle` (20 minutes
+  idle by default) skipped every run on a brain with a watcher connected. A
+  board inbox read no longer stamps the activity heartbeat; every other tool
+  call still does, posting to the board included. The fix is on the brain: once
+  the brain host is upgraded, watchers on other machines need no change.
+
 ---
 
 ## [0.71.1] - 2026-12-30
