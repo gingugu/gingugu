@@ -2770,7 +2770,12 @@ the board was clear; with the board down to two non-urgent items and the fix
 tranche soaked locally for a full week, the release was cut ahead of them.
 692 tests green, `ruff` + `black` clean.
 
-## The Board (current: 2026-12-18)
+## The Board (current: 2026-12-30)
+
+**Three boards live here.** The general board is the table below. The
+[rebuild board](#the-rebuild-board) and the [security board](#the-security-board)
+follow it. Since 2026-12-19 the rebuild board is the one in focus; general rows
+2-6 wait on it.
 
 **Resequenced 2026-09-29 into build order.** The table below is the order the
 work gets done in, top first; `#` is that position. Item numbers used to be
@@ -2878,17 +2883,56 @@ every row moved up one.
 
 **2026-12-18 (retrieval rebuild #4):** phrase promotion, question words as filler and bm25 column weights are built on `feature/retrieval-rebuild4` (unreleased) on top of 0.65.0; the stack measures A/B/C MRR +0.016 and Track D MRR 0.463 -> 0.538. Dead fixes #11, #12 and #5 (re-confirmed) are recorded in `01-architecture.md`. No reorder.
 
+**2026-12-30 (three boards):** the rebuild board and the security board are written down below the general table. Resynced against 0.71.1: Codebase X-ray now ships from the `gingugu-xray` package (0.70.0), so row 1's remaining X-items and row 6 are built in that repo. Row 3 reworded: the dream pass has been scheduled on the brain host since 2026-12-07 and the queue was decided that day; what holds bands back now is the idle gate, which lets almost no run through. The retrieval rebuild row moved to the rebuild board. No reorder.
+
 | # | Item | Old # | Why this position |
 |---|---|---|---|
 | 1 | **Codebase X-ray, as an MCP tool** - X1 blast radius and X2 tripwire on edit shipped in 0.29.0; X14 map on arrival shipped in 0.32.0; X19 X-ray brief shipped in 0.34.0; X20 brief on the board shipped in 0.35.0 (repo on the line in 0.36.0); X15 writes from any tool shipped in 0.37.0; X16 incremental refresh shipped in 0.38.0; X17 symbol graph (Python) shipped in 0.39.0; X-ray tuned for the agent, with the lean X11 test ledger, shipped in 0.40.0; X3 scar tissue shipped in 0.41.0; X4 history + X6 blind spots shipped in 0.42.0 (X4 drift: board row 6); X22 docs map shipped in 0.45.0 (hook surfaces released in 0.49.0); X23 cross-repo links shipped in 0.46.0, in the hooks in 0.47.0; removed-key readers in the edit note shipped in 0.48.0; X21 symbols on the brain owed | 19 | Every sail since 2026-10-26 has gone here. A 21-part roadmap (X1-X21) in its section below |
 | 2 | **A calibration ledger** - design approved 2026-12-03; takes the next free migration (025 went to the claims re-read) | 14 | New tables, so a migration. Follows X3: the lean X11 ledger (0.40.0) already records predictions, so it scores real data from day one |
-| 3 | Governance bands - approved for slice 1 only 2026-12-03: rank, pre-fill or hide pending decisions, never auto-apply. Slice 1 (the read-only band table: `memory_dream` `bands`, `gingugu dream bands`) released in 0.63.0 (#237); next slice 2, `list` sorted by band. **Blocked on data, measured 2026-12-07:** the brain holds 49 decided proposals (13 accepted, 36 rejected), every one from a single sitting on 2026-09-04, and 26 pending; nothing has been staged since 2026-09-11, because the dream pass has no schedule on the brain host (no cron, timer or cron.d entry: the schedule did not move when the brain did). Schedule it there and decide the queue before slices 2-4 | 6 | Standalone, but needs fresh decisions: the record is one afternoon three months old |
+| 3 | Governance bands - approved for slice 1 only 2026-12-03: rank, pre-fill or hide pending decisions, never auto-apply. Slice 1 (the read-only band table: `memory_dream` `bands`, `gingugu dream bands`) released in 0.63.0 (#237); next slice 2, `list` sorted by band. **Blocked on data, measured 2026-12-07:** the brain holds 49 decided proposals (13 accepted, 36 rejected), every one from a single sitting on 2026-09-04, and 26 pending; nothing had been staged since 2026-09-11, because the dream pass had no schedule on the brain host. **Scheduled 2026-12-07** (a 15-minute timer running `gingugu dream --if-idle`) and the queue decided the same day (45 accepted, 70 rejected in total). **Waiting on the idle gate, measured 2026-12-19:** 256 runs skipped since 2026-12-08 because the brain reads as used about every two minutes around the clock; one real run got through (2026-12-18, 28 staged). Find what touches the brain, then decide the refilled queue before slices 2-4 | 6 | Standalone, but needs fresh decisions, and those need the dream pass to run |
 | 4 | **Paraphrase question set + lexical/semantic arbitration** - labels now recorded at write time (`query_acts`, migration 022, released in 0.43.0); the hook/MCP session-id mismatch that left the user's own prompts unlabelled is fixed (2026-12-03), so collect, then measure. **Measured 2026-12-07:** 23 more queries labelled in four days (18 recall/search, 3 context, 1 hook), still far short of the ~100 non-verbatim needed (projection about 2027-01 to 2027-03). The prompt hook barely contributes: since 0.61, 7 of 62 hook queries returned any memory and none was acted on - whether that hit rate is right is an open question | 9, 5 | Built from the queries `query_log` has been recording since #89; arbitration needs this set to be measured on |
 | 5 | **A referee for rival memory tools** | 17 | Only a fair comparison once 4 exists |
 | 6 | **X4 drift** - architectural drift across commits (per-commit X-ray diffs). Design approved 2026-12-03: client-only, past trees read through `git ls-tree` + `git cat-file` and fed to the existing parsers. Slice 1 (two snapshots: `code_xray` `drift`, `gingugu xray drift`) released in 0.63.0 (#238); next, a series over many commits | 19 | Moved down from row 1, not dropped (2026-11-09), when extraction read only the working tree; slice 1 now reads past trees from git objects, and the series over many commits is what remains |
 | - | **X-ray "reaches" vs "may reach" - PARKED 2026-12-19** (no more x-ray work without evidence it is used; first measure whether sessions call surface/unused). Entered 2026-12-19. Every surface path now reads "may reach": a static call graph never evaluates a branch condition. Split them: each call edge carries a `guarded` bit (its call site sits inside an `if`/loop/`try`/`switch` or after an early return in its own function), and a path with no guarded hop prints "reaches". Constant propagation across calls and runtime tracing were weighed and not chosen | - | After the x-ray precision round 2; small, per-language-adapter work, and it makes "reaches" a claim the tool can keep |
-| - | **Retrieval rebuild (rebuild #4)** - 0.65.0 shipped RRF k=10/0.75, filler-word FTS and vectorized cosine; phrase promotion, question words and bm25 weights shipped in 0.66.0 (#255), with the prompt hook recalling through search() (#256). Left: LongMemEval multi-session | - | Measured on bench v2; shipped across 0.65.0 and 0.66.0 |
 | - | **Template/sibling noise in retrieval - PARKED** | 1 | Ten dead fixes and no live hypothesis; see below |
+
+### The Rebuild Board
+
+The retrieval rebuild planned 2026-12-15. In focus since 2026-12-19: "the task
+board" means this one until it is cleared. Open rows first, in working order.
+
+| # | Item | State |
+|---|---|---|
+| 1 | **LongMemEval multi-session** | Open. The fixes measured so far moved nothing (the latest are recorded in `01-architecture.md`). Phase 0 placed the gap in recall, not ranking: 36% of missed evidence sessions sit in the BM25 top 10, against 97% of found ones. Needs a new hypothesis before more code |
+| 2 | **Reranker option** - a local cross-encoder over the top 20 | Open. Measured ahead of the current ranking offline on bench v2 (2026-12-23); never timed on the brain host, and latency there decides whether it ships |
+| 3 | **Dream pass idle gate** | Open. The timer fires every 15 minutes and `--if-idle` skips nearly every run (general row 3 has the numbers). On this board because the rebuild's proposals reach nobody until it runs |
+| - | Bench v2 | Done |
+| - | Retrieval: RRF k=10/0.75, filler-word FTS, vectorized cosine, phrase promotion, question words, bm25 column weights | Shipped in 0.65.0 (#254) and 0.66.0 (#255) |
+| - | Prompt hook recalls through `search()` | Shipped in 0.66.0 (#256) |
+| - | `memory_context` payload budget and the `resume` field | Shipped in 0.65.0 (#248) |
+| - | Claims close themselves | Shipped in 0.68.0 |
+| - | Hook context fixes, X-ray compaction, macOS CI retry | Shipped in 0.69.0 (#260, #261, #262) |
+| - | Codebase X-ray in its own package, `gingugu-xray` | Shipped in 0.70.0 (#264, #265) |
+
+### The Security Board
+
+Opened by the 2026-12-29 review of gingugu, `gingugu-xray` and gingugu.com.
+Rows marked xray are built in the `gingugu-xray` repo. Open rows first, by
+weight.
+
+| # | Item | Repo | State |
+|---|---|---|---|
+| 1 | **Pillow advisory** (Dependabot alert #139, medium; arrives through `fastembed`) | gingugu | Waiting on upstream: 13.0.0 is the newest Pillow. When a patched release lands: `uv lock --upgrade-package pillow`, one small PR |
+| 2 | **Fifth review pass on the Rust reader's trust code** | xray | Open. Four passes shipped in 0.2.0; the last round's changes have had no review of their own. Two limits to bound harder: a large trait-alias cross product, and a sibling workspace with thousands of member spellings |
+| 3 | **Branch protection on `main`** | xray | Open |
+| 4 | **Dependency scan follow-through** - the scan of gingugu's own dependencies followed 33 packages; name the one tree it reported as partial and the 19 packages it did not follow | xray | Open |
+| 5 | **`safe_git` and a user's own filter** - a checkout that sets `filter.<name>.process` over a user filter gets that filter skipped, so a file can read as modified | xray | Open, low. Needs a filter-protocol shim; no git config key does it |
+| 6 | **Rust trust limits** - each one only ever shows a call as not followed | xray | Open, low |
+| 7 | **Follow a spawned process into the repo that provides the command** | xray | Deferred 2026-12-29 |
+| - | Token store writers take a file lock; Memory Explorer sends frame and content-type headers; `SECURITY.md` brought in line | gingugu | Shipped in 0.71.0 (#267) |
+| - | `safe_git`: X-ray's git calls ignore filters, hooks and lazy fetches configured by the repo being read | xray | Shipped in gingugu-xray 0.2.0 |
+| - | Site CI roles scoped per job; security headers on every response | gingugu.com | Live 2026-12-29 |
+| - | Actions pinned to commit SHAs and Dependabot on in all three repos; secret scanning with push protection on in both public repos | all | Done 2026-12-29; push protection on gingugu 2026-12-30 |
 
 ### Previous board (2026-09-28), kept for its numbering
 
