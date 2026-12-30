@@ -643,7 +643,8 @@ gap between the count and the rows.
 
 ## Release State
 
-- Current version: **0.71.1** (PyPI, 2026-12-30). Patch: requires `gingugu-xray>=0.2.1,<0.3` - X-ray's TS/JS linker no longer loses a package's call graph to values defined in terms of each other (bundled JavaScript). No tool, command or schema changes.
+- Current version: **0.71.2** (PyPI, 2026-12-30). Patch: the scheduled dream pass (`gingugu dream --if-idle`) runs on a brain with board watchers connected - a `board` inbox read no longer stamps the activity heartbeat (#272). No tool, command or schema changes; only the brain host needs the upgrade.
+- 0.71.1 (PyPI, 2026-12-30). Patch: requires `gingugu-xray>=0.2.1,<0.3` - X-ray's TS/JS linker no longer loses a package's call graph to values defined in terms of each other (bundled JavaScript). No tool, command or schema changes.
 - 0.71.0 (PyPI, 2026-12-29). Minor: `gingugu-xray` 0.2 (`>=0.2,<0.3`) - X-ray reads Rust, the attack-surface map follows calls into the repo's installed dependencies and sibling checkouts in every language (`MEMORY_XRAY_BEYOND`), Terraform joins the surface map, X-ray's git calls run no command a checkout's config names; token-file changes take a lock, the Explorer cannot be framed, actions pinned (#267, #269).
 - 0.70.1 (PyPI, 2026-12-28). Patch: wording only - gingugu is described as "the brain your coding agents share" (README, package description, `gingugu --help`, package docstring; five pillars, six named parts; #266). No tool, command or behaviour changes.
 - 0.70.0 (PyPI, 2026-12-27). Minor: Codebase X-ray lives in its own package, `gingugu-xray` (PyPI, repo `gingugu/gingugu-xray`), which gingugu depends on (`>=0.1,<0.2`); `code_xray`, `gingugu xray`, the hooks and the snapshot tables are unchanged, and gingugu answers X-ray through `xray_host.py` (#264, #265). No migration; restart MCP clients.
