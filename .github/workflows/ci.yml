@@ -42,8 +42,8 @@ jobs:
       fail-fast: false
       matrix:
         # Every Python on Linux, where a version difference shows up first and
-        # cheapest; one each on the slow OSes, oldest and newest between them,
-        # since an OS difference rarely depends on the interpreter version.
+        # cheapest; the oldest on Windows, since an OS difference rarely depends on
+        # the interpreter version.
         include:
           - { os: ubuntu-latest, python-version: "3.11" }
           - { os: ubuntu-latest, python-version: "3.12" }

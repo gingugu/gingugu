@@ -67,8 +67,8 @@ the Mac you are on is the macOS check:
 uv run --python 3.13 pytest -n auto
 ```
 
-Green, on the commit you are about to push, and say so in the PR body's test
-status. When `ci.yml` has its `macos-latest` cell back, delete this paragraph.
+Green, after the last code change (a docs-only commit after it needs no
+rerun), and say so in the PR body's test status. When `ci.yml` has its `macos-latest` cell back, delete this paragraph.
 
 ### 3. Commit the docs updates
 
