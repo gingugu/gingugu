@@ -1,7 +1,7 @@
 """The ``code_xray`` tool description: what the agent reads to pick an action."""
 
-DOC = """X-ray a repository's import graph (Python, TypeScript/JavaScript, Go): what a
-change reaches, and what the code leans on. Use before editing a file to see its
+DOC = """X-ray a repository's import graph (Python, TypeScript/JavaScript, Go, Rust,
+Terraform): what a change reaches, and what the code leans on. Use before editing a file to see its
 dependents and the tests to run.
 
 Actions: "blast" (files: the files you are changing, comma-separated or a list;
@@ -12,7 +12,7 @@ files by directed PageRank, plus files no test or entry point reaches), "refresh
 a client-extracted graph; ``replace`` as refresh does), "brief" (a handoff: the changed
 files by rank plus their combined blast, for ``range`` such as main..HEAD, the named
 files, or the working tree; computed locally, nothing stored), "callers" (files: one
-Python, TS/JS or Go file; symbol: a function, class or ``Class.method`` in it;
+Python, TS/JS, Go or Rust file; symbol: a function, class or ``Class.method`` in it;
 returns its direct callers and everything that reaches it by call, a lower bound;
 computed locally),
 "history" (from git log: hotspots by churn x rank x authors, and files that change
@@ -40,7 +40,7 @@ used but defined nowhere here or dropped but still used first; computed locally)
 "deps" (files: the third-party packages each file imports and where each is declared;
 no files: every package, the ones imported but declared nowhere, dev dependencies
 that source imports, and declared-but-never-imported first; with symbol=<package>
-(optionally python:/npm:/go: prefixed; not with files): what that package reaches if
+(optionally python:/npm:/go:/rust: prefixed; not with files): what that package reaches if
 compromised - its carriers, importing files, the entry points that reach them and the
 sinks, env reads and tables inside; computed locally),
 "routes" (files: the HTTP routes each file serves with who in this repo calls each,
@@ -50,8 +50,10 @@ calls served nowhere here first; computed locally),
 command, task, AWS Lambda handler, Go main - with the sinks it reaches through the
 call graph, command execution, eval, deserialisation, built SQL, file writes, secrets,
 network, DB tables, most dangerous first with the shortest path, then the sinks
-no entry reaches; files: only entries in them or reaching into them; computed
-locally), "variants" (the sibling checkouts that are flavours of this one - same
+no entry reaches; a call into a dependency is followed into its installed copy
+or sibling checkout and its sinks marked beyond; files: only entries in them or
+reaching into them; computed locally), "variants" (the sibling checkouts that
+are flavours of this one - same
 name minus the last -segment - and how far each has drifted: changed lines over
 lines across the files both track, the files that differ most, and the files only
 one side tracks; files: restrict the comparison; computed locally),

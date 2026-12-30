@@ -59,7 +59,7 @@ AI client (Claude Code / Cursor / Windsurf / …)
    `subscriptions/listen` bus; see Key Decisions), `board_delivery` (the post/reply
    delivery receipt: can the recipient persona's known clients read the namespace; a name never seen on the board gets `known: false`), `board_names` (persona names match without case: the spelling on record),
    `xray/` (Codebase X-ray, which lives in the `gingugu-xray` package (`gingugu_xray/`, repository `gingugu/gingugu-xray`) and is a dependency; every `xray/<module>` in this document names a module of that package: `scan` + `extract` + `lang/` (one adapter per language: `python`
-   on `ast` with `resolve`; `typescript` + `ts_*` + `jsonc` and `golang` on tree-sitter; `terraform` + `terraform_parse` + `terraform_lambda` on a dependency-free `.tf`/`.tftest.hcl` scan) +
+   on `ast` with `resolve`; `typescript` + `ts_*` + `jsonc`, `golang` and `rust` + `rust_*` on tree-sitter; `terraform` + `terraform_parse` + `terraform_lambda` on a dependency-free `.tf`/`.tftest.hcl` scan) +
    `model` + `local` + `parse_cache` + `resolve_walk` on the client, `validate` +
    `rank` + `store` on the brain, plus `host` (the one module that asks gingugu anything; see Key Decisions), `util` (`utcnow_iso`, `safe_session`), `hook_common` (shared hook state and graph cache), `edit_hook` (edit-time check), `shown` (the per-session records compaction clears, and the working state it keeps), `tool_xray` (the PreToolUse X-ray decision, apart from `tool_hook`), `bash_hook` + `bash_state` (X15: a shell command's writes get their X-ray; the repos a session touched) and `read_hook` (map on arrival), `brief` (X19: changed files by rank + combined blast, local only; CLI `xray/cli`), `symbols_walk` + `symbols` (X17: the symbol graph - per-file definition/binding/call/type records, resolved to call edges; client only, cached beside the graph; the Python walker and the shared model, `symbols.merge` joins every adapter's share), the TS/JS and Go symbol modules under `lang/` (`ts_symbols_walk`, `ts_symbols_types`, `ts_symbols_valid`, `ts_exports` - specifier resolution and barrel following, `ts_symbols`; `go_symbols_walk`, `go_symbols_valid`, `go_symbols`; `symbols_guard` - a linker that raises costs only its language's call graph), `edit_symbols` (X17: the tripwire's `Edit lands in` lines), `callers_tool` (X17: `code_xray` `callers`, local only; a scope that uses a def as a value counts as a caller, as does a def that calls a parameter it is passed as, and a call on a repo interface counts for each implementer, direct rows marked `by_interface`), `manifest_roots` (import roots declared by nested `pyproject.toml`), `symbols_{call,path,ext,ext_walk,shape}` (Python walk records and typed receivers: call chains, `pathlib.Path`, ORM and DB-client classes), `symbols_{refs,flow,stored}` (value use), `symbols_{dispatch,virtual}` (interface dispatch), `symbols_origin` (where an imported name lives), `symbols_query` (callers and enclosing), `symbols_check` (cache shape), `sqlconst_walk` + `symbols_sqlc` (SQL in module constants), `surface_flow` (reach through value use), `surface_orm` (ORM and DB-client sink catalogue), `route_base` + `route_reject` (base URLs and reject handlers that serve nothing), `lang/factory_{records,link}` (route handlers that are a factory call), `lang/{go_dispatch,go_promote,go_testonly,ts_dispatch}` (interface dispatch), `lang/{go_flow,ts_flow,go_symbols_refs,ts_symbols_refs}` (value use), `lang/go_symbols_{chain,iface,orm,orm_walk,types,value}` and `lang/ts_symbols_{binds,fields,impls,orm,orm_walk,returns}` (typed chains, fields, interfaces, ORM receivers), `lang/go_surface_{closures,recv,sql}` and `lang/ts_surface_{built,consts,factory}` (route and built-SQL walk helpers), `unused_tool` + `unused_refs` + `unused_conventions` + `unused_ts_bases` (`code_xray` `unused`, local only), `edit_note` (the PostToolUse note after an edit: cross-file callers of the definitions touched, nearest tests), `literals` (who still reads a key an Edit/MultiEdit removed: a `git grep` text match, labelled as such, never an import edge), `ledger` + `ledger_runs` (X11 lean: X-ray's test predictions vs test-runner failures - pytest, vitest, jest, npm/pnpm/yarn/bun test, go test, gotestsum - local; `gingugu xray score`), `board_nudge` (X20 sender: asks a board post from a branch ahead of the default branch for its range, once per session, from `gingugu hook tool`), `board_brief` (X20: the brief a board post's `xray:` line asks for, rendered on the receiver), `repo_id` (X20: a checkout's identity and where the repo a post names is checked out here), `scar_query` (X3, brain side: an FTS5 phrase match on a file's basename in one project namespace, bug/decision/architecture/fact/pattern only; never sees a checkout) + `scars` (X3, client side: resolves a hit's path tokens against the checkout's source files, ranks by type weight over files named, reads only the repo's own namespace, never `crow`; derived at read time, no table, no migration; appended to the read neighbourhood and the blind-edit deny), `history` (X4: git log summarized as churn, author counts and co-changed pairs, cached by HEAD), `hotspots` (X4 hotspots + coupling, X6 blind spots; pure), `history_tool` (`code_xray` `history`/`blindspots`, local only), `variants` + `variants_tool` (`code_xray` `variants`: drift between sibling checkouts that are flavours of this repo; local only; names and counts), `drift` + `drift_diff` + `drift_tool` (X4: `code_xray` `drift`, two commits' graphs - a past one read from git objects by `scan.read_tree` - in a separate union parse cache; cycles, rank, areas and deltas; local only), `docs_map` + `docs_text` + `docs_cites` + `docs_tool` + `docs_hook` (X22: the reverse index from a file to the docs that cite it, here and in sibling checkouts; `code_xray` `docs`, local only; the hooks read a per-repo summary), `env_scan` + `env_hcl` (Terraform blocks under any env-named key, through `merge(`) + `env_map` + `env_tool` + `env_hook` (X7a: env vars as edges, client only; `code_xray` `env`), `file_facts` (the per-file cache plumbing `env_map` and `table_map` share) + `table_scan` + `table_map` + `table_tool` + `table_hook` (X7c: DB tables as edges, client only; `code_xray` `tables`), `dep_scan` + `dep_manifests` + `dep_imports` + `dep_tool` + `dep_locks` + `dep_render` + `dep_reach` + `dep_reach_hand` + `dep_reach_render` + `dep_reach_tool` + `dep_map` + `dep_facts` + `dep_hook` + `dep_manifest_hook` (X8a: third-party packages as edges, imported and declared; X8c: compromise reach for `symbol=<package>`; X8d: hook lines + per-file import cache; X8b: lockfile versions, transitive count, via and depth; client only; `code_xray` `deps`), `surface_catalog` + `surface_records` + `surface_link` + `surface` + `surface_tool` (X7d: the attack-surface map, entry points and the sinks they reach through the X17 call graph, client only; `code_xray` `surface`), with `symbols_model` (the symbol model and its cache form) and the per-language entry and built-SQL walks `surface_walk_py`, `surface_lambda_py` (AWS Lambda handlers by signature), `lang/ts_surface_walk`, `lang/go_surface_walk`, the class-view, regex and Next.js route readers `surface_class_py`, `surface_regex_py`, `lang/ts_surface_next`, `route_join` + `route_map` + `route_tool` + `route_show` + `route_hook` (X7b: the routes this repo serves joined to the calls that reach them, client only; `code_xray` `routes`) and the `links/` package (X23: zero-config cross-repo links - what each checkout provides and mentions, joined into links, `shared` hosts and a cross-repo ripple; `code_xray` `links`, local only), the hook side that builds the graph itself and never
    touches the brain; see Key Decisions), `proxy_xray` (the proxy's local half of `code_xray`), `xray_host` (gingugu's answers to the questions `xray/host` asks; see Key Decisions), `stale` (tool answers say so when a newer gingugu is installed than the process runs; see Key Decisions),
@@ -822,7 +822,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   only a deliberate one (a symlink) leaves the graph `complete`.
 - **Codebase X-ray: one adapter per language (shipped 0.30.0).** `xray/lang/`
   holds an adapter per language family: the file extensions it parses, the
-  manifest basename patterns it needs (`pyproject.toml`, `go.mod`,
+  manifest basename patterns it needs (`pyproject.toml`, `go.mod`, `Cargo.toml`,
   `tsconfig*.json`, `package.json`, `index.html`; none for Terraform), and a parse/link split
   (X16): `parse(rel, data)` is a pure function of a file's bytes and extension
   to a JSON-safe raw, `valid(raw)` checks a cached raw's shape, and
@@ -830,7 +830,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   `parse`). The scan reads every source and manifest once,
   under the same symlink / containment / size checks, and an adapter never
   touches the disk. *Python stays on `ast`* (the running interpreter's exact
-  grammar); TypeScript/JavaScript and Go parse with **tree-sitter** from pinned
+  grammar); TypeScript/JavaScript, Go and Rust parse with **tree-sitter** from pinned
   grammar wheels, imported lazily so a Python-only repo never loads a parser.
   Rejected: tree-sitter-language-pack (downloads native parsers on first use,
   no documented integrity check), SCIP (needs a working build, i.e. runs the
@@ -1062,7 +1062,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   and `snapshot`, an answer with `ok` not true returned as is; the handler applies it after the
   action and the proxy to calls it answers itself. The tool description moved to
   `handlers/xray_doc.py`. No migration, no brain change beyond the handler's two parameters.
-- **Codebase X-ray: the symbol graph (X17, Python released in 0.39.0; TS/JS and Go released in 0.49.0).** Files and
+- **Codebase X-ray: the symbol graph (X17, Python released in 0.39.0; TS/JS and Go released in 0.49.0; Rust with `gingugu-xray` 0.2.0, `lang/rust_symbols*`).** Files and
   imports say what a change *could* reach; definitions and calls say what it does.
   Each adapter's parse also yields per-file records (Python `xray/symbols_walk`, TS/JS
   `lang/ts_symbols_walk`, Go `lang/go_symbols_walk`; content-only, so they ride the
@@ -1143,7 +1143,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
 - **Codebase X-ray: env vars as edges (X7a, released in 0.49.0).** Nothing imports an
   environment variable, so a reader and the config that sets it never meet in the graph.
   `xray/env_scan.scan_text(rel, text)` is pure: literal upper-snake names
-  (`[A-Z][A-Z0-9_]{1,63}`) in known read forms (Python, TS/JS, Go, shell `${X:-}`; the
+  (`[A-Z][A-Z0-9_]{1,63}`) in known read forms (Python, TS/JS, Go, Rust, shell `${X:-}`; the
   Python/TS/JS/Go call forms scan the whole text, so a call wrapped across lines counts, at
   the name's line; env cache version 3: a Python file also goes through `xray/env_py.scan`, one
   `ast` pass that reads a module-level `NAME = "LITERAL"` used as the key of `environ.get`,
@@ -1178,7 +1178,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   `>=` deadline, `complete`, writes what it reached; `env_map` runs on the same plumbing);
   256 KiB per file, 200 names per list; a file past either cap is `unread`
   (`TableMap.unread`) and, while any is, nothing is called "defined nowhere"; the cache
-  key carries `table_scan.SCAN_VERSION` (3: a Python comment, found with `tokenize`, and a JS/Go
+  key carries `table_scan.SCAN_VERSION` (3: a Python comment, found with `tokenize`, and a JS/Go/Rust
   `//`, `/*` or `*` line are blanked before the scan, so SQL in a comment is no use).
   `dropped(m, name)` ignores drops in a file that
   defines the table again and in test files. `table_tool` is `code_xray` `tables` (local
@@ -1193,7 +1193,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   appear in the import graph, so which ones the code leans on, and whether the manifests
   agree, was unanswered. `xray/dep_manifests.py` parses declarations (pyproject
   `[project.dependencies]`, optional-dependencies and dependency-groups;
-  `requirements*.txt`; `package.json` deps, dev, peer and optional; `go.mod`, `// indirect`
+  `requirements*.txt`; `package.json` deps, dev, peer and optional; `Cargo.toml`; `go.mod`, `// indirect`
   kept apart), a malformed manifest declares nothing and never raises. `xray/dep_imports.py`
   reads each source file's imports. `xray/dep_scan.py` is pure: `import_package` names the
   package an import belongs to (None for the standard library, builtins and relative
@@ -1222,7 +1222,7 @@ A subagent gets its own fenced brain and arrives already knowing the task.
   count as source importers and a requirements file is dev only by a whole word after
   `requirements`. X8c: `deps` with `symbol=<package>` is compromise reach, file-granular
   because the symbol graph records no call into a package. `xray/dep_reach.py` (pure: name
-  parsing with an optional `python:`/`npm:`/`go:` prefix, resolution, carriers from the lock
+  parsing with an optional `python:`/`npm:`/`go:`/`rust:` prefix, resolution, carriers from the lock
   `Index`, the entry walk with `surface.reach` hop rules, `exposed_entries`),
   `dep_reach_hand.py` (sinks, env reads, table uses inside the importer files),
   `dep_reach_render.py` (text) and `dep_reach_tool.py` (assembly). Plain rows gain
@@ -1238,7 +1238,9 @@ A subagent gets its own fenced brain and arrives already knowing the task.
 - **Codebase X-ray: the attack-surface map (X7d, released in 0.49.0).** The symbol graph says what
   calls what; this says which of it is reachable from outside and what it can do there. Two
   closed catalogues in `xray/surface_catalog.py`, per language (`python`, `typescript` for
-  TS and JS, `go`): *sinks* by dotted name into the categories `exec`, `eval`, `deserialize`,
+  TS and JS, `go`, `rust`; since `gingugu-xray` 0.2.0 a call that leaves the repo is followed into the
+  installed dependency or the one sibling checkout that is it, three packages deep, its sinks marked
+  `beyond`, switched by `MEMORY_XRAY_BEYOND`): *sinks* by dotted name into the categories `exec`, `eval`, `deserialize`,
   `sql`, `fs`, `secret`, `net`, `db` (the order the map is read in), and *entries* by the
   decorator or registrar as written (kinds `http`, `mcp`, `cli`, `task`, `main`; `lambda` is the exception, matched by signature). Python:
   `tool`/`resource`/`prompt`, the HTTP verbs, `route`, `api_route`, `websocket`,

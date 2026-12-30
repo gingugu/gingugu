@@ -643,7 +643,7 @@ PreToolUse event  →  .claude/hooks/pre_tool_tripwire.py (pure stdlib)
       → X-ray edit check (xray/edit_hook; its own switch, runs before the
         MEMORY_TRIPWIRES check and does not exit the hook)
           Edit/Write/MultiEdit of a file an X-ray adapter parses (lang.for_path:
-          Python, TS/JS, Go, Terraform), else skip
+          Python, TS/JS, Go, Rust, Terraform), else skip
           MEMORY_XRAY_TRIPWIRE=off: skip
           git root + content fingerprint of the checkout
           graph cache hook-sessions/xray-graph-<sha16(root)>.json (shared with
@@ -809,14 +809,14 @@ refuses it. The board brief (X20) uses no tool call at all: it runs in the promp
 or the watch process on the receiver's machine.
 
 **The symbol graph (X17) rides the same build.** Every adapter's parse (Python, TS/JS,
-Go) carries its walker's records (`"sym"` in each cached raw); each adapter's linker
+Go, Rust) carries its walker's records (`"sym"` in each cached raw); each adapter's linker
 resolves them into call edges, `extract.py` joins the shares with `symbols.merge`, and the build writes `xray-symbols-<sha16(root)>.json` beside the graph cache,
 same fingerprint:
 
 ```
-raw "sym" per adapter (python symbols_walk, ts_symbols_walk, go_symbols_walk:
+raw "sym" per adapter (python symbols_walk, ts_symbols_walk, go_symbols_walk, rust_symbols_walk:
   defs, binds, calls, types; cached by content, X16)
-  → each adapter's link (symbols.link, ts_symbols.link, go_symbols.link; TS follows
+  → each adapter's link (symbols.link, ts_symbols.link, go_symbols.link, rust_symbols.link; TS follows
     barrels via ts_exports, Go scopes names by package): scoped defs → import
     bindings → typed variables in scope → self/cls/this; each call resolved |
     external | unresolved
@@ -1069,7 +1069,7 @@ read the checkout's own git file list and answer locally; since X8d each file's 
 
 ```
 dep_facts._read(repo)    -> manifests (pyproject, requirements*.txt, package.json,
-                            go.mod) + lockfiles, read fresh every call
+                            go.mod, Cargo.toml) + lockfiles, read fresh every call
 dep_manifests            -> Declared(eco, name, spec, path, line, dev, indirect)
 dep_locks                -> uv.lock, package-lock.json (v2/v3), pnpm-lock.yaml (v6/v9),
                             go.sum (versions only): Index of versions, closure, depth;
@@ -1148,7 +1148,7 @@ parse (per file, content only): symbol records + entries [scope, label, form, x,
     start, end, method, route, recv] + sql [scope, line]   -> X16 parse cache, `valid` re-checks the shape
 link (per language): every call verdict -> surface_link.Collector
     Python link also: pyproject scripts/gui-scripts/entry-points `mod:func` -> cli entry
-    external call in the catalogue -> Sink (path, caller, name, line); other external -> dropped
+    external call in the catalogue -> Sink (path, caller, name, line); other external -> Symbols.outs, followed by surface_beyond into the installed dependency or sibling checkout (MEMORY_XRAY_BEYOND)
     sql record -> Sink 'sql.built' where it sits
     entry: 'd' own definition | 'n'/'a'/'s' handler resolved like a call of that form
            (an http registrar's handler is taken after its path; a bare `path(x)` needs a literal;

@@ -9,7 +9,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Codebase X-ray reads Rust.** `code_xray` and every X-ray hook line cover
+  Rust wherever they cover Go: the import and call graph, `surface` (axum,
+  actix-web and rocket routes; command, file, network and database sinks),
+  `deps` (`Cargo.toml`, `Cargo.lock`), `env`, `tables`, `unused`, `routes`,
+  `links`, and `cargo test` runs in the test ledger. Comes with
+  `gingugu-xray` 0.2.0.
+- **The attack-surface map follows a call out of the repo.** A handler that
+  hands its work to a dependency used to look like a handler that reaches
+  nothing. `code_xray` `surface` now follows the call into the dependency, up to
+  three packages deep, in Python, Go, Rust, TypeScript/JavaScript and Terraform:
+  the copy the repo has installed (its virtualenv, `node_modules`, Go's module
+  cache or `vendor/`, Cargo's registry, `.terraform/modules`), else the one
+  sibling checkout that is that project. Source only: nothing is imported or
+  run. A sink reached there is marked `beyond`, and calls that could not be
+  followed are counted. `MEMORY_XRAY_BEYOND=off` keeps the map inside the repo;
+  `=names` follows without printing another package's name, version or path.
+  The first map of a repo with many dependencies can take tens of seconds;
+  later ones are cached.
+- **Terraform is in the attack-surface map.** A Lambda Terraform deploys is an
+  entry point starting at the handler it names, and a `module` block reaches
+  what its source deploys.
+
+### Changed
+
+- **`gingugu-xray` 0.2.x is required** (`gingugu-xray>=0.2,<0.3`). The X-ray
+  graph cache rebuilds once after the upgrade.
+
 ### Security
+
+- **X-ray's git calls run no command a checkout's own config names.** Filters,
+  hooks, fetch helpers and diff drivers set in an analysed repo's `.git/config`
+  are off for every git call X-ray makes, and a checkout whose config redirects
+  its working tree is refused. Comes with `gingugu-xray` 0.2.0.
 
 - **Token changes take turns.** `gingugu token`, `gingugu crew` and an SSH mint
   each read the token file, change it and replace it. They now hold an OS lock

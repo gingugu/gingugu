@@ -5,7 +5,7 @@
 ## The law: every language X-ray parses
 
 An X-ray surface covers every language X-ray parses - today Python, TypeScript/
-JavaScript and Go - as far as static reading can take each one. Set by the owner
+JavaScript, Go, Rust and Terraform - as far as static reading can take each one. Set by the owner
 on 2026-11-09, after a review turned up the symbol graph, the read note's "Most
 called" line, the after-edit callers note, nearest-test ranking and the X11
 ledger all covering Python (or pytest) alone.
